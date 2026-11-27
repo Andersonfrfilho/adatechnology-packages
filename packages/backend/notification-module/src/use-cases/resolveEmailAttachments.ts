@@ -52,9 +52,9 @@ function toAttachment(value: unknown): EmailAttachment | undefined {
   if (typeof value !== 'object' || value === null) return undefined
 
   const candidate = value as Record<string, unknown>
-  const { filename, url, contentType } = candidate
+  const { filename, url, contentType, contentId } = candidate
 
   if (typeof filename !== 'string' || typeof url !== 'string' || typeof contentType !== 'string') return undefined
 
-  return { filename, url, contentType }
+  return { filename, url, contentType, ...(typeof contentId === 'string' && contentId !== '' ? { contentId } : {}) }
 }

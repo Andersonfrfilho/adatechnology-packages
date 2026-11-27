@@ -90,6 +90,7 @@ export function createResendEmailProvider(config: ResendEmailProviderConfig): Em
                 filename: attachment.filename,
                 content: Buffer.from(attachment.content).toString('base64'),
                 contentType: attachment.contentType,
+                ...(attachment.contentId ? { contentId: attachment.contentId } : {}),
               })),
             }
           : {}),

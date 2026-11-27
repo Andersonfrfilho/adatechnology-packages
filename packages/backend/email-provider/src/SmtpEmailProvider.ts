@@ -99,6 +99,7 @@ export function createSmtpEmailProvider(config: SmtpEmailProviderConfig): EmailD
                   filename: attachment.filename,
                   content: Buffer.from(attachment.content),
                   contentType: attachment.contentType,
+                  ...(attachment.contentId ? { cid: attachment.contentId } : {}),
                 })),
               }
             : {}),

@@ -32,6 +32,11 @@ export type EmailAttachment = {
   readonly url: string
   /** Declarado pelo produto, e não adivinhado da extensão: extensão mente, e cliente de e-mail confia. */
   readonly contentType: string
+  /**
+   * Presente = anexo INLINE: o HTML o referencia por `<img src="cid:<contentId>">`. É como a logo da empresa chega ao
+   * e-mail sem base64 no corpo (o Gmail corta) e sem rota pública por empresa. Ausente = anexo comum.
+   */
+  readonly contentId?: string
 }
 
 /**

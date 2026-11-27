@@ -68,6 +68,34 @@ describe('createResendEmailProvider', () => {
 
     await expect(provider.send(params)).rejects.toThrow()
   })
+
+  it('anexo com contentId segue como inline (contentId do SDK do Resend) e o comum não leva a chave', async () => {
+    const sent: unknown[] = []
+    const provider = createResendEmailProvider({
+      from: 'contato@ada.tech',
+      client: fakeResend(async (message) => {
+        sent.push(message)
+        return { data: { id: 'email_1' }, error: null }
+      }),
+    })
+    const fetchStub = (async () => new Response(new Uint8Array([1, 2, 3]))) as unknown as typeof fetch
+    const original = globalThis.fetch
+    globalThis.fetch = fetchStub
+    try {
+      await provider.send({
+        ...params,
+        attachments: [
+          { filename: 'logo.png', contentType: 'image/png', url: 'http://localhost/logo', contentId: 'logo' },
+          { filename: 'nota.pdf', contentType: 'application/pdf', url: 'http://localhost/nota' },
+        ],
+      })
+    } finally {
+      globalThis.fetch = original
+    }
+    const attachments = (sent[0] as { attachments: Record<string, unknown>[] }).attachments
+    expect(attachments[0]).toMatchObject({ filename: 'logo.png', contentId: 'logo' })
+    expect(attachments[1]).not.toHaveProperty('contentId')
+  })
 })
 
 describe('createResendEmailProvider — tags e cabeçalhos', () => {
