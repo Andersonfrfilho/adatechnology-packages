@@ -211,6 +211,20 @@ export {
 export type { EmailLogo, InterpolateEmailHtmlParams, UnsafeEmailHtmlRule } from './emailHtml'
 
 export {
+  EMAIL_FONT,
+  isHexColor,
+  readableTextOn,
+  renderEmailButton,
+  renderEmailPill,
+  renderEmailRawLink,
+  renderEmailSummaryCard,
+  renderEmailTable,
+  renderEmailTextLinks,
+  safeHttpUrl,
+} from './emailBlocks'
+export type { EmailLink, EmailPill, EmailSummaryRow, EmailTone } from './emailBlocks'
+
+export {
   STANDARD_EMAIL_BUILTIN_TEMPLATE,
   STANDARD_EMAIL_CHANNEL,
   STANDARD_EMAIL_HTML_MAX_BYTES,
