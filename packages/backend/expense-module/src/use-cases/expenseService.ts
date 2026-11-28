@@ -70,6 +70,11 @@ export type CreateExpenseInput = {
   readonly dueDay?: number | null
   readonly expectedAmount: string
   readonly installmentsTotal?: number | null
+  /**
+   * Só na variável: parcelas com vencimento e valor livres (boleto 30/60/90). A soma precisa bater com
+   * `expectedAmount`; cada parcela vira um vencimento com `installmentNumber`. Sem isto, um vencimento em `dueDate`.
+   */
+  readonly installments?: readonly ExpenseInstallmentInput[]
   readonly kind: ExpenseKind
   readonly name: string
   readonly notes?: string | null
@@ -77,7 +82,28 @@ export type CreateExpenseInput = {
   readonly payeeRef?: string | null
   readonly recurrence?: ExpenseRecurrence | null
   readonly responsibleUserId?: string | null
+  /** Chave idempotente de quem originou a conta (ex.: `purchase-receipt:<id>`). Repetir devolve a conta existente. */
+  readonly sourceRef?: string | null
   readonly supplier?: string | null
+}
+
+export type ExpenseInstallmentInput = {
+  readonly amount: string
+  /** `yyyy-mm-dd`. */
+  readonly dueDate: string
+}
+
+/** Avisos para o host (ex.: o módulo de compras marca a nota como paga). Erro aqui não desfaz a baixa. */
+export type ExpenseHooks = {
+  readonly onOccurrenceSettled?: (event: ExpenseOccurrenceEvent) => Promise<void> | void
+  readonly onOccurrenceReopened?: (event: ExpenseOccurrenceEvent) => Promise<void> | void
+  readonly onHookError?: (error: unknown, hook: string) => void
+}
+
+export type ExpenseOccurrenceEvent = {
+  readonly companyId: string
+  readonly expense: Expense
+  readonly occurrence: ExpenseOccurrenceListItem
 }
 
 export type UpdateExpenseInput = {
@@ -148,6 +174,7 @@ function toExpense(row: ExpenseRow): Expense {
     payeeRef: row.payeeRef,
     recurrence: row.recurrence as ExpenseRecurrence | null,
     responsibleUserId: row.responsibleUserId,
+    sourceRef: row.sourceRef,
     supplier: row.supplier,
   }
 }
@@ -213,8 +240,71 @@ function presentOnly<T extends Record<string, unknown>>(values: T): Partial<T> {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as Partial<T>
 }
 
-export function createExpenseService(params: { readonly db: ExpenseDatabase; readonly clock: ExpenseClock }) {
+const MAX_INSTALLMENTS = 120
+
+/** Valida as parcelas livres: datas civis em ordem, valores positivos e soma igual ao total. */
+function requireInstallments(
+  list: readonly ExpenseInstallmentInput[],
+  total: string,
+): readonly ExpenseInstallmentInput[] {
+  if (list.length > MAX_INSTALLMENTS) throw new ExpenseError('INVALID_SCHEDULE', 'São no máximo 120 parcelas.')
+  let cents = 0n
+  let previous = ''
+  const normalized = list.map((installment) => {
+    if (!isCivilDate(installment.dueDate))
+      throw new ExpenseError('INVALID_SCHEDULE', 'O vencimento da parcela precisa ser yyyy-mm-dd.')
+    if (installment.dueDate < previous)
+      throw new ExpenseError('INVALID_SCHEDULE', 'As parcelas precisam estar em ordem de vencimento.')
+    previous = installment.dueDate
+    const amount = requireMoney(installment.amount)
+    cents += toCents(amount)
+    return { amount, dueDate: installment.dueDate }
+  })
+  if (cents !== toCents(total))
+    throw new ExpenseError('INVALID_SCHEDULE', 'A soma das parcelas precisa ser igual ao valor da conta.')
+  return normalized
+}
+
+function toCents(amount: string): bigint {
+  const [whole = '0', fraction = ''] = amount.split('.')
+  return BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2))
+}
+
+export function createExpenseService(params: {
+  readonly db: ExpenseDatabase
+  readonly clock: ExpenseClock
+  readonly hooks?: ExpenseHooks
+}) {
   const { db, clock } = params
+  const hooks = params.hooks ?? {}
+
+  async function notify(
+    name: 'onOccurrenceSettled' | 'onOccurrenceReopened',
+    companyId: string,
+    occurrence: ExpenseOccurrenceListItem,
+  ): Promise<void> {
+    const hook = hooks[name]
+    if (!hook) return
+    try {
+      const [row] = await db
+        .select()
+        .from(expenses)
+        .where(and(eq(expenses.companyId, companyId), eq(expenses.id, occurrence.expenseId)))
+        .limit(1)
+      if (row) await hook({ companyId, expense: toExpense(row), occurrence })
+    } catch (error) {
+      hooks.onHookError?.(error, name)
+    }
+  }
+
+  async function findBySourceRef(companyId: string, sourceRef: string): Promise<ExpenseRow | undefined> {
+    const [row] = await db
+      .select()
+      .from(expenses)
+      .where(and(eq(expenses.companyId, companyId), eq(expenses.sourceRef, sourceRef)))
+      .limit(1)
+    return row
+  }
 
   async function findCategory(companyId: string, id: string): Promise<ExpenseCategoryRow> {
     const [row] = await db
@@ -456,6 +546,7 @@ export function createExpenseService(params: { readonly db: ExpenseDatabase; rea
       let recurrence: ExpenseRecurrence | null = null
       let dueDay: number | null = null
       let anchorCompetence: string
+      let installments: readonly ExpenseInstallmentInput[] | null = null
       if (data.kind === 'fixed') {
         recurrence = data.recurrence ?? 'monthly'
         if (recurrence !== 'fortnightly') {
@@ -474,56 +565,108 @@ export function createExpenseService(params: { readonly db: ExpenseDatabase; rea
         ) {
           throw new ExpenseError('INVALID_SCHEDULE', 'O número de parcelas precisa ser inteiro e positivo.')
         }
+      } else if (data.installments !== undefined && data.installments.length > 0) {
+        installments = requireInstallments(data.installments, amount)
+        anchorCompetence = competenceOfDate(installments[0]!.dueDate)
       } else {
         if (data.dueDate === undefined || !isCivilDate(data.dueDate)) {
           throw new ExpenseError('INVALID_SCHEDULE', 'A conta avulsa precisa da data do vencimento (yyyy-mm-dd).')
         }
         anchorCompetence = competenceOfDate(data.dueDate)
       }
+      if (data.kind === 'fixed' && data.installments !== undefined && data.installments.length > 0) {
+        throw new ExpenseError('INVALID_SCHEDULE', 'Parcelas com vencimento livre só valem para a conta variável.')
+      }
 
-      return db.transaction(async (tx) => {
-        const [row] = await tx
-          .insert(expenses)
-          .values({
-            anchorCompetence,
-            assetRef: cleanText(data.assetRef, 200),
-            billUrl: cleanText(data.billUrl, 2000),
-            categoryId: category.id,
-            companyId: input.companyId,
-            createdBy: input.createdBy ?? null,
-            createdVia: input.createdVia ?? 'panel',
-            dueDay,
-            expectedAmount: amount,
-            installmentsTotal: data.kind === 'fixed' ? (data.installmentsTotal ?? null) : null,
-            kind: data.kind,
-            name,
-            notes: cleanText(data.notes, 2000),
-            payeeName: cleanText(data.payeeName, 120),
-            payeeRef: cleanText(data.payeeRef, 200),
-            recurrence,
-            responsibleUserId: cleanText(data.responsibleUserId, 200),
-            supplier: cleanText(data.supplier, 120),
-          })
-          .returning()
-        if (!row) throw new Error('expense insert returned no row')
+      const sourceRef = cleanText(data.sourceRef, 300)
+      if (sourceRef !== null) {
+        const existing = await findBySourceRef(input.companyId, sourceRef)
+        if (existing) return { expense: toExpense(existing), occurrencesCreated: 0 }
+      }
 
-        let occurrencesCreated = 0
-        if (row.kind === 'variable' && data.dueDate !== undefined) {
-          await tx.insert(expenseOccurrences).values({
-            companyId: row.companyId,
-            competence: anchorCompetence,
-            dueDate: data.dueDate,
-            expectedAmount: amount,
-            expenseId: row.id,
-          })
-          occurrencesCreated = 1
-        } else {
-          occurrencesCreated = await createExpenseService({ clock, db: tx as unknown as ExpenseDatabase }).generateFor(
-            row,
-          )
+      try {
+        return await insertExpense(sourceRef)
+      } catch (error) {
+        if (sourceRef !== null && isUniqueViolation(error)) {
+          const existing = await findBySourceRef(input.companyId, sourceRef)
+          if (existing) return { expense: toExpense(existing), occurrencesCreated: 0 }
         }
-        return { expense: toExpense(row), occurrencesCreated }
-      })
+        throw error
+      }
+
+      async function insertExpense(sourceRef: string | null) {
+        return db.transaction(async (tx) => {
+          const [row] = await tx
+            .insert(expenses)
+            .values({
+              anchorCompetence,
+              assetRef: cleanText(data.assetRef, 200),
+              billUrl: cleanText(data.billUrl, 2000),
+              categoryId: category.id,
+              companyId: input.companyId,
+              createdBy: input.createdBy ?? null,
+              createdVia: input.createdVia ?? 'panel',
+              dueDay,
+              expectedAmount: amount,
+              installmentsTotal:
+                data.kind === 'fixed' ? (data.installmentsTotal ?? null) : (installments?.length ?? null),
+              kind: data.kind,
+              name,
+              notes: cleanText(data.notes, 2000),
+              payeeName: cleanText(data.payeeName, 120),
+              payeeRef: cleanText(data.payeeRef, 200),
+              recurrence,
+              responsibleUserId: cleanText(data.responsibleUserId, 200),
+              sourceRef,
+              supplier: cleanText(data.supplier, 120),
+            })
+            .returning()
+          if (!row) throw new Error('expense insert returned no row')
+
+          let occurrencesCreated = 0
+          if (row.kind === 'variable' && installments !== null) {
+            const slots = new Map<string, number>()
+            await tx.insert(expenseOccurrences).values(
+              installments.map((installment, index) => {
+                const competence = competenceOfDate(installment.dueDate)
+                const slot = (slots.get(competence) ?? 0) + 1
+                slots.set(competence, slot)
+                return {
+                  companyId: row.companyId,
+                  competence,
+                  dueDate: installment.dueDate,
+                  expectedAmount: installment.amount,
+                  expenseId: row.id,
+                  installmentNumber: index + 1,
+                  slot,
+                }
+              }),
+            )
+            occurrencesCreated = installments.length
+          } else if (row.kind === 'variable' && data.dueDate !== undefined) {
+            await tx.insert(expenseOccurrences).values({
+              companyId: row.companyId,
+              competence: anchorCompetence,
+              dueDate: data.dueDate,
+              expectedAmount: amount,
+              expenseId: row.id,
+            })
+            occurrencesCreated = 1
+          } else {
+            occurrencesCreated = await createExpenseService({
+              clock,
+              db: tx as unknown as ExpenseDatabase,
+            }).generateFor(row)
+          }
+          return { expense: toExpense(row), occurrencesCreated }
+        })
+      }
+    },
+
+    /** A conta lançada por outro módulo, pela chave de origem (ex.: `purchase-receipt:<id>`). */
+    async findExpenseBySourceRef(input: { readonly companyId: string; readonly sourceRef: string }) {
+      const row = await findBySourceRef(input.companyId, input.sourceRef)
+      return row ? toExpense(row) : null
     },
 
     /** Uso interno e da rotina: gera os vencimentos da conta fixa na janela que começa hoje. */
@@ -779,7 +922,9 @@ export function createExpenseService(params: { readonly db: ExpenseDatabase; rea
         )
         .returning({ id: expenseOccurrences.id })
       if (updated.length === 0) throw new ExpenseError('OCCURRENCE_TRANSITION_NOT_ALLOWED')
-      return readListItem(input.companyId, input.id)
+      const item = await readListItem(input.companyId, input.id)
+      await notify('onOccurrenceSettled', input.companyId, item)
+      return item
     },
 
     /** Desfaz a baixa (pagamento lançado por engano). */
@@ -806,7 +951,9 @@ export function createExpenseService(params: { readonly db: ExpenseDatabase; rea
             eq(expenseOccurrences.status, 'paid'),
           ),
         )
-      return readListItem(input.companyId, input.id)
+      const item = await readListItem(input.companyId, input.id)
+      await notify('onOccurrenceReopened', input.companyId, item)
+      return item
     },
 
     /** Cancela um vencimento (não será pago). Só o aberto; o pago reabre antes. */

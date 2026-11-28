@@ -8,6 +8,13 @@
       "when": 1795198800512,
       "tag": "0000_expense_base",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795885364296,
+      "tag": "0001_source_ref_installments",
+      "breakpoints": true
     }
   ]
 }

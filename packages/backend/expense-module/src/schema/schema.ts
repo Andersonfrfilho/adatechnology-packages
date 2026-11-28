@@ -74,6 +74,8 @@ export const expenses = expenseSchema.table(
     payeeName: varchar('payee_name', { length: 120 }),
     assetRef: text('asset_ref'),
     responsibleUserId: text('responsible_user_id'),
+    /** Chave de quem originou a conta (ex.: `purchase-receipt:<id>`): lançar de novo com a mesma chave devolve a existente. */
+    sourceRef: text('source_ref'),
     active: boolean('active').notNull().default(true),
     createdBy: text('created_by'),
     createdVia: varchar('created_via', { length: 10 }).notNull().default('panel'),
@@ -82,6 +84,9 @@ export const expenses = expenseSchema.table(
   },
   (table) => [
     index('expenses_company_idx').on(table.companyId, table.active),
+    uniqueIndex('expenses_company_source_ref_unique')
+      .on(table.companyId, table.sourceRef)
+      .where(sql`${table.sourceRef} is not null`),
     check('expenses_kind_check', sql`${table.kind} in ('fixed', 'variable')`),
     check(
       'expenses_schedule_check',

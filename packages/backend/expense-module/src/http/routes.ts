@@ -52,6 +52,11 @@ const expenseCreateSchema = z
     dueDate: civilDate.optional(),
     dueDay: z.number().int().min(1).max(31).nullable().optional(),
     expectedAmount: money,
+    installments: z
+      .array(z.object({ amount: money, dueDate: civilDate }).strict())
+      .min(1)
+      .max(120)
+      .optional(),
     installmentsTotal: z.number().int().min(1).max(600).nullable().optional(),
     kind: z.enum(EXPENSE_KINDS),
     name: z.string().min(2).max(120),
@@ -60,6 +65,7 @@ const expenseCreateSchema = z
     payeeRef: optionalText(200),
     recurrence: z.enum(EXPENSE_RECURRENCES).nullable().optional(),
     responsibleUserId: optionalText(200),
+    sourceRef: optionalText(300),
     supplier: optionalText(120),
   })
   .strict()

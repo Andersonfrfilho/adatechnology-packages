@@ -13,6 +13,9 @@ export { createExpenseService } from './use-cases/expenseService'
 export type {
   CreateExpenseInput,
   ExpenseClock,
+  ExpenseHooks,
+  ExpenseInstallmentInput,
+  ExpenseOccurrenceEvent,
   ExpenseService,
   ListOccurrencesInput,
   ReminderCandidate,
