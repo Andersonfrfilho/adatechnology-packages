@@ -8,9 +8,12 @@
 import type { ClockPort, LoggerPort, RecipeUnit } from '@adatechnology/recipe-contracts'
 import type {
   IngredientCatalogPort,
+  IngredientSupplierData,
   InventoryStatus,
   ListBatchesQuery,
   ListMovementsQuery,
+  ListSuppliersQuery,
+  LossCategory,
   RecipeSourcePort,
   StockHooks,
   StockModuleConfig,
@@ -18,12 +21,15 @@ import type {
 
 import type {
   BatchRow,
+  IngredientSupplierRow,
   InventoryCountLineRow,
   InventoryCountRow,
   LevelRow,
   MovementRow,
   NewBatchRow,
   NewMovementRow,
+  NewSupplierRow,
+  SupplierRow,
 } from '../schema/schema'
 
 export type Page<TRow> = { readonly rows: readonly TRow[]; readonly total: number }
@@ -56,6 +62,8 @@ export interface StockTransaction {
     readonly sourceKey: string
     readonly now: Date
   }): Promise<boolean>
+  /** Marca o lote vencido como baixado (0.2+). Ausente numa persistência do host 0.1: só não marca. */
+  markBatchWrittenOff?(params: { readonly id: string; readonly now: Date }): Promise<void>
   lockInventory(params: { readonly companyId: string; readonly id: string }): Promise<InventoryRecord | undefined>
   closeInventory(params: {
     readonly companyId: string
@@ -116,7 +124,97 @@ export interface InventoryStorePort {
   }): Promise<number>
 }
 
-export type StockPersistence = { readonly stock: StockStorePort; readonly inventories: InventoryStorePort }
+/** Perdas agrupadas no banco (por insumo, categoria, custo do lote e dia civil): poucas linhas, valoradas no módulo. */
+export type LossGroupRow = {
+  readonly ingredientId: string
+  /** `null` em perda antiga (conta como `other`). */
+  readonly category: LossCategory | null
+  readonly unit: string
+  readonly batchCostPerUnit: string | null
+  readonly batchUnit: string | null
+  /** `aaaa-mm-dd` no fuso pedido. */
+  readonly localDate: string
+  /** Soma de `-delta`: positivo = saiu. */
+  readonly quantity: string
+  readonly movementCount: number
+}
+
+export type LastPurchaseRow = {
+  readonly ingredientId: string
+  readonly supplierId: string
+  readonly batchId: string
+  readonly costPerUnit: string
+  readonly unit: string
+  readonly receivedAt: Date
+}
+
+export interface StockAnalyticsPort {
+  /** Leitura sem trava (para saber o insumo e travar o nível antes do lote, na ordem de sempre). */
+  findBatch(params: { readonly companyId: string; readonly id: string }): Promise<BatchRow | undefined>
+  lossGroups(params: {
+    readonly companyId: string
+    readonly from: Date
+    readonly to: Date
+    readonly timeZone: string
+    readonly categories?: readonly LossCategory[]
+    readonly ingredientId?: string
+  }): Promise<readonly LossGroupRow[]>
+  /** O lote mais recente com custo, por insumo e fornecedor. */
+  lastPurchases(params: {
+    readonly companyId: string
+    readonly ingredientId?: string
+    readonly supplierId?: string
+    readonly page: number
+    readonly pageSize: number
+  }): Promise<Page<LastPurchaseRow>>
+}
+
+export type IngredientLinkRow = IngredientSupplierRow & {
+  readonly supplierName: string
+  readonly isSupplierActive: boolean
+}
+
+export interface SupplierStorePort {
+  /** Lança violação de unicidade se o documento já existe na empresa. */
+  insert(values: NewSupplierRow): Promise<SupplierRow>
+  update(params: {
+    readonly companyId: string
+    readonly id: string
+    readonly values: Partial<Omit<NewSupplierRow, 'id' | 'companyId' | 'createdAt'>>
+  }): Promise<SupplierRow | undefined>
+  find(params: { readonly companyId: string; readonly id: string }): Promise<SupplierRow | undefined>
+  findMany(params: { readonly companyId: string; readonly ids: readonly string[] }): Promise<readonly SupplierRow[]>
+  list(params: ListSuppliersQuery & { readonly companyId: string }): Promise<Page<SupplierRow>>
+  remove(params: { readonly companyId: string; readonly id: string }): Promise<boolean>
+  hasBatches(params: { readonly companyId: string; readonly id: string }): Promise<boolean>
+  listIngredientLinks(params: {
+    readonly companyId: string
+    readonly ingredientId: string
+  }): Promise<readonly IngredientLinkRow[]>
+  upsertIngredientLink(params: {
+    readonly companyId: string
+    readonly ingredientId: string
+    readonly supplierId: string
+    readonly values: IngredientSupplierData
+    readonly now: Date
+  }): Promise<void>
+  removeIngredientLink(params: {
+    readonly companyId: string
+    readonly ingredientId: string
+    readonly supplierId: string
+  }): Promise<boolean>
+}
+
+/**
+ * `suppliers` e `analytics` (0.2+) são opcionais para não quebrar persistência própria do host feita sobre a 0.1;
+ * as duas que o pacote entrega (Drizzle e memória) trazem tudo. Sem elas, as rotas novas respondem erro de configuração.
+ */
+export type StockPersistence = {
+  readonly stock: StockStorePort
+  readonly inventories: InventoryStorePort
+  readonly suppliers?: SupplierStorePort
+  readonly analytics?: StockAnalyticsPort
+}
 
 export type StockDependencies = {
   readonly persistence: StockPersistence

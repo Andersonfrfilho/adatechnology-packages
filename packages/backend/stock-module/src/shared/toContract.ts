@@ -11,6 +11,7 @@ import {
   type RecipeUnit,
 } from '@adatechnology/recipe-contracts'
 import type {
+  LossCategory,
   MovementKind,
   StockBatch,
   StockIngredient,
@@ -65,6 +66,8 @@ export function toBatch(row: BatchRow): StockBatch {
     costPerUnit: row.costPerUnit === null ? null : normalizeDecimal(row.costPerUnit),
     expiresAt: row.expiresAt?.toISOString() ?? null,
     receivedAt: row.receivedAt.toISOString(),
+    supplierId: row.supplierId ?? null,
+    writtenOffAt: row.writtenOffAt?.toISOString() ?? null,
   }
 }
 
@@ -80,6 +83,7 @@ export function toMovement(row: MovementRow): StockMovement {
     actorId: row.actorId,
     sourceKey: row.sourceKey,
     createdAt: row.createdAt.toISOString(),
+    category: (row.category ?? null) as LossCategory | null,
   }
 }
 

@@ -7,8 +7,10 @@
 
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   check,
   index,
+  integer,
   numeric,
   pgSchema,
   primaryKey,
@@ -38,6 +40,30 @@ export const levels = stockSchema.table(
   ],
 )
 
+/** Fornecedor da empresa (0.2+). Documento único por empresa quando informado. */
+export const suppliers = stockSchema.table(
+  'suppliers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull(),
+    name: varchar('name', { length: 160 }).notNull(),
+    document: varchar('document', { length: 20 }),
+    contactName: varchar('contact_name', { length: 120 }),
+    email: varchar('email', { length: 254 }),
+    phone: varchar('phone', { length: 30 }),
+    notes: text('notes').notNull().default(''),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_suppliers_company_name').on(table.companyId, table.name),
+    uniqueIndex('uq_suppliers_company_document')
+      .on(table.companyId, table.document)
+      .where(sql`"document" is not null`),
+  ],
+)
+
 export const batches = stockSchema.table(
   'batches',
   {
@@ -51,9 +77,15 @@ export const batches = stockSchema.table(
     costPerUnit: numeric('cost_per_unit', { precision: 14, scale: 4 }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    supplierId: uuid('supplier_id').references(() => suppliers.id, { onDelete: 'set null' }),
+    writtenOffAt: timestamp('written_off_at', { withTimezone: true }),
   },
   (table) => [
     index('idx_batches_ingredient_expiry').on(table.companyId, table.ingredientId, table.expiresAt),
+    // Último preço por insumo e fornecedor.
+    index('idx_batches_supplier_received')
+      .on(table.companyId, table.ingredientId, table.supplierId, table.receivedAt)
+      .where(sql`"supplier_id" is not null`),
     // Varredura diária de validade: só lote com saldo.
     index('idx_batches_expiring')
       .on(table.expiresAt)
@@ -77,9 +109,15 @@ export const movements = stockSchema.table(
     actorId: varchar('actor_id', { length: 128 }),
     sourceKey: varchar('source_key', { length: 300 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Categoria da perda ou da diferença de inventário (0.2+); antigos ficam `null` (perda = `other`). */
+    category: varchar('category', { length: 30 }),
   },
   (table) => [
     index('idx_movements_company_created').on(table.companyId, table.createdAt),
+    // Relatório de perdas: só perda e diferença de inventário.
+    index('idx_movements_losses')
+      .on(table.companyId, table.createdAt)
+      .where(sql`"kind" = 'loss' or "category" is not null`),
     index('idx_movements_ingredient_created').on(table.companyId, table.ingredientId, table.createdAt),
     check('movements_delta_not_zero', sql`"delta" <> 0`),
   ],
@@ -134,6 +172,31 @@ export const inventoryCountLines = stockSchema.table(
   ],
 )
 
+/** Fornecedores preferidos por insumo (0.2+). */
+export const ingredientSuppliers = stockSchema.table(
+  'ingredient_suppliers',
+  {
+    companyId: uuid('company_id').notNull(),
+    ingredientId: uuid('ingredient_id').notNull(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'cascade' }),
+    supplierSku: varchar('supplier_sku', { length: 100 }),
+    packSize: numeric('pack_size', { precision: 14, scale: 4 }),
+    packUnit: varchar('pack_unit', { length: 8 }),
+    lastPrice: numeric('last_price', { precision: 14, scale: 4 }),
+    priority: integer('priority').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.companyId, table.ingredientId, table.supplierId] }),
+    index('idx_ingredient_suppliers_supplier').on(table.companyId, table.supplierId),
+    check('ingredient_suppliers_pack_positive', sql`"pack_size" is null or "pack_size" > 0`),
+    check('ingredient_suppliers_price_not_negative', sql`"last_price" is null or "last_price" >= 0`),
+  ],
+)
+
 export type LevelRow = typeof levels.$inferSelect
 export type BatchRow = typeof batches.$inferSelect
 export type NewBatchRow = typeof batches.$inferInsert
@@ -141,3 +204,6 @@ export type MovementRow = typeof movements.$inferSelect
 export type NewMovementRow = typeof movements.$inferInsert
 export type InventoryCountRow = typeof inventoryCounts.$inferSelect
 export type InventoryCountLineRow = typeof inventoryCountLines.$inferSelect
+export type SupplierRow = typeof suppliers.$inferSelect
+export type NewSupplierRow = typeof suppliers.$inferInsert
+export type IngredientSupplierRow = typeof ingredientSuppliers.$inferSelect

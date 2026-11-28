@@ -75,4 +75,51 @@ describe('rotas de estoque', () => {
       ((await response.json()) as { data: { productsWithoutRecipe: string[] } }).data.productsWithoutRecipe,
     ).toEqual(['none'])
   })
+
+  it('relatório de perdas e baixa de vencido: leitura lê, escrita baixa, consulta inválida 400', async () => {
+    const call = setup()
+    const report = await call('/reports/losses?bucket=month&category=expired', {
+      company: COMPANY_A,
+      scopes: 'stock:read',
+    })
+    expect(report.status).toBe(200)
+    expect(((await report.json()) as { data: { period: { bucket: string } } }).data.period.bucket).toBe('month')
+    expect((await call('/reports/losses?category=nope', { company: COMPANY_A })).status).toBe(400)
+    expect(
+      (
+        await call('/batches/expired/write-offs', {
+          method: 'POST',
+          company: COMPANY_A,
+          scopes: 'stock:read',
+          body: {},
+        })
+      ).status,
+    ).toBe(403)
+    const writeOff = await call('/batches/expired/write-offs', { method: 'POST', company: COMPANY_A, body: {} })
+    expect(((await writeOff.json()) as { data: { writtenOff: unknown[] } }).data.writtenOff).toEqual([])
+  })
+
+  it('fornecedores: cria, lê só na própria empresa, liga ao insumo e recusa id inválido', async () => {
+    const call = setup()
+    const created = await call('/suppliers', {
+      method: 'POST',
+      company: COMPANY_A,
+      body: { name: 'Fornecedor Exemplo' },
+    })
+    expect(created.status).toBe(201)
+    const { data } = (await created.json()) as { data: { id: string } }
+    expect((await call(`/suppliers/${data.id}`, { company: COMPANY_A, scopes: 'stock:read' })).status).toBe(200)
+    expect((await call(`/suppliers/${data.id}`, { company: COMPANY_B })).status).toBe(404)
+    expect((await call('/suppliers/nao-uuid', { company: COMPANY_A })).status).toBe(404)
+    expect((await call(`/suppliers/${data.id}`, { method: 'PATCH', company: COMPANY_A, body: {} })).status).toBe(400)
+    const link = await call(`/ingredients/${FLOUR}/suppliers/${data.id}`, {
+      method: 'PUT',
+      company: COMPANY_A,
+      body: { priority: 0 },
+    })
+    expect(link.status).toBe(200)
+    expect((await call(`/ingredients/${FLOUR}/suppliers`, { company: COMPANY_A })).status).toBe(200)
+    expect((await call('/purchases/last-prices', { company: COMPANY_A })).status).toBe(200)
+    expect((await call(`/suppliers/${data.id}`, { method: 'DELETE', company: COMPANY_A })).status).toBe(204)
+  })
 })

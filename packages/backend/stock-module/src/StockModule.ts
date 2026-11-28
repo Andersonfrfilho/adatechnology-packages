@@ -40,7 +40,20 @@ import {
   ReceiveBatchUseCase,
   RecordLossUseCase,
 } from './use-cases/Movement.use-cases'
+import { GetLossReportUseCase } from './use-cases/LossReport.use-cases'
 import type { StockDependencies, StockPersistence } from './use-cases/stockModule.types'
+import {
+  CreateSupplierUseCase,
+  DeleteSupplierUseCase,
+  GetSupplierUseCase,
+  ListIngredientSuppliersUseCase,
+  ListLastPurchasesUseCase,
+  ListSuppliersUseCase,
+  RemoveIngredientSupplierUseCase,
+  SetIngredientSupplierUseCase,
+  UpdateSupplierUseCase,
+} from './use-cases/Supplier.use-cases'
+import { WriteOffExpiredBatchesUseCase } from './use-cases/WriteOff.use-cases'
 
 export type StockModuleProviders = {
   /** Obrigatório: nome e unidade dos insumos (ex.: sobre o `recipe-module`). */
@@ -78,16 +91,38 @@ export type StockModule = {
     readonly applyInventory: ApplyInventoryUseCase
     readonly cancelInventory: CancelInventoryUseCase
     readonly scanExpiringBatches: ScanExpiringBatchesUseCase
+    readonly getLossReport: GetLossReportUseCase
+    readonly writeOffExpiredBatches: WriteOffExpiredBatchesUseCase
+    readonly createSupplier: CreateSupplierUseCase
+    readonly getSupplier: GetSupplierUseCase
+    readonly listSuppliers: ListSuppliersUseCase
+    readonly updateSupplier: UpdateSupplierUseCase
+    readonly deleteSupplier: DeleteSupplierUseCase
+    readonly listIngredientSuppliers: ListIngredientSuppliersUseCase
+    readonly setIngredientSupplier: SetIngredientSupplierUseCase
+    readonly removeIngredientSupplier: RemoveIngredientSupplierUseCase
+    readonly listLastPurchases: ListLastPurchasesUseCase
   }
   readonly config: StockModuleConfig
 }
 
 const SYSTEM_CLOCK: ClockPort = { now: () => new Date() }
 
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function createStockModule(params: CreateStockModuleParams): StockModule {
   const config = params.config ?? {}
   if (config.expiryAlertDays !== undefined && (!Number.isInteger(config.expiryAlertDays) || config.expiryAlertDays < 0))
     throw new StockConfigMissingError('expiryAlertDays')
+  if (config.reportTimeZone !== undefined && !isTimeZone(config.reportTimeZone))
+    throw new StockConfigMissingError('reportTimeZone')
   if (!params.providers?.catalog) throw new StockConfigMissingError('providers.catalog')
   const providers = params.providers
   const persistence = providers.persistence ?? (params.db ? createDrizzleStockPersistence(params.db) : undefined)
@@ -122,6 +157,17 @@ export function createStockModule(params: CreateStockModuleParams): StockModule 
       applyInventory: new ApplyInventoryUseCase(dependencies),
       cancelInventory: new CancelInventoryUseCase(dependencies),
       scanExpiringBatches: new ScanExpiringBatchesUseCase(dependencies),
+      getLossReport: new GetLossReportUseCase(dependencies),
+      writeOffExpiredBatches: new WriteOffExpiredBatchesUseCase(dependencies),
+      createSupplier: new CreateSupplierUseCase(dependencies),
+      getSupplier: new GetSupplierUseCase(dependencies),
+      listSuppliers: new ListSuppliersUseCase(dependencies),
+      updateSupplier: new UpdateSupplierUseCase(dependencies),
+      deleteSupplier: new DeleteSupplierUseCase(dependencies),
+      listIngredientSuppliers: new ListIngredientSuppliersUseCase(dependencies),
+      setIngredientSupplier: new SetIngredientSupplierUseCase(dependencies),
+      removeIngredientSupplier: new RemoveIngredientSupplierUseCase(dependencies),
+      listLastPurchases: new ListLastPurchasesUseCase(dependencies),
     },
     config,
   }

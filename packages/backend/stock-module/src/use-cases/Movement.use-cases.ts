@@ -5,6 +5,7 @@
 import { parseDecimal, type Paginated, type Rational, type RecipeUnit } from '@adatechnology/recipe-contracts'
 import {
   ADJUST_DIRECTION,
+  LOSS_CATEGORY,
   MOVEMENT_KIND,
   type AdjustStockData,
   type ListBatchesQuery,
@@ -20,6 +21,7 @@ import {
 import type { ActorParams } from '../shared/actor'
 import { assertStockEnabled, notifyAfterCommit, requireIngredient } from '../shared/stockContext'
 import { applyLedgerChange, type BatchMode } from '../shared/stockLedger'
+import { requireSupplier } from '../shared/supplierContext'
 import { toBatch, toLevelView, toMovement, toPaginated } from '../shared/toContract'
 import type { StockDependencies } from './stockModule.types'
 
@@ -32,6 +34,7 @@ type SingleChange = {
   readonly kind: MovementKind
   readonly reason: string
   readonly batch: BatchMode
+  readonly category?: string
 }
 
 /** Uma mudança num insumo: trava o nível, aplica, avisa depois do commit. */
@@ -63,6 +66,7 @@ async function recordSingleChange(params: {
         sourceKey: null,
         batch: change.batch,
         now,
+        ...(change.category ? { category: change.category } : {}),
       },
     })
   })
@@ -80,8 +84,14 @@ function negative(text: string): Rational {
 export class ReceiveBatchUseCase {
   constructor(private readonly dependencies: StockDependencies) {}
 
-  execute(params: ActorParams & { readonly input: ReceiveBatchData }): Promise<StockLevelView> {
+  async execute(params: ActorParams & { readonly input: ReceiveBatchData }): Promise<StockLevelView> {
     const { input } = params
+    if (input.supplierId)
+      await requireSupplier({
+        dependencies: this.dependencies,
+        companyId: params.companyId,
+        supplierId: input.supplierId,
+      })
     return recordSingleChange({
       dependencies: this.dependencies,
       actor: params,
@@ -96,6 +106,7 @@ export class ReceiveBatchUseCase {
           batchCode: input.batchCode,
           costPerUnit: input.costPerUnit ?? null,
           expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+          supplierId: input.supplierId ?? null,
         },
       },
     })
@@ -139,6 +150,7 @@ export class RecordLossUseCase {
         kind: MOVEMENT_KIND.LOSS,
         reason: input.reason,
         batch: input.batchId ? { mode: 'specific', batchId: input.batchId } : { mode: 'fefo' },
+        category: input.category ?? LOSS_CATEGORY.OTHER,
       },
     })
   }

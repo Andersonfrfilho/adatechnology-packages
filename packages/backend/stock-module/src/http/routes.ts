@@ -37,16 +37,15 @@ import {
 import type { ModuleRoute, ModuleRouteTable, RequestContext } from '@adatechnology/module-http'
 
 import type { StockModule } from '../StockModule'
-import { actorOf, json, requireCompany, uuidParam } from './requireCompany'
-
-type RouteAccess = Pick<ModuleRoute, 'scope' | 'requiredScopes'>
+import { buildLossRoutes } from './lossRoutes'
+import { actorOf, json, requireCompany, uuidParam, type RouteAccess } from './requireCompany'
+import { buildSupplierRoutes } from './supplierRoutes'
 
 export type CreateStockRoutesParams = { readonly module: StockModule }
 
 const ingredientId = (context: RequestContext) =>
   uuidParam(context, 'ingredientId', (value) => new StockIngredientNotFoundError(value))
 const inventoryId = (context: RequestContext) => uuidParam(context, 'id', (value) => new InventoryNotFoundError(value))
-
 function buildLevelRoutes(module: StockModule, read: RouteAccess, write: RouteAccess): ModuleRoute[] {
   const { useCases } = module
   return [
@@ -294,6 +293,8 @@ export function createStockRoutes(params: CreateStockRoutesParams): ModuleRouteT
   return [
     ...buildLevelRoutes(params.module, read, write),
     ...buildInventoryRoutes(params.module, read, write),
+    ...buildLossRoutes(params.module, read, write),
+    ...buildSupplierRoutes(params.module, read, write),
     ...buildServiceRoutes(params.module, service),
   ]
 }
