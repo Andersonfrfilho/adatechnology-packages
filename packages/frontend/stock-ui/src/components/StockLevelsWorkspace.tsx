@@ -10,6 +10,7 @@ import type { StockLevelView } from '@adatechnology/stock-contracts'
 import { useState } from 'react'
 
 import { useStockApi, useStockText } from '../providers/StockProvider'
+import { ExpiredWriteOffAction } from './ExpiredWriteOffAction'
 import { IngredientStockButton } from './IngredientStockButton'
 
 export function levelStatus(level: StockLevelView): 'negative' | 'below' | 'ok' {
@@ -51,6 +52,9 @@ export function StockLevelsWorkspace() {
         <span className="arc-total" aria-live="polite">
           {levels.data ? recipesText.format('resultCount', { count: levels.data.pagination.total }) : ''}
         </span>
+        <div className="arc-toolbar-actions">
+          <ExpiredWriteOffAction onDone={levels.reload} />
+        </div>
       </div>
       {levels.error ? (
         <div className="arc-empty" role="alert">

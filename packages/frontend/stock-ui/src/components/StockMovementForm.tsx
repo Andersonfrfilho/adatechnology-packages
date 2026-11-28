@@ -5,17 +5,24 @@
  * com motivo; a quantidade é digitada na unidade do insumo.
  */
 
-import { Field, Feedback, fromInputDecimal, readErrorCode, SelectField } from '@adatechnology/recipes-ui'
-import { STOCK_ERROR_CODES, type StockBatch, type StockLevelView } from '@adatechnology/stock-contracts'
+import { Field, Feedback, fromInputDecimal, readErrorCode, SelectField, useAsyncResource } from '@adatechnology/recipes-ui'
+import {
+  RECORDABLE_LOSS_CATEGORIES,
+  STOCK_ERROR_CODES,
+  type RecordableLossCategory,
+  type StockBatch,
+  type StockLevelView,
+} from '@adatechnology/stock-contracts'
 import { useState, type FormEvent } from 'react'
 
 import { maskDate, parseDateInput } from '../lib/date'
 import { useStockApi, useStockText } from '../providers/StockProvider'
 
 type Mode = 'receive' | 'adjust' | 'loss'
-type Form = { quantity: string; batchCode: string; cost: string; expiresAt: string; reason: string; direction: 'increase' | 'decrease'; batchId: string }
+type Form = { quantity: string; batchCode: string; cost: string; expiresAt: string; reason: string; direction: 'increase' | 'decrease'; batchId: string; supplierId: string; category: string }
 
-const EMPTY_FORM: Form = { quantity: '', batchCode: '', cost: '', expiresAt: '', reason: '', direction: 'increase', batchId: '' }
+const EMPTY_FORM: Form = { quantity: '', batchCode: '', cost: '', expiresAt: '', reason: '', direction: 'increase', batchId: '', supplierId: '', category: 'other' }
+const SUPPLIER_OPTIONS_LIMIT = 100
 
 export type StockMovementFormProps = {
   readonly level: StockLevelView
@@ -35,6 +42,10 @@ export function StockMovementForm({ level, batches, onRecorded }: StockMovementF
   const [form, setForm] = useState<Form>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string }>()
+  const suppliers = useAsyncResource(
+    () => api.listSuppliers?.({ page: 1, pageSize: SUPPLIER_OPTIONS_LIMIT, isActive: true, sort: 'name', order: 'asc' }) ?? Promise.resolve(undefined),
+    'suppliers',
+  )
   if (modes.length === 0) return null
 
   function change(field: keyof Form, value: string): void {
@@ -64,10 +75,17 @@ export function StockMovementForm({ level, batches, onRecorded }: StockMovementF
         costPerUnit: form.cost.trim() ? (fromInputDecimal(form.cost) ?? null) : null,
         expiresAt: expiresAt ?? null,
         ...(form.reason.trim() ? { reason: form.reason.trim() } : {}),
+        ...(form.supplierId ? { supplierId: form.supplierId } : {}),
       })
     }
     if (mode === 'adjust') return api.adjustStock?.({ ingredientId, quantity, direction: form.direction, reason: form.reason.trim() })
-    return api.recordLoss?.({ ingredientId, quantity, reason: form.reason.trim(), ...(form.batchId ? { batchId: form.batchId } : {}) })
+    return api.recordLoss?.({
+      ingredientId,
+      quantity,
+      reason: form.reason.trim(),
+      category: form.category as RecordableLossCategory,
+      ...(form.batchId ? { batchId: form.batchId } : {}),
+    })
   }
 
   async function handleSubmit(event: FormEvent): Promise<void> {
@@ -105,6 +123,15 @@ export function StockMovementForm({ level, batches, onRecorded }: StockMovementF
             <Field id="ast-expires" label={messages.expiresAt} {...fieldError('expiresAt')}>
               {(aria) => <input id="ast-expires" className="arc-input" inputMode="numeric" placeholder="dd/mm/aaaa" value={form.expiresAt} onChange={(event) => change('expiresAt', maskDate(event.target.value))} {...aria} />}
             </Field>
+            {api.listSuppliers ? (
+              <SelectField
+                id="ast-batch-supplier"
+                label={messages.batchSupplier}
+                value={form.supplierId}
+                options={[{ id: '', label: messages.noSupplier }, ...(suppliers.data?.data ?? []).map((supplier) => ({ id: supplier.id, label: supplier.name }))]}
+                onChange={(value) => change('supplierId', value)}
+              />
+            ) : null}
           </>
         ) : null}
         {mode === 'adjust' ? (
@@ -117,6 +144,15 @@ export function StockMovementForm({ level, batches, onRecorded }: StockMovementF
               { id: 'decrease', label: messages.decrease },
             ]}
             onChange={(value) => change('direction', value)}
+          />
+        ) : null}
+        {mode === 'loss' ? (
+          <SelectField
+            id="ast-movement-loss-category"
+            label={messages.lossCategory}
+            value={form.category}
+            options={RECORDABLE_LOSS_CATEGORIES.map((category) => ({ id: category, label: messages[`lossCategory_${category}`] }))}
+            onChange={(value) => change('category', value)}
           />
         ) : null}
         {mode === 'loss' ? (

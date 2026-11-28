@@ -6,6 +6,16 @@
 
 import type { Paginated } from '@adatechnology/recipe-contracts'
 import type {
+  CreateSupplierInput,
+  IngredientSupplier,
+  IngredientSupplierInput,
+  LossReport,
+  LossReportQueryInput,
+  Supplier,
+  SupplierSort,
+  SortOrder,
+  UpdateSupplierInput,
+  WriteOffExpiredResult,
   AdjustStockInput,
   InventoryCount,
   InventoryCountSummary,
@@ -52,4 +62,28 @@ export type StockApi = {
   ): Promise<InventoryCount>
   applyInventory?(id: string): Promise<InventoryCount>
   cancelInventory?(id: string): Promise<void>
+  /** Ausente: sem a tela de perdas. */
+  getLossReport?(query: LossReportQueryInput): Promise<LossReport>
+  /** Ausente: sem o botão de baixar vencido. Sem `batchId`: todos os vencidos da empresa. */
+  writeOffExpired?(input: { readonly batchId?: string }): Promise<WriteOffExpiredResult>
+  /** Ausente: sem a tela de fornecedores e sem o fornecedor na entrada. */
+  listSuppliers?(params: {
+    readonly page: number
+    readonly pageSize: number
+    readonly search?: string
+    readonly isActive?: boolean
+    readonly sort?: SupplierSort
+    readonly order?: SortOrder
+  }): Promise<Paginated<Supplier>>
+  createSupplier?(input: CreateSupplierInput): Promise<Supplier>
+  updateSupplier?(id: string, input: UpdateSupplierInput): Promise<Supplier>
+  deleteSupplier?(id: string): Promise<void>
+  /** Ausente: sem a seção de fornecedores preferidos no painel do insumo. */
+  listIngredientSuppliers?(ingredientId: string): Promise<readonly IngredientSupplier[]>
+  setIngredientSupplier?(
+    ingredientId: string,
+    supplierId: string,
+    input: IngredientSupplierInput,
+  ): Promise<readonly IngredientSupplier[]>
+  removeIngredientSupplier?(ingredientId: string, supplierId: string): Promise<void>
 }

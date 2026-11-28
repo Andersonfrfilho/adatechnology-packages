@@ -51,6 +51,53 @@
   color: var(--arc-color-muted);
 }
 
+.ast-status--inactive {
+  color: var(--arc-color-muted);
+}
+
+.ast-loss--expired,
+.ast-loss--spoiled,
+.ast-loss--theft {
+  color: var(--arc-color-danger);
+}
+
+.ast-loss--damaged,
+.ast-loss--preparation {
+  color: var(--arc-color-warning);
+}
+
+.ast-loss--unexplained,
+.ast-loss--other {
+  color: var(--arc-color-muted);
+}
+
+.ast-loss--count_difference {
+  color: var(--arc-color-accent);
+}
+
+.ast-report-filters {
+  align-items: flex-end;
+}
+
+.ast-trend {
+  margin: 0;
+}
+
+.ast-trend-chart {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  border-bottom: 1px solid var(--arc-color-border);
+}
+
+.ast-trend-bar {
+  fill: var(--arc-color-danger);
+}
+
+.ast-trend-bar:hover {
+  fill: var(--arc-color-accent);
+}
+
 @media (max-width: 640px) {
   .ast-dialog {
     width: 100%;

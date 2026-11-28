@@ -2,11 +2,13 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
+import { isPositive, parseDecimal } from '@adatechnology/recipe-contracts'
 import { formatDateTime, formatQuantity, useRecipesText } from '@adatechnology/recipes-ui'
 import type { StockBatch, StockMovement } from '@adatechnology/stock-contracts'
 
 import { formatDate } from '../lib/date'
-import { useStockText } from '../providers/StockProvider'
+import { useStockApi, useStockText } from '../providers/StockProvider'
+import { ExpiredWriteOffAction } from './ExpiredWriteOffAction'
 
 const DAY_MS = 86_400_000
 const SOON_DAYS = 7
@@ -18,7 +20,15 @@ function expiryState(expiresAt: string | null, now: number): 'expired' | 'soon' 
   return time - now <= SOON_DAYS * DAY_MS ? 'soon' : undefined
 }
 
-export function BatchesTable({ batches, now = Date.now() }: { readonly batches: readonly StockBatch[]; readonly now?: number }) {
+export type BatchesTableProps = {
+  readonly batches: readonly StockBatch[]
+  readonly now?: number
+  /** Com a API de baixa: botão "baixar vencido" nos lotes vencidos com saldo. */
+  readonly onWrittenOff?: () => void
+}
+
+export function BatchesTable({ batches, now = Date.now(), onWrittenOff }: BatchesTableProps) {
+  const canWriteOff = Boolean(useStockApi().writeOffExpired)
   const { messages } = useStockText()
   const { locale, messages: recipeMessages } = useRecipesText()
   if (batches.length === 0) return <p className="arc-empty">{messages.noBatches}</p>
@@ -31,6 +41,11 @@ export function BatchesTable({ batches, now = Date.now() }: { readonly batches: 
             <th scope="col">{messages.columnBatch}</th>
             <th scope="col">{messages.columnRemaining}</th>
             <th scope="col">{messages.columnExpiresAt}</th>
+            {canWriteOff ? (
+              <th scope="col">
+                <span className="arc-visually-hidden">{messages.writeOff}</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -43,7 +58,15 @@ export function BatchesTable({ batches, now = Date.now() }: { readonly batches: 
                 <td data-label={messages.columnExpiresAt}>
                   {batch.expiresAt ? formatDate({ value: batch.expiresAt, locale }) : messages.noExpiry}{' '}
                   {state ? <span className={`arc-chip ast-status ast-status--${state === 'expired' ? 'negative' : 'below'}`}>{state === 'expired' ? messages.expired : messages.expiringSoon}</span> : null}
+                  {batch.writtenOffAt ? <span className="arc-chip ast-status ast-status--ok">{messages.writtenOffChip}</span> : null}
                 </td>
+                {canWriteOff ? (
+                  <td>
+                    {state === 'expired' && !batch.writtenOffAt && isPositive(parseDecimal(batch.remainingQuantity)) ? (
+                      <ExpiredWriteOffAction batchId={batch.id} {...(onWrittenOff ? { onDone: onWrittenOff } : {})} />
+                    ) : null}
+                  </td>
+                ) : null}
               </tr>
             )
           })}
