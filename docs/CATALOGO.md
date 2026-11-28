@@ -105,13 +105,18 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`recipes-ui`](#adatechnologyrecipes-ui) | lista de insumos completa, editor da ficha dentro do produto com custo ao vivo, resumo de custo e margem, tela de lista de compras | `IngredientsWorkspace`, `RecipeEditor`, `ShoppingListWorkspace` |
 | [`recipe-contracts`](#adatechnologyrecipe-contracts) | aritmética decimal exata, conversão de unidade, custo e necessidade de insumos puros (a mesma regra no navegador, no servidor e na baixa de estoque) | `calculateRecipeCost`, `calculateIngredientNeedsExact`, `buildShoppingList` |
 
-### Estoque de insumos: saldo, mínimo, lotes e validade, baixa por pedido, inventário (opcional por empresa)
+### Estoque de insumos: saldo, mínimo, lotes e validade, baixa por pedido, inventário, perdas, fornecedores (opcional por empresa)
 
 | Pacote | O que resolve | Entrada |
 |---|---|---|
-| [`stock-module`](#adatechnologystock-module) | saldo por insumo com mínimo e aviso, lotes com validade e varredura diária, movimentos com motivo e autor, baixa por pedido pela ficha (idempotente por linha, FEFO), inventário; ligado por empresa; é o `StockLevelPort` do `recipe-module` | `createStockModule`, `createStockRoutes` |
-| [`stock-ui`](#adatechnologystock-ui) | painel do estoque do insumo (no slot da lista de insumos), saldos com filtro, inventário | `IngredientStockButton`, `StockLevelsWorkspace`, `InventoryWorkspace` |
-| [`stock-contracts`](#adatechnologystock-contracts) | tipos, schemas e o plano FEFO puro | `planFefoConsumption`, `deductOrderSchema` |
+| [`stock-module`](#adatechnologystock-module) | saldo por insumo com mínimo e aviso, lotes com validade e varredura diária, movimentos com motivo e autor, baixa por pedido pela ficha (idempotente por linha, FEFO), inventário; **perdas por categoria e relatório em dinheiro, baixa de lote vencido (manual ou no job), fornecedores, preferidos por insumo e último preço pago**; ligado por empresa; é o `StockLevelPort` do `recipe-module` | `createStockModule`, `createStockRoutes` |
+| [`stock-ui`](#adatechnologystock-ui) | painel do estoque do insumo (no slot da lista de insumos), saldos com filtro, inventário, **relatório de perdas com tendência, baixa de vencido, fornecedores** | `IngredientStockButton`, `StockLevelsWorkspace`, `InventoryWorkspace`, `LossReportWorkspace`, `SuppliersWorkspace` |
+| [`stock-contracts`](#adatechnologystock-contracts) | tipos, schemas, categorias de perda e o plano FEFO puro | `planFefoConsumption`, `deductOrderSchema`, `LOSS_CATEGORY`, `lossReportQuerySchema` |
+| [`stock-mcp`](#adatechnologystock-mcp) | o Claude consulta o estoque (abaixo do mínimo, vencendo, perdas, últimos preços) e registra perda ou baixa vencido | binário do pacote |
+
+Necessidade → pacote: "quanto perdi e com o quê" → `getLossReport` / `LossReportWorkspace`; "baixar o que venceu" →
+`writeOffExpiredBatches` (ou `autoWriteOffExpired` no job); "de quem comprei e por quanto" → `listLastPurchases` e os
+preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras, mais `GET /levels?belowMinimum=true`.
 
 ### Notificações e modelos de mensagem/e-mail
 
@@ -243,6 +248,7 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`expense-module`](#adatechnologyexpense-module) | contas fixas e variáveis, vencimentos, baixa, resumo | `createExpenseModule` |
 | [`expense-contracts`](#adatechnologyexpense-contracts) | regras puras, inclusive o fluxo de conversa para lançar conta | `conversation` em `src/` |
 | [`expense-mcp`](#adatechnologyexpense-mcp) | o Claude consulta e lança contas | binário do pacote |
+| [`stock-mcp`](#adatechnologystock-mcp) | o Claude consulta o estoque e registra perdas (mesmo desenho do `expense-mcp`) | binário do pacote |
 
 ### Infra Railway e dados
 
@@ -1043,6 +1049,18 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 - **Compatibilidade:** Bun/Node.
 - **Usado por:** nenhum app do workspace declara a dependência
 
+### @adatechnology/stock-mcp
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/mcp/stock-mcp`
+- **Para quê:** Servidor MCP de estoque: o Claude consulta e registra pela API do produto (nunca pelo banco).
+- **O que você ganha:**
+  - Leitura: `list_stock_levels`, `list_expiring_batches`, `get_losses_report`, `list_suppliers`, `list_last_purchase_prices`
+  - Escrita (fora do `STOCK_MCP_READ_ONLY`): `record_stock_loss`, `write_off_expired_batches`
+  - Insumo por nome, quantidade em pt-BR, dias civis no `STOCK_TIME_ZONE`; token fixo ou OAuth renovado
+- **Entradas:** Binário do pacote, registrado com `claude mcp add`
+- **Precisa de:** API que exponha as rotas do `stock-module` 0.2+.
+- **Compatibilidade:** Bun/Node.
+- **Usado por:** nenhum ainda.
+
 ### @adatechnology/fiscal-provider
 - **Versão:** `0.4.0` · `packages/backend/fiscal-provider`
 - **Para quê:** Emissão de documentos fiscais brasileiros direto na SEFAZ ou prefeitura, sem intermediário.
@@ -1140,13 +1158,14 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 - **Usado por:** nenhum ainda (Comandada tem a versão à mão a migrar: `docs/adoption/comandada-recipe-stock-coupons.md`).
 
 ### @adatechnology/recipes-ui
-- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/recipes-ui` · subpath: `./styles.css`
+- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/frontend/recipes-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de ficha técnica com API injetada.
 - **O que você ganha:**
   - `IngredientsWorkspace`: busca com rótulo, filtro de unidade múltiplo, ordenação, zebra (cartões no celular), paginação no servidor, total, exportar página ou todos (CSV/Excel), criar/editar/excluir com confirmação; slot `renderRowActions`
   - `RecipeEditor` dentro do produto do host: busca de insumo enquanto digita, unidade só entre as compatíveis, custo por linha e resumo ao vivo com o mesmo cálculo do servidor
   - `RecipeCostSummary` e `ShoppingListWorkspace` (origens de quantidade do host, estoque quando ligado, exportação)
   - Headless: `useIngredientList`, `useRecipeEditor`, `useShoppingList`; sem controle nativo; `renderSelect` do host; rótulos por `messages` (pt-BR, `en`); tema `--arc-*`
+  - Peças base para telas irmãs (`stock-ui`): `Field`, `SelectField`, `Pagination`, `SortHeader`, `ConfirmDialog`, `Feedback` e, desde a 0.2, `ListToolbar`, `ExportMenu`, `buildSpreadsheetBlob`, `downloadBlob`
 - **Entradas:** `src/index.ts`
 - **Precisa de:** API compatível com `recipe-module` (interface `RecipesApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
@@ -1155,16 +1174,16 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 ### Estoque
 
 ### @adatechnology/stock-contracts
-- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/stock-contracts`
-- **Para quê:** Contratos do trio de estoque: saldo, lote, movimento, inventário, baixa por pedido.
-- **O que você ganha:** schemas zod de entrada, ajuste, perda, baixa e inventário; erros `StockError`; portas `IngredientCatalogPort` e `RecipeSourcePort` no formato do `recipe-module`; `planFefoConsumption` puro.
+- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/backend/stock-contracts`
+- **Para quê:** Contratos do trio de estoque: saldo, lote, movimento, inventário, baixa por pedido, perdas, fornecedores.
+- **O que você ganha:** schemas zod de entrada, ajuste, perda, baixa e inventário; erros `StockError`; portas `IngredientCatalogPort` e `RecipeSourcePort` no formato do `recipe-module`; `planFefoConsumption` puro. Na 0.2: `LOSS_CATEGORY` (perda com categoria, `count_difference` no inventário), `lossReportQuerySchema` e `LossReport` em centavos, períodos puros (`localDateIn`, `bucketOfLocalDate`, `listBuckets`), `writeOffExpiredSchema` e `onBatchesWrittenOff`, `autoWriteOffExpired`, schemas e tipos de fornecedor, preferido por insumo e último preço, `StockIngredient.costPerUnit` opcional.
 - **Entradas:** `src/index.ts`
 - **Precisa de:** `@adatechnology/recipe-contracts` (unidades e decimal exato).
-- **Compatibilidade:** Isomórfico.
+- **Compatibilidade:** Isomórfico. 0.2 só acrescenta (campos novos de resposta opcionais no tipo).
 - **Usado por:** nenhum ainda.
 
 ### @adatechnology/stock-module
-- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/stock-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
+- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`, migration `0001` aditiva) · `packages/backend/stock-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
 - **Para quê:** Estoque opcional sobre os insumos e fichas do `recipe-module`, ligado só para as empresas que usam.
 - **O que você ganha:**
   - Saldo por insumo (`numeric(14,4)`, pode ficar negativo e aparece), mínimo com gancho `onBelowMinimum` uma vez por cruzamento
@@ -1174,15 +1193,18 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
   - Inventário com contagem parcial, um aberto por empresa (índice parcial), aplicado contra o saldo do momento
   - `useCases.getLevels` implementa o `StockLevelPort` do `recipe-module` (lista de compras desconta o saldo)
   - `isEnabledForCompany`: desligado = rotas 404, baixa `disabled`, `getLevels` vazio
+  - 0.2: perda com categoria e inventário com `count_difference`; `getLossReport` (`GET /reports/losses`) por período, categoria e insumo, série por dia/semana/mês no fuso, valor pelo custo do lote, senão pelo `costPerUnit` do insumo, senão "sem custo"
+  - 0.2: `writeOffExpiredBatches` (`POST /batches/expired/write-offs`), um lote ou todos, idempotente (chave em `stock.deductions`); `autoWriteOffExpired` no `scanExpiringBatches`; gancho `onBatchesWrittenOff`
+  - 0.2: fornecedores (`/suppliers`), fornecedor na entrada de lote, preferidos por insumo (`/ingredients/:id/suppliers`), último custo pago por insumo e fornecedor (`/purchases/last-prices`)
 - **Entradas:** `createStockModule`, `createStockRoutes`, `runStockMigrations`, `stockOpenApiPaths`
 - **Precisa de:** PostgreSQL (Drizzle); portas de catálogo e de fichas (ex.: `recipe-module`).
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <1`; schema `stock`; journal `stock_migrations`.
 - **Usado por:** nenhum ainda (roteiro de adoção: `docs/adoption/comandada-recipe-stock-coupons.md`).
 
 ### @adatechnology/stock-ui
-- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/stock-ui` · subpath: `./styles.css`
+- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/frontend/stock-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de estoque sobre as peças e tokens do `recipes-ui` (vão dentro do `RecipesProvider`).
-- **O que você ganha:** `IngredientStockButton` para o slot da lista de insumos, `IngredientStockPanel` (saldo, mínimo, entrada com validade digitada, ajuste, perda, lotes, movimentos), `StockLevelsWorkspace`, `InventoryWorkspace`; sem controle nativo.
+- **O que você ganha:** `IngredientStockButton` para o slot da lista de insumos, `IngredientStockPanel` (saldo, mínimo, entrada com validade digitada, ajuste, perda, lotes, movimentos), `StockLevelsWorkspace`, `InventoryWorkspace`; sem controle nativo. Na 0.2: `LossReportWorkspace` (filtros, totais, tendência SVG, tabela ordenável, exportação), `ExpiredWriteOffAction`, `SuppliersWorkspace` + `SupplierDialog`, fornecedor na entrada e categoria na perda, `IngredientSuppliersSection` no painel; cada ação aparece só se o `StockApi` tiver o método.
 - **Entradas:** `src/index.ts`
 - **Precisa de:** `recipes-ui`; API compatível com `stock-module` (`StockApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.

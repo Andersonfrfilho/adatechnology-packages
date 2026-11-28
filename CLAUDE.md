@@ -21,7 +21,7 @@ packages/
 ├── frontend/   15 pastas: conversations-ui (inbox, editor de fluxos, simulador), notification-ui/-client,
 │               user-ui, customers-ui, products-ui, content-ui, coupons-ui, recipes-ui, stock-ui, recommendations-ui, scheduling-ui, infra-ui,
 │               web-chat-widget, web-booking-widget, image-cutout, document-intake, logger-client, example
-└── mcp/        audio-transcription-mcp, expense-mcp
+└── mcp/        audio-transcription-mcp, expense-mcp, stock-mcp
 ```
 
 ### Catálogo é obrigatório
