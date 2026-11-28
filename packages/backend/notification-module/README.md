@@ -117,6 +117,24 @@ O webhook **só é publicado se houver `webhookSecret`**. Sem segredo, a rota n�
 aceitando qualquer payload é o oposto de fail-closed (`security.md` §3). A assinatura é conferida
 sobre o `rawBody`, com janela de timestamp e nonce contra replay.
 
+## Fluxos críticos (fila persistente, status visível, reprocesso)
+
+E-mail, push e avisos que o negócio não pode perder seguem a regra de arquitetura da casa: fila
+persistente, idempotência, retry com backoff, **status visível na tela da área** e **reprocesso manual
+auditado** (por item e em lote). O que o módulo já entrega e o que o host liga:
+
+| Parte | Como |
+|---|---|
+| Fila persistente | `createPostgresQueue` (`./queue/postgres`) no lugar de `createInProcessQueue`; sobrevive a restart |
+| Idempotência | job único por `(deliveryId, attempt)`; `DispatchDelivery` só age em entrega `queued` |
+| Retry/backoff | `config.retry` (`attempts`, `backoffSeconds`); `retriable` reagenda, `permanent`/`invalid_target` terminam |
+| Entrega presa | lease vencido volta à fila; o host varre `deliveries` `queued` sem job pendente e re-enfileira |
+| Status visível | `deliveries.status`, `attempt` e `errorCode`; "aguardando nova tentativa" = `queued` com `attempt > 0`, próxima tentativa = `run_at` do job pendente em `notification.queue_jobs` |
+| Alerta | hook `onDeliveryFailed` com `willRetry: false` (retry esgotado) para avisar a equipe |
+| Reprocesso | o host cria nova notificação ligada à original (resend), com trilha de auditoria, por item e em lote, com resumo do que foi pulado e por quê |
+
+O módulo não traz a tela de Envios nem o botão de reenvio (são do produto): ele expõe os dados acima.
+
 ## Worker e cron
 
 ```ts
