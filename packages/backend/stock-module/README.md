@@ -128,6 +128,18 @@ fornecedor, embalagem, último preço informado e prioridade. `listLastPurchases
 por insumo e fornecedor (custo convertido para a unidade atual do insumo) — o que uma sugestão de compra precisa; o
 módulo não decide compra.
 
+## Com Compras (0.3)
+
+Três plugues opcionais para o [`purchase-module`](../purchase-module); sem eles, nada muda:
+
+- `input.sourceKey` no `receiveBatch` (ex.: `purchase-receipt:<recebimento>:<linha>`): a mesma chave não dá entrada
+  duas vezes, nem em paralelo (mesma tabela da baixa por pedido);
+- `providers.incoming` (`IncomingSupplyPort`): o saldo ganha `incomingQuantity`, `projectedQuantity` e
+  `nextExpectedAt`, e `onBelowMinimum` recebe `incomingQuantity` para o host decidir se ainda avisa;
+- `providers.supplierDirectory` (`SupplierDirectoryPort`): os fornecedores passam a vir de Compras. Criar, editar e
+  excluir aqui respondem `409 STOCK_SUPPLIERS_MANAGED_EXTERNALLY`; o fornecedor usado numa entrada é espelhado com o
+  mesmo id (de outra empresa = 404).
+
 ## Persistência própria do host
 
 `StockPersistence.suppliers` e `.analytics` são opcionais (persistência própria feita sobre a 0.1 continua

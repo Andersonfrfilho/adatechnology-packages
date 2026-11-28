@@ -174,5 +174,7 @@
   "lastPurchase": "Última compra",
   "lastPurchaseValue": "{cost} por {unit} em {date}",
   "noLastPurchase": "Sem compra com custo",
-  "invalidInteger": "Use um número inteiro de 0 a 1000."
+  "invalidInteger": "Use um número inteiro de 0 a 1000.",
+  "columnIncoming": "A caminho",
+  "incomingExpected": "{quantity} previsto para {date}"
 }

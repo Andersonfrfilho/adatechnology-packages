@@ -4,7 +4,12 @@
 import { civilDateInTimeZone } from '@adatechnology/expense-contracts'
 
 import type { ExpenseDatabase } from './database.types'
-import { createExpenseService, type ExpenseClock, type ExpenseService } from './use-cases/expenseService'
+import {
+  createExpenseService,
+  type ExpenseClock,
+  type ExpenseHooks,
+  type ExpenseService,
+} from './use-cases/expenseService'
 
 export type CreateExpenseModuleParams = {
   readonly db: ExpenseDatabase
@@ -12,6 +17,8 @@ export type CreateExpenseModuleParams = {
   readonly clock?: ExpenseClock
   /** Fuso do dia civil (vencimento, "hoje"). Padrão `America/Sao_Paulo`. */
   readonly timeZone?: string
+  /** Avisos de baixa/reabertura (ex.: marcar a nota da compra como paga). */
+  readonly hooks?: ExpenseHooks
 }
 
 export type ExpenseModule = {
@@ -22,5 +29,5 @@ export type ExpenseModule = {
 export function createExpenseModule(params: CreateExpenseModuleParams): ExpenseModule {
   const timeZone = params.timeZone ?? 'America/Sao_Paulo'
   const clock: ExpenseClock = params.clock ?? { today: () => civilDateInTimeZone(new Date(), timeZone) }
-  return { clock, expenses: createExpenseService({ clock, db: params.db }) }
+  return { clock, expenses: createExpenseService({ clock, db: params.db, hooks: params.hooks }) }
 }

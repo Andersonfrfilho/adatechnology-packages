@@ -9,7 +9,9 @@
 import type { ClockPort, LoggerPort } from '@adatechnology/recipe-contracts'
 import {
   StockConfigMissingError,
+  type IncomingSupplyPort,
   type IngredientCatalogPort,
+  type SupplierDirectoryPort,
   type RecipeSourcePort,
   type StockHooks,
   type StockModuleConfig,
@@ -60,6 +62,13 @@ export type StockModuleProviders = {
   readonly catalog: IngredientCatalogPort
   /** Fichas para a baixa por pedido. Ausente: `deductOrder` recusa por configuração. */
   readonly recipes?: RecipeSourcePort
+  /** 0.3+: "a caminho" e "previsto" nos níveis. Natural: `purchaseModule.useCases.insights.incoming`. */
+  readonly incoming?: IncomingSupplyPort
+  /**
+   * 0.3+: fornecedores vindos de Compras (mesmo id). O cadastro do estoque fica só leitura. Natural:
+   * `purchaseModule.useCases.suppliers` (`findMany` / `list`).
+   */
+  readonly supplierDirectory?: SupplierDirectoryPort
   readonly clock?: ClockPort
   readonly logger?: LoggerPort
   readonly persistence?: StockPersistence
@@ -136,6 +145,8 @@ export function createStockModule(params: CreateStockModuleParams): StockModule 
     ...(providers.recipes ? { recipes: providers.recipes } : {}),
     ...(params.hooks ? { hooks: params.hooks } : {}),
     ...(providers.logger ? { logger: providers.logger } : {}),
+    ...(providers.incoming ? { incoming: providers.incoming } : {}),
+    ...(providers.supplierDirectory ? { supplierDirectory: providers.supplierDirectory } : {}),
   }
 
   return {

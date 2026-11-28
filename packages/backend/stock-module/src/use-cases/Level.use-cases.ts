@@ -14,6 +14,7 @@ import {
 import { StockIncompatibleUnitError, type ListLevelsQuery, type StockLevelView } from '@adatechnology/stock-contracts'
 
 import { assertStockEnabled, isStockEnabled, loadIngredients, requireIngredient } from '../shared/stockContext'
+import { withIncoming } from '../shared/incoming'
 import { inIngredientUnit, toLevelView, toPaginated } from '../shared/toContract'
 import type { StockDependencies } from './stockModule.types'
 
@@ -61,11 +62,17 @@ export class ListStockLevelsUseCase {
       companyId: params.companyId,
       ingredientIds: page.rows.map((row) => row.ingredientId),
     })
+    const views = await withIncoming(
+      this.dependencies,
+      params.companyId,
+      page.rows.map((row) => toLevelView(row, ingredients.get(row.ingredientId))),
+    )
     return toPaginated({
-      ...page,
+      rows: views,
+      total: page.total,
       page: params.query.page,
       pageSize: params.query.pageSize,
-      map: (row) => toLevelView(row, ingredients.get(row.ingredientId)),
+      map: (view) => view,
     })
   }
 }
@@ -80,16 +87,19 @@ export class GetStockLevelUseCase {
       companyId: params.companyId,
       ingredientIds: [ingredient.id],
     })
-    if (row) return toLevelView(row, ingredient)
-    return {
-      ingredientId: ingredient.id,
-      ingredientName: ingredient.name,
-      unit: ingredient.unit,
-      quantity: '0.0000',
-      minimumQuantity: null,
-      isBelowMinimum: false,
-      updatedAt: this.dependencies.clock.now().toISOString(),
-    }
+    const view: StockLevelView = row
+      ? toLevelView(row, ingredient)
+      : {
+          ingredientId: ingredient.id,
+          ingredientName: ingredient.name,
+          unit: ingredient.unit,
+          quantity: '0.0000',
+          minimumQuantity: null,
+          isBelowMinimum: false,
+          updatedAt: this.dependencies.clock.now().toISOString(),
+        }
+    const [enriched] = await withIncoming(this.dependencies, params.companyId, [view])
+    return enriched ?? view
   }
 }
 

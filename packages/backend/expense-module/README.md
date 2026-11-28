@@ -38,7 +38,8 @@ await expenses.expenses.createExpense({
 | Método | O que faz |
 |---|---|
 | `listCategories` / `createCategory` / `updateCategory` | categorias; empresa sem nenhuma recebe as padrão na primeira leitura |
-| `createExpense` | fixa gera os vencimentos dos próximos 4 meses; variável nasce com um vencimento |
+| `createExpense` | fixa gera os vencimentos dos próximos 4 meses; variável nasce com um vencimento, ou com `installments` (0.2: parcelas com data e valor livres, soma = total) |
+| `findExpenseBySourceRef` | a conta lançada por outro módulo pela chave de origem (0.2) |
 | `updateExpense` | edita; desligar cancela os vencimentos abertos de hoje em diante |
 | `changeAmount` / `listAmountHistory` | reajuste (só o que não venceu) ou correção (o trecho inteiro), com histórico |
 | `listOccurrences` / `getOccurrence` / `summarize` | vencimentos por período, situação, categoria; resumo do período |
@@ -47,6 +48,26 @@ await expenses.expenses.createExpense({
 | `listReminderCandidates` / `claimReminderDelivery` | **rotina de avisos**: o que avisar hoje e a marca de "já enviado" (duas réplicas nunca mandam duas vezes) |
 
 Todo método recebe `companyId` e filtra por ele: registro de outra empresa responde como inexistente.
+
+**Lançada por outro módulo (0.2).** `expense.sourceRef` (ex.: `purchase-receipt:<id>` do `purchase-module`) é único
+por empresa: lançar de novo com a mesma chave devolve a conta existente com `occurrencesCreated: 0`, inclusive em
+paralelo. `hooks.onOccurrenceSettled` / `onOccurrenceReopened` em `createExpenseModule` avisam a baixa e a reabertura
+com a conta e o vencimento (erro no hook vai para `onHookError` e não desfaz a baixa):
+
+```ts
+const expenses = createExpenseModule({
+  db,
+  hooks: {
+    onOccurrenceSettled: ({ companyId, expense, occurrence }) => {
+      if (!expense.sourceRef?.startsWith('purchase-receipt:')) return
+      return purchases.useCases.receipts.recordPayment({
+        companyId, payableRef: expense.id, installmentNumber: occurrence.installmentNumber ?? 1,
+        paidAmount: occurrence.paidAmount, paidAt: occurrence.paidAt,
+      })
+    },
+  },
+})
+```
 
 ## 3. Rotas HTTP
 

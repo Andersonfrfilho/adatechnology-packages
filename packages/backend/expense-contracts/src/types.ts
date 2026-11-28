@@ -66,6 +66,8 @@ export type Expense = {
   readonly responsibleUserId: string | null
   readonly supplier: string | null
   readonly billUrl: string | null
+  /** Quem originou a conta (ex.: `purchase-receipt:<id>`); nulo quando lançada à mão. */
+  readonly sourceRef: string | null
 }
 
 export type ExpenseOccurrence = {

@@ -119,6 +119,7 @@ export {
   StockSupplierDocumentTakenError,
   StockSupplierInUseError,
   StockReportRangeTooLongError,
+  StockSuppliersManagedExternallyError,
 } from './errors'
 
 export { DEFAULT_STOCK_SCOPES } from './providers'
@@ -126,6 +127,9 @@ export type {
   StockIngredient,
   IngredientCatalogPort,
   RecipeSourcePort,
+  IncomingSupplyPort,
+  SupplierDirectoryPort,
+  DirectorySupplier,
   BelowMinimumEvent,
   StockHooks,
   StockScopes,

@@ -9,6 +9,7 @@ import { Pagination, useAsyncResource, formatDateTime, formatQuantity, useRecipe
 import type { StockLevelView } from '@adatechnology/stock-contracts'
 import { useState } from 'react'
 
+import { interpolate } from '../locales'
 import { useStockApi, useStockText } from '../providers/StockProvider'
 import { ExpiredWriteOffAction } from './ExpiredWriteOffAction'
 import { IngredientStockButton } from './IngredientStockButton'
@@ -30,7 +31,17 @@ export function StockLevelsWorkspace() {
     `${page}:${pageSize}:${onlyBelow}`,
   )
   const rows = levels.data?.data ?? []
+  // Só com Compras ligado o saldo traz o que está a caminho; sem isso a coluna nem aparece.
+  const showIncoming = rows.some((level) => level.incomingQuantity !== undefined)
   const statusLabel = { negative: messages.statusNegative, below: messages.statusBelow, ok: messages.statusOk }
+
+  function incomingText(level: StockLevelView, unit: string): string {
+    if (level.incomingQuantity === undefined || /^0(\.0+)?$/.test(level.incomingQuantity)) return '—'
+    const quantity = `${formatQuantity({ value: level.incomingQuantity, locale: recipesText.locale })} ${unit}`
+    if (!level.nextExpectedAt) return quantity
+    const date = new Intl.DateTimeFormat(recipesText.locale, { timeZone: 'UTC' }).format(new Date(`${level.nextExpectedAt.slice(0, 10)}T12:00:00Z`))
+    return interpolate(messages.incomingExpected, { quantity, date })
+  }
 
   return (
     <section className="arc-root arc-workspace" aria-labelledby="ast-levels-title">
@@ -73,6 +84,7 @@ export function StockLevelsWorkspace() {
                 <th scope="col">{messages.columnIngredient}</th>
                 <th scope="col">{messages.columnQuantity}</th>
                 <th scope="col">{messages.columnMinimum}</th>
+                {showIncoming ? <th scope="col">{messages.columnIncoming}</th> : null}
                 <th scope="col">{messages.columnStatus}</th>
                 <th scope="col">{messages.columnUpdatedAt}</th>
                 <th scope="col">
@@ -91,6 +103,11 @@ export function StockLevelsWorkspace() {
                     <td data-label={messages.columnMinimum} className="arc-number">
                       {level.minimumQuantity === null ? messages.noMinimum : `${formatQuantity({ value: level.minimumQuantity, locale: recipesText.locale })} ${unit}`}
                     </td>
+                    {showIncoming ? (
+                      <td data-label={messages.columnIncoming} className="arc-number">
+                        {incomingText(level, unit)}
+                      </td>
+                    ) : null}
                     <td data-label={messages.columnStatus}>
                       <span className={`arc-chip ast-status ast-status--${status}`}>{statusLabel[status]}</span>
                     </td>

@@ -116,7 +116,23 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 
 Necessidade → pacote: "quanto perdi e com o quê" → `getLossReport` / `LossReportWorkspace`; "baixar o que venceu" →
 `writeOffExpiredBatches` (ou `autoWriteOffExpired` no job); "de quem comprei e por quanto" → `listLastPurchases` e os
-preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras, mais `GET /levels?belowMinimum=true`.
+preferidos do insumo; sugestão de compra e pedido ao fornecedor → `purchase-module` (com Compras ligado, os
+fornecedores vêm de lá pela porta `supplierDirectory` e o saldo mostra o que está a caminho pela porta `incoming`).
+
+### Compras: fornecedores, pedido de compra, aprovação, chegada parcial com NF-e, sugestão (opcional e independente)
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`purchase-module`](#adatechnologypurchase-module) | fornecedores (condição 30/60/90, prazo, pedido mínimo, WhatsApp), catálogo do fornecedor com conversão de embalagem e histórico de preço, pedido com número, previsão e **aprovação acima de valor**, envio por WhatsApp/e-mail/copiar, **chegada parcial** com lote, validade, rateio de frete, custo de chegada, divergência, **XML da NF-e**, sugestão por fornecedor, atrasos, relatórios; funciona sozinho e pluga estoque, contas a pagar, ficha técnica e WhatsApp por portas opcionais | `createPurchaseModule`, `createPurchaseRoutes` |
+| [`purchase-ui`](#adatechnologypurchase-ui) | lista e painel do pedido, envio, conferência de chegada com importação do XML, sugestão, fornecedores, relatórios | `PurchaseOrdersWorkspace`, `ReceiveOrderForm`, `PurchaseSuggestionWorkspace` |
+| [`purchase-contracts`](#adatechnologypurchase-contracts) | tipos, schemas, portas e regras puras (situação do pedido, rateio, custo médio, sugestão, parcelas, texto do pedido, leitura da NF-e) | `allowedActions`, `buildSuggestion`, `parseNfeXml`, `buildOrderMessage` |
+
+Necessidade → pacote: "pedido ao fornecedor e o que ainda vai chegar" → `purchase-module` (`insights.incoming`, e com o
+`stock-module` 0.3 a coluna "a caminho" no saldo); "a compra já entra no estoque" → porta `stock` → `receiveBatch` com
+`sourceKey`; "a compra já vira conta a pagar com parcelas" → porta `payables` → `expense-module` 0.2 (`installments` +
+`sourceRef`); "custo do prato com o último preço" → hook `onReceiptPosted` → custo do insumo no `recipe-module`;
+"ler a nota do fornecedor" → `nfe.preview` / `parseNfeXml`; "o que comprar agora" → `suggestion` (porta `demand`).
+Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 
 ### Notificações e modelos de mensagem/e-mail
 
@@ -245,7 +261,7 @@ preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras,
 
 | Pacote | O que resolve | Entrada |
 |---|---|---|
-| [`expense-module`](#adatechnologyexpense-module) | contas fixas e variáveis, vencimentos, baixa, resumo | `createExpenseModule` |
+| [`expense-module`](#adatechnologyexpense-module) | contas fixas e variáveis, vencimentos, baixa, resumo; **0.2: parcelas livres na variável, `sourceRef` idempotente para conta lançada por outro módulo (Compras), hooks de baixa e reabertura** | `createExpenseModule` |
 | [`expense-contracts`](#adatechnologyexpense-contracts) | regras puras, inclusive o fluxo de conversa para lançar conta | `conversation` em `src/` |
 | [`expense-mcp`](#adatechnologyexpense-mcp) | o Claude consulta e lança contas | binário do pacote |
 | [`stock-mcp`](#adatechnologystock-mcp) | o Claude consulta o estoque e registra perdas (mesmo desenho do `expense-mcp`) | binário do pacote |
@@ -1029,11 +1045,14 @@ preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras,
 - **Usado por:** nenhum app do workspace declara a dependência
 
 ### @adatechnology/expense-module
-- **Versão:** `0.1.0` · `packages/backend/expense-module` · subpaths: `./schema`, `./http/fetch`, `./openapi`
+- **Versão:** `0.1.3` (a próxima publicação sai `0.2.0`, migration `0001` aditiva) · `packages/backend/expense-module` · subpaths: `./schema`, `./http/fetch`, `./openapi`
 - **Para quê:** Contas a pagar com banco: categorias, contas fixas e variáveis, vencimentos gerados, baixa, histórico de valor e resumo.
 - **O que você ganha:**
   - `createExpenseModule`: categorias, contas, vencimentos, pagar e reabrir, resumo do período
   - Rotas por `createExpenseRoutes` e OpenAPI
+  - 0.2: `installments: [{ dueDate, amount }]` na conta variável (boleto 30/60/90; soma = total, um vencimento por parcela com `installmentNumber`)
+  - 0.2: `sourceRef` único por empresa (ex.: `purchase-receipt:<id>`): lançar de novo devolve a existente, também em paralelo; `findExpenseBySourceRef`
+  - 0.2: `hooks.onOccurrenceSettled` / `onOccurrenceReopened` (com a conta e o vencimento; erro vai para `onHookError` e não desfaz a baixa) — é como Compras sabe que a nota foi paga
 - **Entradas:** `createExpenseModule` em `src/ExpenseModule.ts`; `runExpenseMigrations`; `./schema`, `./http/fetch`, `./openapi`
 - **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <1` (não aceita 1.x); schema `expense`; migrations com journal.
@@ -1175,16 +1194,16 @@ preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras,
 ### Estoque
 
 ### @adatechnology/stock-contracts
-- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/backend/stock-contracts`
+- **Versão:** `0.2.0` (a próxima publicação sai `0.3.0`) · `packages/backend/stock-contracts`
 - **Para quê:** Contratos do trio de estoque: saldo, lote, movimento, inventário, baixa por pedido, perdas, fornecedores.
 - **O que você ganha:** schemas zod de entrada, ajuste, perda, baixa e inventário; erros `StockError`; portas `IngredientCatalogPort` e `RecipeSourcePort` no formato do `recipe-module`; `planFefoConsumption` puro. Na 0.2: `LOSS_CATEGORY` (perda com categoria, `count_difference` no inventário), `lossReportQuerySchema` e `LossReport` em centavos, períodos puros (`localDateIn`, `bucketOfLocalDate`, `listBuckets`), `writeOffExpiredSchema` e `onBatchesWrittenOff`, `autoWriteOffExpired`, schemas e tipos de fornecedor, preferido por insumo e último preço, `StockIngredient.costPerUnit` opcional.
 - **Entradas:** `src/index.ts`
 - **Precisa de:** `@adatechnology/recipe-contracts` (unidades e decimal exato).
-- **Compatibilidade:** Isomórfico. 0.2 só acrescenta (campos novos de resposta opcionais no tipo).
+- **Compatibilidade:** Isomórfico. 0.2 só acrescenta (campos novos de resposta opcionais no tipo). 0.3 (Compras): `receiveBatchSchema.sourceKey`, `IncomingSupplyPort`, `SupplierDirectoryPort`, `StockSuppliersManagedExternallyError`, `StockLevelView.incomingQuantity/projectedQuantity/nextExpectedAt` e `BelowMinimumEvent.incomingQuantity` opcionais.
 - **Usado por:** nenhum ainda.
 
 ### @adatechnology/stock-module
-- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`, migration `0001` aditiva) · `packages/backend/stock-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
+- **Versão:** `0.2.0` (a próxima publicação sai `0.3.0`, sem migration nova) · `packages/backend/stock-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
 - **Para quê:** Estoque opcional sobre os insumos e fichas do `recipe-module`, ligado só para as empresas que usam.
 - **O que você ganha:**
   - Saldo por insumo (`numeric(14,4)`, pode ficar negativo e aparece), mínimo com gancho `onBelowMinimum` uma vez por cruzamento
@@ -1197,17 +1216,56 @@ preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras,
   - 0.2: perda com categoria e inventário com `count_difference`; `getLossReport` (`GET /reports/losses`) por período, categoria e insumo, série por dia/semana/mês no fuso, valor pelo custo do lote, senão pelo `costPerUnit` do insumo, senão "sem custo"
   - 0.2: `writeOffExpiredBatches` (`POST /batches/expired/write-offs`), um lote ou todos, idempotente (chave em `stock.deductions`); `autoWriteOffExpired` no `scanExpiringBatches`; gancho `onBatchesWrittenOff`
   - 0.2: fornecedores (`/suppliers`), fornecedor na entrada de lote, preferidos por insumo (`/ingredients/:id/suppliers`), último custo pago por insumo e fornecedor (`/purchases/last-prices`)
+  - 0.3: entrada idempotente por `sourceKey` (a chegada de Compras reenviada não duplica); `providers.incoming` põe "a caminho" e "previsto" no saldo e no aviso de mínimo; `providers.supplierDirectory` faz de Compras a fonte dos fornecedores (cadastro local só leitura, 409; espelho com o mesmo id)
 - **Entradas:** `createStockModule`, `createStockRoutes`, `runStockMigrations`, `stockOpenApiPaths`
 - **Precisa de:** PostgreSQL (Drizzle); portas de catálogo e de fichas (ex.: `recipe-module`).
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <1`; schema `stock`; journal `stock_migrations`.
 - **Usado por:** nenhum ainda (roteiro de adoção: `docs/adoption/comandada-recipe-stock-coupons.md`).
 
 ### @adatechnology/stock-ui
-- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/frontend/stock-ui` · subpath: `./styles.css`
+- **Versão:** `0.2.0` (a próxima publicação sai `0.3.0`) · `packages/frontend/stock-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de estoque sobre as peças e tokens do `recipes-ui` (vão dentro do `RecipesProvider`).
-- **O que você ganha:** `IngredientStockButton` para o slot da lista de insumos, `IngredientStockPanel` (saldo, mínimo, entrada com validade digitada, ajuste, perda, lotes, movimentos), `StockLevelsWorkspace`, `InventoryWorkspace`; sem controle nativo. Na 0.2: `LossReportWorkspace` (filtros, totais, tendência SVG, tabela ordenável, exportação), `ExpiredWriteOffAction`, `SuppliersWorkspace` + `SupplierDialog`, fornecedor na entrada e categoria na perda, `IngredientSuppliersSection` no painel; cada ação aparece só se o `StockApi` tiver o método.
+- **O que você ganha:** `IngredientStockButton` para o slot da lista de insumos, `IngredientStockPanel` (saldo, mínimo, entrada com validade digitada, ajuste, perda, lotes, movimentos), `StockLevelsWorkspace`, `InventoryWorkspace`; sem controle nativo. Na 0.2: `LossReportWorkspace` (filtros, totais, tendência SVG, tabela ordenável, exportação), `ExpiredWriteOffAction`, `SuppliersWorkspace` + `SupplierDialog`, fornecedor na entrada e categoria na perda, `IngredientSuppliersSection` no painel; cada ação aparece só se o `StockApi` tiver o método. Na 0.3: coluna "A caminho" (com a data prevista) no `StockLevelsWorkspace` quando o saldo traz `incomingQuantity`; com Compras como fonte dos fornecedores, o host não passa `createSupplier`/`updateSupplier`/`deleteSupplier` e a tela fica só leitura.
 - **Entradas:** `src/index.ts`
 - **Precisa de:** `recipes-ui`; API compatível com `stock-module` (`StockApi`). Peers: `react`, `react-dom`.
+- **Compatibilidade:** React 18+.
+- **Usado por:** nenhum ainda.
+
+### Compras
+
+### @adatechnology/purchase-contracts
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/purchase-contracts`
+- **Para quê:** Contratos do trio de Compras: fornecedor, item do fornecedor, pedido, chegada, sugestão, prévia da NF-e, relatórios.
+- **O que você ganha:** schemas zod das rotas; erros `PURCHASE_*`; portas opcionais `ItemCatalogPort`, `StockReceiptPort`, `PayablesPort`, `DemandSourcePort`, `OrderDispatchPort` e `PurchaseHooks`; regras puras `allowedActions`/`requiresApproval`/`isOrderLate`, `computeTotals`/`allocateExtras`/`landedUnitCost`/`weightedAverageCost`/`divergenceOf`, `buildSuggestion`, `buildInstallments`/`parsePaymentTerms`, `buildOrderMessage`; `parseNfeXml` (NF-e 4.00 com rastro de lote, totais e duplicatas; recusa DTD).
+- **Entradas:** `src/index.ts`
+- **Precisa de:** `@adatechnology/recipe-contracts` (unidades e decimal exato), `zod`.
+- **Compatibilidade:** Isomórfico.
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/purchase-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/purchase-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
+- **Para quê:** Compras com banco, opcional por empresa e independente: funciona sozinho; estoque, contas a pagar, ficha técnica e envio entram por portas.
+- **O que você ganha:**
+  - Fornecedores com condição de pagamento, prazo de entrega, pedido mínimo, dias de entrega, WhatsApp; documento único por empresa
+  - Item do fornecedor com unidade de compra → unidade de estoque (saco 25 kg → kg), prioridade e último preço; histórico de preço (`/prices/history`)
+  - Pedido com número sequencial por empresa (seguro sob concorrência), previsão, frete/desconto, condição; `submit` → aprovação acima de `approvalThresholdFor` (escopo `approve`, quem submeteu não aprova) → `send` por canal (`OrderDispatchPort`) ou copiar o texto → `receive` quantas vezes precisar → `close`/`cancel` com motivo; `duplicate`
+  - Chegada parcial com lote, validade, rateio de frete e desconto centavo a centavo, custo de chegada na unidade de estoque, divergência de quantidade/preço com motivo, parcelas; `idempotencyKey` e chave da NF-e únicas; porta de estoque/contas fora do ar = `failed` e `retry` com as mesmas chaves
+  - `nfe.preview`: lê o XML, casa com o fornecedor (CNPJ), o catálogo dele e as linhas pendentes do pedido
+  - Leituras para os outros módulos: `insights.incoming` (a caminho), `insights.itemCosts` (último e médio na janela), `suppliers.findMany` (diretório do estoque); rotas `/service/*`
+  - `suggestion` (falta − a caminho, arredondada para a embalagem, por fornecedor preferido) e `suggestion/orders` (um rascunho por fornecedor)
+  - `jobs.scanLateOrders` (uma vez por dia por pedido, `onOrdersLate`); relatórios de gasto (fornecedor/item/mês, CSV/XLSX) e de entrega dos fornecedores
+  - `recordPayment` (por parcela): a nota fica `open`/`partial`/`paid` conforme a baixa no contas a pagar
+- **Entradas:** `createPurchaseModule`, `createPurchaseRoutes`, `runPurchaseMigrations`, `purchaseOpenApiPaths`
+- **Precisa de:** PostgreSQL (Drizzle). Portas opcionais: `catalog` (ex.: `recipe-module`), `stock` (`stock-module` 0.3), `payables` (`expense-module` 0.2), `demand`, `dispatch` (`meta-whatsapp-module`, `email-provider`).
+- **Compatibilidade:** Drizzle peer `>=0.36.0 <1`; schema `purchase`; journal `purchase_migrations`.
+- **Usado por:** nenhum ainda (roteiro de adoção: `docs/adoption/comandada-purchases.md`).
+
+### @adatechnology/purchase-ui
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/purchase-ui` · subpath: `./styles.css`
+- **Para quê:** Telas de Compras sobre as peças e tokens do `recipes-ui` (vão dentro do `RecipesProvider`).
+- **O que você ganha:** `PurchaseOrdersWorkspace` (busca, situação, só atrasados), `PurchaseOrderPanel` (ações só da situação e do que o host ligou, chegadas com "tentar de novo"), `NewOrderDialog`, `SendOrderDialog` (texto pronto, canais ligados, copiar e marcar como enviado), `ReceiveOrderForm` (conferência parcial com lote, validade, motivo da diferença, frete e importação do XML da NF-e), `PurchaseSuggestionWorkspace`, `PurchaseSuppliersWorkspace` + `PurchaseSupplierDialog`, `PurchaseReportsWorkspace`; funções puras do rascunho da chegada (`buildReceiveRows`, `applyNfePreview`, `toReceiveInput`); pt-BR e en.
+- **Entradas:** `src/index.ts`
+- **Precisa de:** `recipes-ui`; API compatível com `purchase-module` (`PurchaseApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
 - **Usado por:** nenhum ainda.
 

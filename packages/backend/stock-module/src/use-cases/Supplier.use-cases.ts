@@ -33,7 +33,13 @@ import {
 import type { SupplierRow } from '../schema/schema'
 import { isUniqueViolation } from '../shared/postgresErrors'
 import { assertStockEnabled, loadIngredients, requireIngredient } from '../shared/stockContext'
-import { analyticsStore, requireSupplier, supplierStore } from '../shared/supplierContext'
+import {
+  analyticsStore,
+  assertSuppliersEditable,
+  mirrorSupplier,
+  requireSupplier,
+  supplierStore,
+} from '../shared/supplierContext'
 import { toPaginated } from '../shared/toContract'
 import type { LastPurchaseRow, StockDependencies } from './stockModule.types'
 
@@ -66,6 +72,7 @@ export class CreateSupplierUseCase {
 
   async execute(params: { readonly companyId: string; readonly input: CreateSupplierData }): Promise<Supplier> {
     await assertStockEnabled(this.dependencies, params.companyId)
+    assertSuppliersEditable(this.dependencies)
     const now = this.dependencies.clock.now()
     const row = await withDocumentGuard(() =>
       supplierStore(this.dependencies).insert({
@@ -96,6 +103,25 @@ export class ListSuppliersUseCase {
     readonly query: ListSuppliersQuery
   }): Promise<Paginated<Supplier>> {
     await assertStockEnabled(this.dependencies, params.companyId)
+    const directory = this.dependencies.supplierDirectory
+    if (directory?.listSuppliers) {
+      const page = await directory.listSuppliers({
+        companyId: params.companyId,
+        page: params.query.page,
+        pageSize: params.query.pageSize,
+        ...(params.query.search ? { search: params.query.search } : {}),
+        ...(params.query.isActive !== undefined ? { isActive: params.query.isActive } : {}),
+      })
+      const rows = []
+      for (const supplier of page.rows) rows.push(await mirrorSupplier(this.dependencies, params.companyId, supplier))
+      return toPaginated({
+        rows,
+        total: page.total,
+        page: params.query.page,
+        pageSize: params.query.pageSize,
+        map: toSupplier,
+      })
+    }
     const page = await supplierStore(this.dependencies).list({ ...params.query, companyId: params.companyId })
     return toPaginated({ ...page, page: params.query.page, pageSize: params.query.pageSize, map: toSupplier })
   }
@@ -110,6 +136,7 @@ export class UpdateSupplierUseCase {
     readonly input: UpdateSupplierData
   }): Promise<Supplier> {
     await assertStockEnabled(this.dependencies, params.companyId)
+    assertSuppliersEditable(this.dependencies)
     const values = Object.fromEntries(Object.entries(params.input).filter(([, value]) => value !== undefined))
     const row = await withDocumentGuard(() =>
       supplierStore(this.dependencies).update({
@@ -129,6 +156,7 @@ export class DeleteSupplierUseCase {
 
   async execute(params: { readonly companyId: string; readonly id: string }): Promise<void> {
     await assertStockEnabled(this.dependencies, params.companyId)
+    assertSuppliersEditable(this.dependencies)
     const store = supplierStore(this.dependencies)
     await requireSupplier({ dependencies: this.dependencies, companyId: params.companyId, supplierId: params.id })
     if (await store.hasBatches(params)) throw new StockSupplierInUseError(params.id)

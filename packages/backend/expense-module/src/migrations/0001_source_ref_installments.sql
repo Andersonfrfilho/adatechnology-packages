@@ -1,0 +1,2 @@
+ALTER TABLE "expense"."expenses" ADD COLUMN "source_ref" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "expenses_company_source_ref_unique" ON "expense"."expenses" USING btree ("company_id","source_ref") WHERE "expense"."expenses"."source_ref" is not null;

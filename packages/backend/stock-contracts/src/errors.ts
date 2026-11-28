@@ -31,6 +31,7 @@ export const STOCK_ERROR_CODES = {
   SUPPLIER_DOCUMENT_TAKEN: 'STOCK_SUPPLIER_DOCUMENT_TAKEN',
   SUPPLIER_IN_USE: 'STOCK_SUPPLIER_IN_USE',
   REPORT_RANGE_TOO_LONG: 'STOCK_REPORT_RANGE_TOO_LONG',
+  SUPPLIERS_MANAGED_EXTERNALLY: 'STOCK_SUPPLIERS_MANAGED_EXTERNALLY',
 } as const
 
 /** Estoque desligado para a empresa: o módulo é opcional e a resposta é a de recurso inexistente. */
@@ -147,5 +148,13 @@ export class StockReportRangeTooLongError extends StockError {
   constructor(maxDays: number) {
     super(`Período maior que ${maxDays} dias.`, 400, STOCK_ERROR_CODES.REPORT_RANGE_TOO_LONG, { maxDays }, { maxDays })
     this.name = 'StockReportRangeTooLongError'
+  }
+}
+
+/** Com o diretório de fornecedores ligado (Compras), o cadastro é feito lá; aqui é só leitura. */
+export class StockSuppliersManagedExternallyError extends StockError {
+  constructor() {
+    super('Fornecedores são cadastrados no módulo de Compras.', 409, STOCK_ERROR_CODES.SUPPLIERS_MANAGED_EXTERNALLY)
+    this.name = 'StockSuppliersManagedExternallyError'
   }
 }

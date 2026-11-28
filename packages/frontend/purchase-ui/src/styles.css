@@ -1,0 +1,126 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ *
+ * Só o que Compras acrescenta: o resto vem de `@adatechnology/recipes-ui/styles.css` (importe os dois) e dos mesmos
+ * tokens `--arc-*`.
+ */
+
+.apu-dialog {
+  width: min(48rem, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.apu-dialog--wide {
+  width: min(72rem, 100%);
+}
+
+.apu-status-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.apu-status--approved,
+.apu-status--sent,
+.apu-status--partially_received {
+  color: var(--arc-color-warning);
+}
+
+.apu-status--received,
+.apu-status--closed {
+  color: var(--arc-color-success);
+}
+
+.apu-status--canceled {
+  color: var(--arc-color-muted, inherit);
+}
+
+.apu-status--late,
+.apu-divergence {
+  color: var(--arc-color-danger);
+}
+
+.apu-order-head,
+.apu-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.apu-facts,
+.apu-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.apu-facts dt,
+.apu-totals dt {
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
+.apu-facts dd,
+.apu-totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.apu-totals-total dd {
+  font-weight: 700;
+}
+
+.apu-actions {
+  flex-wrap: wrap;
+}
+
+.apu-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.apu-message {
+  white-space: pre-wrap;
+  font-family: inherit;
+  padding: 0.75rem;
+  border: 1px solid var(--arc-color-border, currentColor);
+  border-radius: var(--arc-radius, 0.5rem);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.apu-line {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.apu-group {
+  margin-block: 1rem;
+}
+
+.apu-receipts,
+.apu-installments {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.apu-receipts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.apu-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

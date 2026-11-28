@@ -18,6 +18,8 @@ const url = process.env['DRIZZLE_TEST_DATABASE_URL'] ?? process.env['DATABASE_UR
 describe.skipIf(url === undefined)('expense-module contra Postgres', () => {
   let pool: Pool
   let module: ExpenseModule
+  let hooked: ExpenseModule
+  const events: string[] = []
   let today = '2026-11-20'
   const companyId = `test-${randomUUID()}`
   const otherCompanyId = `test-${randomUUID()}`
@@ -28,6 +30,18 @@ describe.skipIf(url === undefined)('expense-module contra Postgres', () => {
     await runExpenseMigrations({ db, migrate: migrate as never })
     await runExpenseMigrations({ db, migrate: migrate as never })
     module = createExpenseModule({ clock: { today: () => today }, db })
+    hooked = createExpenseModule({
+      clock: { today: () => today },
+      db,
+      hooks: {
+        onOccurrenceReopened: (event) => {
+          events.push(`reopened:${event.expense.sourceRef}:${event.occurrence.installmentNumber}`)
+        },
+        onOccurrenceSettled: (event) => {
+          events.push(`settled:${event.expense.sourceRef}:${event.occurrence.installmentNumber}`)
+        },
+      },
+    })
   })
 
   afterAll(async () => {
@@ -166,5 +180,47 @@ describe.skipIf(url === undefined)('expense-module contra Postgres', () => {
     await module.expenses.updateExpense({ companyId, id: expense!.id, patch: { active: false } })
     const open = await module.expenses.listOccurrences({ companyId, expenseId: expense!.id, status: ['open'] })
     expect(open).toEqual([])
+  })
+
+  it('conta variável com parcelas livres e chave de origem idempotente', async () => {
+    const [category] = await module.expenses.listCategories({ companyId })
+    const expense = {
+      categoryId: category!.id,
+      expectedAmount: '1000.00',
+      installments: [
+        { amount: '333.34', dueDate: '2026-12-28' },
+        { amount: '333.33', dueDate: '2027-01-27' },
+        { amount: '333.33', dueDate: '2027-01-30' },
+      ],
+      kind: 'variable' as const,
+      name: 'Compra 12 Hortifruti',
+      sourceRef: 'purchase-receipt:abc',
+    }
+    const first = await hooked.expenses.createExpense({ companyId, expense })
+    expect(first.occurrencesCreated).toBe(3)
+    expect(first.expense.installmentsTotal).toBe(3)
+    expect(first.expense.sourceRef).toBe('purchase-receipt:abc')
+    const again = await hooked.expenses.createExpense({ companyId, expense })
+    expect(again).toEqual({ expense: first.expense, occurrencesCreated: 0 })
+    expect(
+      await hooked.expenses.findExpenseBySourceRef({ companyId, sourceRef: 'purchase-receipt:abc' }),
+    ).toMatchObject({ id: first.expense.id })
+
+    const occurrences = await hooked.expenses.listOccurrences({ companyId, expenseId: first.expense.id })
+    expect(occurrences.map((item) => [item.dueDate, item.expectedAmount, item.installmentNumber])).toEqual([
+      ['2026-12-28', '333.34', 1],
+      ['2027-01-27', '333.33', 2],
+      ['2027-01-30', '333.33', 3],
+    ])
+    await hooked.expenses.settleOccurrence({ companyId, id: occurrences[0]!.id })
+    await hooked.expenses.reopenOccurrence({ companyId, id: occurrences[0]!.id })
+    expect(events).toEqual(['settled:purchase-receipt:abc:1', 'reopened:purchase-receipt:abc:1'])
+
+    await expect(
+      hooked.expenses.createExpense({
+        companyId,
+        expense: { ...expense, installments: [{ amount: '10.00', dueDate: '2026-12-28' }], sourceRef: 'x' },
+      }),
+    ).rejects.toMatchObject({ code: 'EXPENSE_INVALID_SCHEDULE' })
   })
 })
