@@ -4,6 +4,7 @@ export const FiscalModel = {
   SAT: 'sat',
   NFSE: 'nfse',
   NFSE_NOTARP: 'nfse-notarp',
+  NFSE_NACIONAL: 'nfse-nacional',
   CTE: 'cte',
   MDFE: 'mdfe',
   NFE_DISTRIBUICAO: 'nfe-distribuicao',
@@ -253,6 +254,103 @@ export type NotaRpNfseData = {
   readonly hashPedido?: string // chave de idempotência
   readonly webhookUrl?: string
   readonly enviarEmail?: boolean
+}
+
+// ─── NFS-e Nacional — emissão direta pela API Sefin Nacional (gov.br/nfse), sem intermediário ──────
+
+/**
+ * Config do emissor nacional. Autocontida: nada aqui depende de banco, fila ou do app que chama —
+ * certificado, prestador e regime entram por parâmetro.
+ */
+export type NfseNacionalConfig = {
+  readonly model: 'nfse-nacional'
+  /** 'homologacao' usa a produção restrita do Sistema Nacional (sem valor fiscal). */
+  readonly environment: FiscalEnvironment
+  /** CNPJ do prestador, igual ao do certificado A1 (14 caracteres). */
+  readonly cnpj: string
+  /** Certificado A1 (.pfx) em base64 e a senha. */
+  readonly certificadoBase64: string
+  readonly certificadoSenha: string
+  /** Código IBGE (7 dígitos) do município emissor/competência do prestador — ex.: '3543402' (Ribeirão Preto). */
+  readonly codigoMunicipioEmissor: string
+  /** opSimpNac: '1' não optante · '2' MEI · '3' optante ME/EPP. */
+  readonly opcaoSimplesNacional: '1' | '2' | '3'
+  /** regApTribSN (só para ME/EPP): '1' tributos federais e municipal pelo SN · '2' federais pelo SN e ISSQN fora · '3' todos fora. */
+  readonly regimeApuracaoSimples?: '1' | '2' | '3'
+  /** regEspTrib: '0' nenhum (padrão) … '9' outros (ver Anexo I). */
+  readonly regimeEspecialTributacao?: string
+  /** Série da DPS (1 a 5 dígitos, sem zeros à esquerda). Padrão '1'. */
+  readonly serieDps?: string
+  /** Versão do aplicativo emissor (`verAplic`). */
+  readonly versaoAplicativo?: string
+  /** Sobrescreve a origem da API (testes/proxy). Sem barra no fim. */
+  readonly baseUrl?: string
+  readonly timeoutMs?: number
+}
+
+export type NfseNacionalEndereco = {
+  /** Código IBGE do município (7 dígitos). */
+  readonly codigoMunicipio: string
+  readonly cep: string
+  readonly logradouro: string
+  readonly numero: string
+  readonly bairro: string
+  readonly complemento?: string
+}
+
+export type NfseNacionalTomador = {
+  /** CNPJ ou CPF, com ou sem pontuação. */
+  readonly documento: string
+  readonly nome: string
+  readonly endereco?: NfseNacionalEndereco
+  readonly email?: string
+  readonly telefone?: string
+}
+
+export type NfseNacionalData = {
+  /**
+   * Número da DPS (até 15 dígitos), único por série e prestador. Quem chama controla a numeração:
+   * reenviar o mesmo número com a mesma série é a idempotência (a API recusa a duplicata).
+   */
+  readonly numeroDps: number | string
+  /** Competência `AAAA-MM-DD`. Padrão: hoje (Brasília). */
+  readonly dataCompetencia?: string
+  /** Instante da emissão da DPS. Padrão: agora. */
+  readonly dataEmissao?: Date
+  readonly tomador: NfseNacionalTomador
+  readonly servico: {
+    /** Código de tributação nacional (6 dígitos) — ex.: '160201'. */
+    readonly codigoTributacaoNacional: string
+    /** Código de tributação municipal, quando o município exige. */
+    readonly codigoTributacaoMunicipal?: string
+    /** NBS (9 dígitos, sem pontos) — ex.: '105011900'. */
+    readonly codigoNbs?: string
+    readonly descricao: string
+    /** Município (IBGE) onde o serviço foi prestado. */
+    readonly codigoMunicipioPrestacao: string
+    /** Valor do serviço (reais). */
+    readonly valor: number | string
+  }
+  /**
+   * ISSQN. Padrão `{ tipo: '1', retido: false }` (operação tributável, não retido). Para ME/EPP no
+   * Simples a alíquota não vai; para outros regimes informe `aliquota` (percentual, ex. 3).
+   */
+  readonly issqn?: {
+    readonly tipo?: '1' | '2' | '3' | '4'
+    readonly retido?: boolean
+    readonly aliquota?: number | string
+  }
+  /** `pTotTribSN`: alíquota aproximada do Simples (%). Padrão 4.50. */
+  readonly percentualTributosSimples?: number | string
+  /** IBS/CBS (leiaute 1.01). `false` omite o grupo. Padrões: indFinal 0, cIndOp 070101, CST 000, cClassTrib 000001. */
+  readonly ibscbs?:
+    | false
+    | {
+        readonly indicadorFinal?: '0' | '1'
+        readonly indicadorOperacao?: string
+        readonly cst?: string
+        readonly classificacaoTributaria?: string
+      }
 }
 
 // ─── CT-e — Conhecimento de Transporte Eletrônico (modelo 57) ────────────────
@@ -1027,7 +1125,15 @@ export type ConsultarPorChaveParams = {
 }
 
 export type FiscalConfig =
-  NfceConfig | NfeConfig | SatConfig | NfseConfig | NotaRpConfig | CteConfig | MdfeConfig | NfeDistribuicaoConfig
+  | NfceConfig
+  | NfeConfig
+  | SatConfig
+  | NfseConfig
+  | NotaRpConfig
+  | NfseNacionalConfig
+  | CteConfig
+  | MdfeConfig
+  | NfeDistribuicaoConfig
 
 export type FiscalItem = {
   /** Código interno do produto */
@@ -1084,6 +1190,8 @@ export type EmitFiscalParams = {
   readonly nfeData?: NfeData
   /** Dados adicionais obrigatórios para NFS-e NotaRP */
   readonly notaRpNfseData?: NotaRpNfseData
+  /** Dados da DPS para NFS-e Nacional (Sefin Nacional) */
+  readonly nfseNacionalData?: NfseNacionalData
   /** Dados obrigatórios para CT-e (modelo 57) */
   readonly cteData?: CteData
   /** Dados obrigatórios para MDF-e (modelo 58) */

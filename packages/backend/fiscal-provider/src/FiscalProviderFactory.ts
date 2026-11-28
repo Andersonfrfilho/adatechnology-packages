@@ -5,6 +5,7 @@ import { SefazNfeProvider } from './providers/SefazNfeProvider'
 import { SatProvider } from './providers/SatProvider'
 import { NfseProvider } from './providers/NfseProvider'
 import { NotaRpNfseProvider } from './providers/NotaRpNfseProvider'
+import { NfseNacionalProvider } from './providers/NfseNacionalProvider'
 import { SefazCteProvider } from './providers/SefazCteProvider'
 import { SefazMdfeProvider } from './providers/SefazMdfeProvider'
 
@@ -14,6 +15,7 @@ export function createFiscalProvider(config: FiscalConfig): FiscalProvider {
   if (config.model === 'sat') return new SatProvider()
   if (config.model === 'nfse') return new NfseProvider()
   if (config.model === 'nfse-notarp') return new NotaRpNfseProvider()
+  if (config.model === 'nfse-nacional') return new NfseNacionalProvider()
   if (config.model === 'cte') return new SefazCteProvider()
   if (config.model === 'mdfe') return new SefazMdfeProvider()
   if (config.model === 'nfe-distribuicao')

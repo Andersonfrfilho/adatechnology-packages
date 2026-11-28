@@ -6,6 +6,7 @@ TypeScript, roda em Node e Bun.
 - **NFC-e** (modelo 65) — venda ao consumidor
 - **NF-e** (modelo 55) — B2B / interestadual
 - **NFS-e** (ABRASF 2.04) — serviços
+- **NFS-e Nacional** — emissão e cancelamento direto na API Sefin Nacional (gov.br/nfse), sem intermediário
 - **CT-e** (modelo 57) — transporte
 - **SAT** (CF-e) — São Paulo (equipamento)
 
@@ -125,6 +126,40 @@ import { type NfeConfig, type NfseConfig, type SatConfig } from '@adatechnology/
 // NFS-e (ABRASF): NfseConfig com webserviceUrl, inscricaoMunicipal, codigoServico, aliquotaIss
 // SAT (SP): SatConfig com satUrl (middleware local), activationCode, signatureAC
 ```
+
+### NFS-e Nacional (sem intermediário)
+
+```ts
+import { createFiscalProvider, type NfseNacionalConfig } from '@adatechnology/fiscal-provider'
+
+const config: NfseNacionalConfig = {
+  model: 'nfse-nacional',
+  environment: 'homologacao', // produção restrita do Sistema Nacional; 'producao' emite nota real
+  cnpj: '61156864000191',
+  certificadoBase64, // A1 (.pfx) do prestador
+  certificadoSenha,
+  codigoMunicipioEmissor: '3543402',
+  opcaoSimplesNacional: '3', // ME/EPP
+  regimeApuracaoSimples: '1',
+}
+
+const provider = createFiscalProvider(config)
+const result = await provider.emit({
+  referenceId: 'pedido-1', items: [], payments: [], totalAmount: 0, discountAmount: 0, config,
+  nfseNacionalData: {
+    numeroDps: 1, // único por série e prestador: quem chama controla
+    tomador: { documento: '05868574001090', nome: 'COMERCIAL ZARAGOZA IMP EXP LTDA' },
+    servico: {
+      codigoTributacaoNacional: '160201', codigoNbs: '105011900',
+      descricao: 'Transporte rodoviário de cargas', codigoMunicipioPrestacao: '3543402', valor: 1346.93,
+    },
+  },
+})
+// result.chaveAcesso (50 dígitos), result.xmlAutorizado; recusa vem em result.errorCode/errorMessage
+```
+
+Cancelamento: `provider.cancel({ chaveAcesso, justificativa /* 15–255 */, codigoCancelamento: '1' | '2' | outro→9, config })`.
+Teste de conexão (certificado + mTLS, sem emitir): `provider.testConnection({ config })`.
 
 ---
 
