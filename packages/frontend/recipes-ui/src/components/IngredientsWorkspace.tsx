@@ -75,7 +75,6 @@ export function IngredientsWorkspace({ renderRowActions }: IngredientsWorkspaceP
         search={list.state.search}
         searchPlaceholder={messages.ingredientsSearchPlaceholder}
         onSearchChange={list.setSearch}
-        total={list.data?.pagination.total}
         hasFilters={hasFilters}
         onClearFilters={list.clearFilters}
         filters={
@@ -132,6 +131,7 @@ export function IngredientsWorkspace({ renderRowActions }: IngredientsWorkspaceP
         />
       )}
       <Pagination
+        total={list.data?.pagination.total}
         id="arc-ingredients-pagination"
         page={list.state.page}
         totalPages={list.data?.pagination.totalPages ?? 1}

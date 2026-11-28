@@ -1179,7 +1179,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** nenhum ainda (Comandada tem a versão à mão a migrar: `docs/adoption/comandada-recipe-stock-coupons.md`).
 
 ### @adatechnology/recipes-ui
-- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/frontend/recipes-ui` · subpath: `./styles.css`
+- **Versão:** `0.2.0` (a próxima publicação sai `0.3.0`) · `packages/frontend/recipes-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de ficha técnica com API injetada.
 - **O que você ganha:**
   - `IngredientsWorkspace`: busca com rótulo, filtro de unidade múltiplo, ordenação, zebra (cartões no celular), paginação no servidor, total, exportar página ou todos (CSV/Excel), criar/editar/excluir com confirmação; slot `renderRowActions`
@@ -1187,6 +1187,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - `RecipeCostSummary` e `ShoppingListWorkspace` (origens de quantidade do host, estoque quando ligado, exportação)
   - Headless: `useIngredientList`, `useRecipeEditor`, `useShoppingList`; sem controle nativo; `renderSelect` do host; rótulos por `messages` (pt-BR, `en`); tema `--arc-*`
   - Peças base para telas irmãs (`stock-ui`): `Field`, `SelectField`, `Pagination`, `SortHeader`, `ConfirmDialog`, `Feedback` e, desde a 0.2, `ListToolbar`, `ExportMenu`, `buildSpreadsheetBlob`, `downloadBlob`
+  - Desde a 0.3, `Pagination` recebe `total`: a contagem de resultados fica junto da paginação (não na barra de busca) e a barra some quando a lista está vazia. `ListToolbar.total` ficou opcional (legado)
 - **Entradas:** `src/index.ts`
 - **Precisa de:** API compatível com `recipe-module` (interface `RecipesApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
@@ -1262,7 +1263,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** nenhum ainda (roteiro de adoção: `docs/adoption/comandada-purchases.md`).
 
 ### @adatechnology/purchase-ui
-- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/purchase-ui` · subpath: `./styles.css`
+- **Versão:** `0.1.0` · `packages/frontend/purchase-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de Compras sobre as peças e tokens do `recipes-ui` (vão dentro do `RecipesProvider`).
 - **O que você ganha:** `PurchaseOrdersWorkspace` (busca, situação, só atrasados), `PurchaseOrderPanel` (ações só da situação e do que o host ligou, chegadas com "tentar de novo"), `NewOrderDialog`, `SendOrderDialog` (texto pronto, canais ligados, copiar e marcar como enviado), `ReceiveOrderForm` (conferência parcial com lote, validade, motivo da diferença, frete e importação do XML da NF-e), `PurchaseSuggestionWorkspace`, `PurchaseSuppliersWorkspace` + `PurchaseSupplierDialog`, `PurchaseReportsWorkspace`; funções puras do rascunho da chegada (`buildReceiveRows`, `applyNfePreview`, `toReceiveInput`); pt-BR e en.
 - **Entradas:** `src/index.ts`

@@ -73,7 +73,6 @@ export function PurchaseOrdersWorkspace({ dispatchChannels }: PurchaseOrdersWork
           setSearch(value)
           setPage(1)
         }}
-        total={orders.data?.pagination.total}
         hasFilters={statusFilter !== undefined || lateOnly}
         onClearFilters={() => {
           setStatusFilter(undefined)
@@ -163,6 +162,7 @@ export function PurchaseOrdersWorkspace({ dispatchChannels }: PurchaseOrdersWork
         </div>
       )}
       <Pagination
+        total={orders.data?.pagination.total}
         id="apu-orders-pagination"
         page={page}
         totalPages={orders.data?.pagination.totalPages ?? 1}

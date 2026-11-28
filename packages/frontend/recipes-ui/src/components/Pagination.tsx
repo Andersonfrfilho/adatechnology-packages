@@ -15,20 +15,33 @@ export type PaginationProps = {
   readonly pageSize: number
   readonly onPageChange: (page: number) => void
   readonly onPageSizeChange: (pageSize: number) => void
+  /** Total de resultados da lista. Mostra a contagem junto da paginação; com 0 a barra some. */
+  readonly total?: number | undefined
 }
 
-/** Componente único de paginação: página atual, total de páginas e itens por página. */
-export function Pagination({ id, page, totalPages, pageSize, onPageChange, onPageSizeChange }: PaginationProps) {
+/**
+ * Componente único de paginação: total de resultados, itens por página e página atual.
+ * Lista vazia (total 0) não mostra paginação: a mensagem de vazio já diz tudo.
+ */
+export function Pagination({ id, page, totalPages, pageSize, onPageChange, onPageSizeChange, total }: PaginationProps) {
   const { messages, format } = useRecipesText()
+  if (total === 0) return null
   return (
     <div className="arc-pagination-bar">
-      <SelectField
-        id={`${id}-page-size`}
-        label={messages.pageSize}
-        value={String(pageSize)}
-        options={PAGE_SIZE_OPTIONS.map((size) => ({ id: String(size), label: String(size) }))}
-        onChange={(value) => onPageSizeChange(Number(value))}
-      />
+      <div className="arc-pagination-summary">
+        {total === undefined ? null : (
+          <span className="arc-total" aria-live="polite">
+            {total === 1 ? messages.resultCountOne : format('resultCount', { count: total })}
+          </span>
+        )}
+        <SelectField
+          id={`${id}-page-size`}
+          label={messages.pageSize}
+          value={String(pageSize)}
+          options={PAGE_SIZE_OPTIONS.map((size) => ({ id: String(size), label: String(size) }))}
+          onChange={(value) => onPageSizeChange(Number(value))}
+        />
+      </div>
       {totalPages > 1 ? (
         <nav className="arc-pagination" aria-label={messages.paginationLabel}>
           <button
@@ -73,3 +86,4 @@ export function Pagination({ id, page, totalPages, pageSize, onPageChange, onPag
     </div>
   )
 }
+

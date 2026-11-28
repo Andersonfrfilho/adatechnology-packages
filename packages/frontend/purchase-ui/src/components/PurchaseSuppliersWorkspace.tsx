@@ -48,7 +48,6 @@ export function PurchaseSuppliersWorkspace() {
           setSearch(value)
           setPage(1)
         }}
-        total={suppliers.data?.pagination.total}
         hasFilters={!onlyActive}
         onClearFilters={() => setOnlyActive(true)}
         filters={
@@ -120,6 +119,7 @@ export function PurchaseSuppliersWorkspace() {
         </div>
       )}
       <Pagination
+        total={suppliers.data?.pagination.total}
         id="apu-suppliers-pagination"
         page={page}
         totalPages={suppliers.data?.pagination.totalPages ?? 1}

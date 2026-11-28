@@ -114,7 +114,6 @@ export function SuppliersWorkspace() {
           setSearch(value)
           setPage(1)
         }}
-        total={list.data?.pagination.total}
         filters={
           <button type="button" className={`arc-filter-chip${onlyActive ? ' arc-filter-chip--on' : ''}`} aria-pressed={onlyActive} onClick={() => { setOnlyActive((value) => !value); setPage(1) }}>
             {messages.onlyActive}
@@ -197,6 +196,7 @@ export function SuppliersWorkspace() {
         </div>
       )}
       <Pagination
+        total={list.data?.pagination.total}
         id="ast-suppliers-pagination"
         page={page}
         totalPages={list.data?.pagination.totalPages ?? 1}
