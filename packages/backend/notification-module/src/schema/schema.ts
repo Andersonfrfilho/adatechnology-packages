@@ -227,6 +227,41 @@ export const suppressions = notificationSchema.table(
   (table) => [uniqueIndex('idx_suppressions_identity').on(table.companyId, table.channel, table.targetHash)],
 )
 
+/**
+ * Fila durável de entregas (`createPostgresQueue`). Só a referência da entrega — nunca endereço,
+ * corpo nem payload —, porque a linha vive em backup e em dump como qualquer outra.
+ *
+ * `(deliveryId, attempt)` é único: re-enfileirar a mesma tentativa não duplica o job, e a nova
+ * tentativa de uma entrega que falhou de forma recuperável é outra linha (a anterior já terminou).
+ * Sem FK para `deliveries`: a retenção da fila e a da notificação são independentes.
+ */
+export const queueJobs = notificationSchema.table(
+  'queue_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    deliveryId: uuid('delivery_id').notNull(),
+    notificationId: uuid('notification_id').notNull(),
+    companyId: COMPANY_ID,
+    channel: CHANNEL.notNull(),
+    attempt: integer('attempt').notNull(),
+    // pending | done | failed. `failed` é job que esgotou as reivindicações (handler lançando).
+    status: varchar('status', { length: 16 }).notNull().default('pending'),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+    // Lease: um job só é reivindicado de novo depois que este instante passa.
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    claims: integer('claims').notNull().default(0),
+    // Só o código/nome do erro, nunca a mensagem (pode carregar endereço).
+    lastError: varchar('last_error', { length: 64 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('idx_queue_jobs_delivery_attempt').on(table.deliveryId, table.attempt),
+    index('idx_queue_jobs_ready').on(table.status, table.runAt),
+  ],
+)
+
 export type CategoryPolicyRow = typeof categoryPolicies.$inferSelect
 export type NewCategoryPolicyRow = typeof categoryPolicies.$inferInsert
 

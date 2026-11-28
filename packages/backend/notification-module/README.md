@@ -117,11 +117,58 @@ O webhook **só é publicado se houver `webhookSecret`**. Sem segredo, a rota n�
 aceitando qualquer payload é o oposto de fail-closed (`security.md` §3). A assinatura é conferida
 sobre o `rawBody`, com janela de timestamp e nonce contra replay.
 
+## Fluxos críticos (fila persistente, status visível, reprocesso)
+
+E-mail, push e avisos que o negócio não pode perder seguem a regra de arquitetura da casa: fila
+persistente, idempotência, retry com backoff, **status visível na tela da área** e **reprocesso manual
+auditado** (por item e em lote). O que o módulo já entrega e o que o host liga:
+
+| Parte | Como |
+|---|---|
+| Fila persistente | `createPostgresQueue` (`./queue/postgres`) no lugar de `createInProcessQueue`; sobrevive a restart |
+| Idempotência | job único por `(deliveryId, attempt)`; `DispatchDelivery` só age em entrega `queued` |
+| Retry/backoff | `config.retry` (`attempts`, `backoffSeconds`); `retriable` reagenda, `permanent`/`invalid_target` terminam |
+| Entrega presa | lease vencido volta à fila; o host varre `deliveries` `queued` sem job pendente e re-enfileira |
+| Status visível | `deliveries.status`, `attempt` e `errorCode`; "aguardando nova tentativa" = `queued` com `attempt > 0`, próxima tentativa = `run_at` do job pendente em `notification.queue_jobs` |
+| Alerta | hook `onDeliveryFailed` com `willRetry: false` (retry esgotado) para avisar a equipe |
+| Reprocesso | o host cria nova notificação ligada à original (resend), com trilha de auditoria, por item e em lote, com resumo do que foi pulado e por quê |
+
+O módulo não traz a tela de Envios nem o botão de reenvio (são do produto): ele expõe os dados acima.
+
 ## Worker e cron
 
 ```ts
 import { createNotificationWorker, createNotificationSchedules } from '@adatechnology/notification-module'
 ```
+
+### Fila durável em Postgres (sem Redis nem RabbitMQ)
+
+`createInProcessQueue` perde tudo num restart. `createPostgresQueue` guarda só a referência da
+entrega (`deliveryId`, `notificationId`, `companyId`, canal, tentativa — nunca endereço nem corpo)
+em `notification.queue_jobs` (migration `0002`, rode `runNotificationMigrations` antes):
+
+```ts
+import { createNotificationWorker } from '@adatechnology/notification-module'
+import { createPostgresQueue } from '@adatechnology/notification-module/queue/postgres'
+
+const queue = createPostgresQueue({ db, pollIntervalMs: 1_000, concurrency: 2 })
+const notification = createNotificationModule({ db, config, providers: { queue, /* ... */ } })
+const worker = createNotificationWorker({ module: notification, queue })
+await worker.start()
+// no shutdown: await worker.stop()   // espera os handlers em andamento (closeTimeoutMs)
+```
+
+- `enqueue` é idempotente por `(deliveryId, attempt)`; `delaySeconds` vira `run_at`.
+- O retry de entrega continua do módulo: um `retriable` re-enfileira a próxima tentativa com o
+  backoff dele e o job atual termina; `permanent`/`invalid_target` terminam sem nova tentativa.
+- Cada tick reivindica um job com `FOR UPDATE SKIP LOCKED` e um lease (`leaseSeconds`, 120): duas
+  instâncias nunca pegam o mesmo job, e processo morto no meio devolve o job quando o lease vence.
+- Se o handler LANÇA (defeito de infraestrutura), o job volta com backoff exponencial
+  (`backoffBaseSeconds` × 2^n) até `maximumClaims` (8), e então fica `failed` (`last_error` guarda só o nome do erro).
+- Retenção: jobs `done`/`failed` são apagados após `retentionDays` (7), sozinho a cada hora ou por `queue.purgeFinished()`.
+- Funciona com qualquer driver Drizzle (só `db.execute(sql)`): Bun SQL, postgres.js, node-postgres.
+- Semântica at-least-once: se o processo morrer entre o envio ao provedor e a gravação do status,
+  o lease vencido reenvia. A idempotência do `DispatchDelivery` (só age em `queued`) cobre o resto.
 
 O worker consome a fila e despacha; os `schedules` cobrem agendadas, expiradas e purge de
 retenção. A `QueuePort` é injetada — o módulo nunca abre conexão de broker. Sem fila, o
