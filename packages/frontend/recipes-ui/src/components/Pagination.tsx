@@ -28,18 +28,20 @@ export function Pagination({ id, page, totalPages, pageSize, onPageChange, onPag
   if (total === 0) return null
   return (
     <div className="arc-pagination-bar">
-      {total === undefined ? null : (
-        <span className="arc-total" aria-live="polite">
-          {total === 1 ? messages.resultCountOne : format('resultCount', { count: total })}
-        </span>
-      )}
-      <SelectField
-        id={`${id}-page-size`}
-        label={messages.pageSize}
-        value={String(pageSize)}
-        options={PAGE_SIZE_OPTIONS.map((size) => ({ id: String(size), label: String(size) }))}
-        onChange={(value) => onPageSizeChange(Number(value))}
-      />
+      <div className="arc-pagination-summary">
+        {total === undefined ? null : (
+          <span className="arc-total" aria-live="polite">
+            {total === 1 ? messages.resultCountOne : format('resultCount', { count: total })}
+          </span>
+        )}
+        <SelectField
+          id={`${id}-page-size`}
+          label={messages.pageSize}
+          value={String(pageSize)}
+          options={PAGE_SIZE_OPTIONS.map((size) => ({ id: String(size), label: String(size) }))}
+          onChange={(value) => onPageSizeChange(Number(value))}
+        />
+      </div>
       {totalPages > 1 ? (
         <nav className="arc-pagination" aria-label={messages.paginationLabel}>
           <button
