@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/purchase-contracts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Shared types, zod schemas, errors and ports for the purchasing trio — suppliers with price history, purchase orders with approval and expected delivery, partial receipts with batch/expiry and landed cost, purchase suggestion, payment schedule, NF-e XML reading; works alone and plugs into stock, recipes and accounts payable through optional ports; isomorphic, no I/O",
   "publishConfig": {

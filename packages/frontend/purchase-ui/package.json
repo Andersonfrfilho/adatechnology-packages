@@ -1,8 +1,8 @@
 {
   "name": "@adatechnology/purchase-ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
-  "description": "Optional purchasing UI \u2014 PurchaseOrdersWorkspace (status filter, late first), PurchaseOrderPanel (approve, send by WhatsApp/e-mail/copy, cancel, close, duplicate), ReceiveOrderForm (partial receipt with batch, expiry, freight, installments and NF-e XML import), PurchaseSuggestionWorkspace, PurchaseSuppliersWorkspace and PurchaseReportsWorkspace; API injected; builds on recipes-ui pieces and tokens",
+  "description": "Optional purchasing UI — PurchaseOrdersWorkspace (status filter, late first), PurchaseOrderPanel (approve, send by WhatsApp/e-mail/copy, cancel, close, duplicate), ReceiveOrderForm (partial receipt with batch, expiry, freight, installments and NF-e XML import), PurchaseSuggestionWorkspace, PurchaseSuppliersWorkspace and PurchaseReportsWorkspace; API injected; builds on recipes-ui pieces and tokens",
   "publishConfig": {
     "access": "public"
   },
