@@ -138,9 +138,9 @@ export function toOrder(params: {
   readonly today: string
   readonly paymentStatus: PaymentStatus
 }): PurchaseOrder {
-  const summary: Partial<PurchaseOrderSummary> = toOrderSummary({ ...params, lineCount: params.lines.length })
-  delete summary.lineCount
-  return { ...(summary as Omit<PurchaseOrderSummary, 'lineCount'>), lines: params.lines.map(toOrderLine) }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { lineCount, ...summary } = toOrderSummary({ ...params, lineCount: params.lines.length })
+  return { ...summary, lines: params.lines.map(toOrderLine) }
 }
 
 export function toReceiptLine(row: ReceiptLineRow): ReceiptLine {
