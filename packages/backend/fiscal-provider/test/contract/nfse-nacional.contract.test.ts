@@ -4,6 +4,10 @@ import { SignedXml } from 'xml-crypto'
 import * as forge from 'node-forge'
 import { createFiscalProvider } from '../../src/FiscalProviderFactory'
 import { NfseNacionalProvider, type NfseNacionalTransport } from '../../src/providers/NfseNacionalProvider'
+import {
+  deriveNfseNacionalDpsNumber,
+  isAmbiguousNfseNacionalFailure,
+} from '../../src/nfse-nacional/NfseNacionalOutcome'
 import { buildDps } from '../../src/nfse-nacional/NfseNacionalDpsBuilder'
 import { buildCancelEvent } from '../../src/nfse-nacional/NfseNacionalEventBuilder'
 import type { NfseNacionalConfig, NfseNacionalData } from '../../src/types'
@@ -282,5 +286,91 @@ describe('NFS-e Nacional — testConnection', () => {
     expect(
       (await new NfseNacionalProvider({ clock: () => NOW, transport: denied.transport }).testConnection({ config })).ok,
     ).toBe(false)
+  })
+})
+
+describe('NFS-e Nacional — consulta', () => {
+  const nfseXml =
+    '<NFSe><infNFSe><nNFSe>126</nNFSe><dhProc>2026-11-28T13:59:00-03:00</dhProc><cStat>100</cStat>' +
+    '<valores><vLiq>1346.93</vLiq></valores><DPS><infDPS><valores><vServPrest><vServ>1346.93</vServ></vServPrest></valores></infDPS></DPS></infNFSe></NFSe>'
+  const nfseBody = {
+    chaveAcesso: CHAVE,
+    nfseXmlGZipB64: gzipSync(Buffer.from(nfseXml)).toString('base64'),
+  }
+
+  test('nota autorizada: lê número, instante e valor do XML, sem pedir evento de cancelamento válido', async () => {
+    const { calls, transport } = fakeTransport((call) =>
+      call.url.endsWith(`/nfse/${CHAVE}`)
+        ? { status: 200, body: nfseBody }
+        : { status: 404, body: { erros: [{ Codigo: 'E404', Descricao: 'sem evento' }] } },
+    )
+    const provider = new NfseNacionalProvider({ clock: () => NOW, transport })
+    const result = await provider.consult({ chaveAcesso: CHAVE, config })
+    expect(result).toEqual({
+      chaveAcesso: CHAVE,
+      numeroDocumento: '126',
+      autorizadaEm: '2026-11-28T16:59:00.000Z',
+      status: 'authorized',
+      valorServico: '1346.93',
+      xmlAutorizado: nfseXml,
+    })
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'GET'])
+    expect(calls[1]!.url).toContain(`/nfse/${CHAVE}/eventos/101101/1`)
+  })
+
+  test('nota com evento de cancelamento vence a autorizada', async () => {
+    const { transport } = fakeTransport((call) =>
+      call.url.endsWith(`/nfse/${CHAVE}`)
+        ? { status: 200, body: nfseBody }
+        : { status: 200, body: { eventos: [{ tipoEvento: '101101' }] } },
+    )
+    const provider = new NfseNacionalProvider({ clock: () => NOW, transport })
+    const result = await provider.consult({ chaveAcesso: CHAVE, config })
+    expect(result.status).toBe('cancelled')
+  })
+
+  test('404 na nota é not_found; outro status é erro ambíguo; chave malformada nem chama a rede', async () => {
+    const missing = fakeTransport(() => ({ status: 404, body: {} }))
+    expect(
+      (await new NfseNacionalProvider({ transport: missing.transport }).consult({ chaveAcesso: CHAVE, config })).status,
+    ).toBe('not_found')
+
+    const broken = fakeTransport(() => ({ status: 503, body: {} }))
+    expect(
+      await new NfseNacionalProvider({ transport: broken.transport }).consult({ chaveAcesso: CHAVE, config }),
+    ).toEqual({ httpStatus: 503, status: 'error' })
+
+    const never = fakeTransport(() => ({ status: 200, body: {} }))
+    expect(
+      await new NfseNacionalProvider({ transport: never.transport }).consult({ chaveAcesso: '123', config }),
+    ).toEqual({ status: 'invalid_key' })
+    expect(never.calls).toHaveLength(0)
+  })
+
+  test('XML sem cStat 100, número ou instante é malformed, nunca autorizada', async () => {
+    const bad = gzipSync(Buffer.from('<NFSe><infNFSe><cStat>100</cStat></infNFSe></NFSe>')).toString('base64')
+    const { transport } = fakeTransport((call) =>
+      call.url.endsWith(`/nfse/${CHAVE}`) ? { status: 200, body: { nfseXmlGZipB64: bad } } : { status: 404, body: {} },
+    )
+    const result = await new NfseNacionalProvider({ transport }).consult({ chaveAcesso: CHAVE, config })
+    expect(result.status).toBe('malformed')
+  })
+})
+
+describe('NFS-e Nacional — número da DPS e classificação de falha', () => {
+  test('a mesma semente dá o mesmo número de 1 a 15 dígitos, e sementes distintas divergem', () => {
+    const a = deriveNfseNacionalDpsNumber('request-key-1')
+    expect(deriveNfseNacionalDpsNumber('request-key-1')).toBe(a)
+    expect(deriveNfseNacionalDpsNumber('request-key-2')).not.toBe(a)
+    expect(a).toMatch(/^[1-9]\d{0,14}$/)
+  })
+
+  test('HTTP 5xx, sem código e duplicidade são ambíguos; o resto é recusa', () => {
+    const failure = (errorCode: string | undefined, errorMessage = '') =>
+      ({ success: false, errorCode, errorMessage, rawResponse: null }) as const
+    expect(isAmbiguousNfseNacionalFailure(failure('HTTP_502'))).toBe(true)
+    expect(isAmbiguousNfseNacionalFailure(failure(undefined))).toBe(true)
+    expect(isAmbiguousNfseNacionalFailure(failure('E0014', 'DPS em duplicidade'))).toBe(true)
+    expect(isAmbiguousNfseNacionalFailure(failure('E0001', 'CNPJ inválido'))).toBe(false)
   })
 })
