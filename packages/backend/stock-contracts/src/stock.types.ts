@@ -25,6 +25,11 @@ export type StockLevelView = {
   readonly minimumQuantity: string | null
   readonly isBelowMinimum: boolean
   readonly updatedAt: string
+  /** Pedido e ainda não chegou (0.3+, só com `IncomingSupplyPort`), na unidade do insumo. */
+  readonly incomingQuantity?: string
+  /** Saldo + a caminho. */
+  readonly projectedQuantity?: string
+  readonly nextExpectedAt?: string | null
 }
 
 export type StockBatch = {

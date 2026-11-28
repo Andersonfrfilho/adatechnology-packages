@@ -35,6 +35,8 @@ type SingleChange = {
   readonly reason: string
   readonly batch: BatchMode
   readonly category?: string
+  /** Idempotência (0.3+): chave já usada = nada muda. */
+  readonly sourceKey?: string
 }
 
 /** Uma mudança num insumo: trava o nível, aplica, avisa depois do commit. */
@@ -52,6 +54,9 @@ async function recordSingleChange(params: {
     const locked = await transaction.lockLevels({ companyId, ingredients: [ingredient], now })
     const level = locked.get(ingredient.id)
     if (!level) throw new Error('stock: nível não travado')
+    // Depois da trava do nível: duas entradas iguais em paralelo esperam uma pela outra e só a primeira grava.
+    if (change.sourceKey && !(await transaction.claimSourceKey({ companyId, sourceKey: change.sourceKey, now })))
+      return null
     return applyLedgerChange({
       transaction,
       level,
@@ -63,14 +68,14 @@ async function recordSingleChange(params: {
         kind: change.kind,
         reason: change.reason,
         actorId: params.actor.actorId ?? null,
-        sourceKey: null,
+        sourceKey: change.sourceKey ?? null,
         batch: change.batch,
         now,
         ...(change.category ? { category: change.category } : {}),
       },
     })
   })
-  await notifyAfterCommit({ dependencies, actor: params.actor, results: [result], kinds: [change.kind] })
+  if (result) await notifyAfterCommit({ dependencies, actor: params.actor, results: [result], kinds: [change.kind] })
   const [row] = await dependencies.persistence.stock.findLevels({ companyId, ingredientIds: [ingredient.id] })
   if (!row) throw new Error('stock: nível sumiu')
   return toLevelView(row, ingredient)
@@ -101,6 +106,7 @@ export class ReceiveBatchUseCase {
         unit: input.unit,
         kind: MOVEMENT_KIND.IN,
         reason: input.reason || `Entrada do lote ${input.batchCode}`,
+        ...(input.sourceKey ? { sourceKey: input.sourceKey } : {}),
         batch: {
           mode: 'new',
           batchCode: input.batchCode,

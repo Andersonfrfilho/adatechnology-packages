@@ -55,6 +55,18 @@ export async function notifyAfterCommit(params: {
   const { dependencies, results } = params
   const companyId = params.actor.companyId
   const crossed = results.filter(crossedBelowMinimum)
+  const incoming = new Map<string, string>()
+  if (crossed.length > 0 && dependencies.incoming) {
+    try {
+      const rows = await dependencies.incoming.getIncoming({
+        companyId,
+        ingredientIds: crossed.map((result) => result.ingredientId),
+      })
+      for (const row of rows) incoming.set(row.ingredientId, row.quantity)
+    } catch {
+      // Sem "a caminho" o aviso sai como antes.
+    }
+  }
   await Promise.all(
     crossed.map((result) =>
       runHook({
@@ -67,6 +79,9 @@ export async function notifyAfterCommit(params: {
             ingredientId: result.ingredientId,
             quantity: result.after,
             minimumQuantity: result.minimumQuantity ?? '0',
+            ...(incoming.has(result.ingredientId)
+              ? { incomingQuantity: incoming.get(result.ingredientId) as string }
+              : {}),
           }),
       }),
     ),

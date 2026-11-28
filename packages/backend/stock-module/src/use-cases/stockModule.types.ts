@@ -8,6 +8,8 @@
 import type { ClockPort, LoggerPort, RecipeUnit } from '@adatechnology/recipe-contracts'
 import type {
   IngredientCatalogPort,
+  IncomingSupplyPort,
+  SupplierDirectoryPort,
   IngredientSupplierData,
   InventoryStatus,
   ListBatchesQuery,
@@ -203,6 +205,8 @@ export interface SupplierStorePort {
     readonly ingredientId: string
     readonly supplierId: string
   }): Promise<boolean>
+  /** 0.3+: espelho de fornecedor de outro módulo, mesmo id (cria ou atualiza nome e contato). */
+  upsertMirror?(values: NewSupplierRow & { readonly id: string }): Promise<SupplierRow>
 }
 
 /**
@@ -224,4 +228,8 @@ export type StockDependencies = {
   readonly recipes?: RecipeSourcePort
   readonly hooks?: StockHooks
   readonly logger?: LoggerPort
+  /** 0.3+: "a caminho" nos níveis (Compras). */
+  readonly incoming?: IncomingSupplyPort
+  /** 0.3+: fornecedores de outro módulo (Compras); o cadastro daqui fica só leitura. */
+  readonly supplierDirectory?: SupplierDirectoryPort
 }

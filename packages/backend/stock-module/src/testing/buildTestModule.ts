@@ -3,7 +3,13 @@
  */
 
 import type { Recipe } from '@adatechnology/recipe-contracts'
-import type { StockHooks, StockIngredient, StockModuleConfig } from '@adatechnology/stock-contracts'
+import type {
+  IncomingSupplyPort,
+  StockHooks,
+  StockIngredient,
+  StockModuleConfig,
+  SupplierDirectoryPort,
+} from '@adatechnology/stock-contracts'
 
 import { createStockModule, type StockModule } from '../StockModule'
 import { createInMemoryStockPersistence } from './inMemoryPersistence'
@@ -15,7 +21,13 @@ export type TestCatalog = {
 
 /** Catálogo e fichas falsos no formato do `recipe-module` (o estoque não depende do módulo de fichas). */
 export function buildTestModule(
-  params: { readonly hooks?: StockHooks; readonly config?: StockModuleConfig; readonly now?: () => Date } = {},
+  params: {
+    readonly hooks?: StockHooks
+    readonly config?: StockModuleConfig
+    readonly now?: () => Date
+    readonly incoming?: IncomingSupplyPort
+    readonly supplierDirectory?: SupplierDirectoryPort
+  } = {},
 ): {
   module: StockModule
   catalog: TestCatalog
@@ -40,6 +52,8 @@ export function buildTestModule(
   const module = createStockModule({
     providers: {
       persistence,
+      ...(params.incoming ? { incoming: params.incoming } : {}),
+      ...(params.supplierDirectory ? { supplierDirectory: params.supplierDirectory } : {}),
       clock: { now: params.now ?? (() => new Date('2026-03-10T12:00:00.000Z')) },
       catalog: { findIngredients: async ({ companyId, ingredientIds }) => owned(companyId, ingredientIds) },
       recipes: {

@@ -33,6 +33,7 @@ export const STOCK_LIMITS = {
   PAGE_SIZE: 100,
   ORDER_LINES: 500,
   LINE_KEY: 128,
+  SOURCE_KEY: 300,
   INVENTORY_LINES: 2000,
   EXPIRY_DAYS: 365,
   REPORT_DAYS: 400,
@@ -64,6 +65,11 @@ export const receiveBatchSchema = z.object({
   reason: z.string().trim().max(STOCK_LIMITS.REASON).optional(),
   /** Fornecedor da empresa (`/suppliers`); de outra empresa = 404. */
   supplierId: z.string().uuid().nullable().optional(),
+  /**
+   * Chave de idempotência (0.3+), ex.: `purchase-receipt:<recebimento>:<linha>`. A mesma chave de novo não dá entrada
+   * outra vez (devolve o saldo como está). Mesma tabela da baixa por pedido.
+   */
+  sourceKey: z.string().trim().min(1).max(STOCK_LIMITS.SOURCE_KEY).optional(),
 })
 export type ReceiveBatchInput = z.input<typeof receiveBatchSchema>
 export type ReceiveBatchData = z.output<typeof receiveBatchSchema>

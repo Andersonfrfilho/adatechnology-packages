@@ -15,3 +15,6 @@ export * from './rules/orderMessage'
 export { money, quantityText, lineTotal, centsOf, MONEY_SCALE } from './rules/money'
 export { parseNfeXml, NfeParseError } from './nfe/nfe'
 export type { ParsedNfe, NfeItem, NfeInstallment } from './nfe/nfe'
+// Aritmética exata do `recipe-contracts`, reexportada para o módulo e a tela não precisarem de dois imports.
+export { add, compare, subtract, multiply, ZERO } from './rules/money'
+export type { Rational } from './rules/money'

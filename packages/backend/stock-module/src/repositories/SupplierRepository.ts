@@ -7,7 +7,7 @@ import { and, asc, count, desc, eq, ilike, inArray, or, type SQL } from 'drizzle
 
 import type { StockDatabase } from '../database.types'
 import { batches, ingredientSuppliers, suppliers, type NewSupplierRow, type SupplierRow } from '../schema/schema'
-import { likePattern } from '../shared/postgresErrors'
+import { isUniqueViolation, likePattern } from '../shared/postgresErrors'
 import type { IngredientLinkRow, Page, SupplierStorePort } from '../use-cases/stockModule.types'
 
 const SORT_COLUMNS = {
@@ -22,6 +22,42 @@ export class SupplierRepository implements SupplierStorePort {
   async insert(values: NewSupplierRow): Promise<SupplierRow> {
     const [row] = await this.db.insert(suppliers).values(values).returning()
     return row as SupplierRow
+  }
+
+  /**
+   * Espelho de fornecedor de outro módulo, mesmo id. Documento que já está noutro fornecedor local (cadastro antigo
+   * do estoque) fica `null` no espelho em vez de recusar a entrada.
+   */
+  async upsertMirror(values: NewSupplierRow & { readonly id: string }): Promise<SupplierRow> {
+    const write = (document: string | null | undefined) =>
+      this.db
+        .insert(suppliers)
+        .values({ ...values, document: document ?? null })
+        .onConflictDoUpdate({
+          target: suppliers.id,
+          set: {
+            name: values.name,
+            document: document ?? null,
+            contactName: values.contactName ?? null,
+            email: values.email ?? null,
+            phone: values.phone ?? null,
+            isActive: values.isActive ?? true,
+            updatedAt: values.updatedAt ?? new Date(),
+          },
+          // Id de outra empresa nunca é sobrescrito.
+          setWhere: eq(suppliers.companyId, values.companyId),
+        })
+        .returning()
+    let rows: SupplierRow[]
+    try {
+      rows = await write(values.document)
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error
+      rows = await write(null)
+    }
+    const row = rows[0]
+    if (!row) throw new Error('stock: fornecedor espelhado de outra empresa')
+    return row
   }
 
   async update(params: {

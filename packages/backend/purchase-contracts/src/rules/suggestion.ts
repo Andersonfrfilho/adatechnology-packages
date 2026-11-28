@@ -62,6 +62,15 @@ export function packsFor(shortage: string, unitsPerPurchase: string): string {
   return quantityText(roundToScale(packs, 0, ROUNDING.UP))
 }
 
+/** Empate de prioridade: o mais barato por unidade de estoque; sem preço vai por último. */
+function comparePerStockUnit(left: SuggestionSupplierItem, right: SuggestionSupplierItem): number {
+  if (left.lastPrice === null) return right.lastPrice === null ? 0 : 1
+  if (right.lastPrice === null) return -1
+  const leftCost = divide(parseDecimal(left.lastPrice), parseDecimal(left.unitsPerPurchase))
+  const rightCost = divide(parseDecimal(right.lastPrice), parseDecimal(right.unitsPerPurchase))
+  return compare(leftCost, rightCost)
+}
+
 export function buildSuggestion(params: {
   readonly demand: readonly DemandRow[]
   readonly incoming: ReadonlyMap<string, string>
@@ -83,7 +92,7 @@ export function buildSuggestion(params: {
           params.suppliers.get(item.supplierId)?.isActive === true &&
           (params.supplierId === undefined || item.supplierId === params.supplierId),
       )
-      .sort((left, right) => left.priority - right.priority)
+      .sort((left, right) => left.priority - right.priority || comparePerStockUnit(left, right))
     const chosen = candidates[0]
     if (!chosen && params.supplierId !== undefined) continue
     const suggested = chosen ? packsFor(shortage, chosen.unitsPerPurchase) : null

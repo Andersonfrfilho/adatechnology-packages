@@ -65,6 +65,30 @@ export function createInMemorySuppliers(state: StateReader): SupplierStorePort {
       suppliersOf(state()).set(row.id, row)
       return row
     },
+    async upsertMirror(values) {
+      const current = suppliersOf(state()).get(values.id)
+      if (current && current.companyId !== values.companyId) throw uniqueViolation()
+      const row: SupplierRow = {
+        id: values.id,
+        companyId: values.companyId,
+        name: values.name,
+        document: values.document ?? null,
+        contactName: values.contactName ?? null,
+        email: values.email ?? null,
+        phone: values.phone ?? null,
+        notes: current?.notes ?? values.notes ?? '',
+        isActive: values.isActive ?? true,
+        createdAt: current?.createdAt ?? values.createdAt ?? new Date(),
+        updatedAt: values.updatedAt ?? new Date(),
+      }
+      try {
+        assertDocumentFree(state(), row)
+      } catch {
+        row.document = null
+      }
+      suppliersOf(state()).set(row.id, row)
+      return row
+    },
     async update(params) {
       const current = suppliersOf(state()).get(params.id)
       if (current?.companyId !== params.companyId) return undefined
