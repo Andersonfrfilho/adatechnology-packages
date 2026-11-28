@@ -8,6 +8,13 @@
       "when": 1795823396031,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795876537589,
+      "tag": "0001_losses_suppliers",
+      "breakpoints": true
     }
   ]
 }

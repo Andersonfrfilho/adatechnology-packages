@@ -19,6 +19,34 @@ export type {
 } from './stock.types'
 
 export {
+  LOSS_CATEGORY,
+  LOSS_CATEGORIES,
+  RECORDABLE_LOSS_CATEGORIES,
+  REPORT_BUCKET,
+  REPORT_BUCKETS,
+  LOSS_REPORT_SORT,
+  LOSS_REPORT_SORTS,
+  VALUATION_SOURCE,
+} from './losses.types'
+export type {
+  LossCategory,
+  RecordableLossCategory,
+  ReportBucket,
+  LossReportSort,
+  ValuationSource,
+  LossReport,
+  LossReportRow,
+  LossReportCategoryTotal,
+  LossReportPoint,
+  WrittenOffBatch,
+  WriteOffExpiredResult,
+  BatchesWrittenOffEvent,
+} from './losses.types'
+
+export { SUPPLIER_SORT, SUPPLIER_SORTS, SORT_ORDER } from './suppliers.types'
+export type { Supplier, SupplierSort, SortOrder, LastPurchase, IngredientSupplier } from './suppliers.types'
+
+export {
   STOCK_LIMITS,
   ADJUST_DIRECTION,
   receiveBatchSchema,
@@ -34,6 +62,13 @@ export {
   recordCountsSchema,
   listInventoriesQuerySchema,
   stockLevelsLookupSchema,
+  lossReportQuerySchema,
+  writeOffExpiredSchema,
+  createSupplierSchema,
+  updateSupplierSchema,
+  listSuppliersQuerySchema,
+  ingredientSupplierSchema,
+  lastPurchasesQuerySchema,
 } from './schemas'
 export type {
   AdjustDirection,
@@ -53,6 +88,17 @@ export type {
   RecordCountsData,
   ListInventoriesQuery,
   StockLevelsLookupData,
+  LossReportQuery,
+  LossReportQueryInput,
+  WriteOffExpiredData,
+  CreateSupplierInput,
+  CreateSupplierData,
+  UpdateSupplierInput,
+  UpdateSupplierData,
+  ListSuppliersQuery,
+  IngredientSupplierInput,
+  IngredientSupplierData,
+  LastPurchasesQuery,
 } from './schemas'
 
 export {
@@ -68,6 +114,11 @@ export {
   InventoryAlreadyOpenError,
   StockConfigMissingError,
   StockUnauthenticatedError,
+  StockBatchNotExpiredError,
+  StockSupplierNotFoundError,
+  StockSupplierDocumentTakenError,
+  StockSupplierInUseError,
+  StockReportRangeTooLongError,
 } from './errors'
 
 export { DEFAULT_STOCK_SCOPES } from './providers'
@@ -83,3 +134,5 @@ export type {
 
 export { planFefoConsumption } from './fefo'
 export type { FefoBatch, FefoAllocation, FefoPlan } from './fefo'
+
+export { localDateIn, bucketOfLocalDate, listBuckets } from './reportBuckets'

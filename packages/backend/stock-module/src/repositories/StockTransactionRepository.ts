@@ -121,6 +121,10 @@ export class StockTransactionRepository implements StockTransaction {
     return claimed.length > 0
   }
 
+  async markBatchWrittenOff(params: { id: string; now: Date }): Promise<void> {
+    await this.db.update(batches).set({ writtenOffAt: params.now }).where(eq(batches.id, params.id))
+  }
+
   async lockInventory(params: { companyId: string; id: string }): Promise<InventoryRecord | undefined> {
     const [count] = await this.db
       .select()

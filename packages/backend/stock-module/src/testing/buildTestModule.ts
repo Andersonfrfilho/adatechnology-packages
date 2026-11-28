@@ -27,7 +27,14 @@ export function buildTestModule(
     ids.flatMap((id) => {
       const ingredient = catalog.ingredients.get(id)
       return ingredient?.companyId === companyId
-        ? [{ id: ingredient.id, name: ingredient.name, unit: ingredient.unit }]
+        ? [
+            {
+              id: ingredient.id,
+              name: ingredient.name,
+              unit: ingredient.unit,
+              ...(ingredient.costPerUnit !== undefined ? { costPerUnit: ingredient.costPerUnit } : {}),
+            },
+          ]
         : []
     })
   const module = createStockModule({

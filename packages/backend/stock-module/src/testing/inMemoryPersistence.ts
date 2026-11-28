@@ -15,13 +15,16 @@ import {
 
 import type {
   BatchRow,
+  IngredientSupplierRow,
   InventoryCountLineRow,
   InventoryCountRow,
   LevelRow,
   MovementRow,
   NewBatchRow,
   NewMovementRow,
+  SupplierRow,
 } from '../schema/schema'
+import { createInMemoryAnalytics, createInMemorySuppliers } from './inMemorySupplierPersistence'
 import type {
   InventoryRecord,
   InventoryStorePort,
@@ -39,6 +42,9 @@ export type InMemoryStockState = {
   deductions: Set<string>
   inventories: Map<string, InventoryCountRow>
   inventoryLines: InventoryCountLineRow[]
+  /** 0.2+: opcionais para um estado inicial montado sobre a 0.1. */
+  suppliers?: Map<string, SupplierRow>
+  ingredientLinks?: IngredientSupplierRow[]
 }
 
 const levelKey = (companyId: string, ingredientId: string) => `${companyId}:${ingredientId}`
@@ -51,6 +57,8 @@ function emptyState(): InMemoryStockState {
     deductions: new Set(),
     inventories: new Map(),
     inventoryLines: [],
+    suppliers: new Map(),
+    ingredientLinks: [],
   }
 }
 
@@ -62,6 +70,8 @@ function cloneState(state: InMemoryStockState): InMemoryStockState {
     deductions: new Set(state.deductions),
     inventories: new Map([...state.inventories].map(([key, row]) => [key, { ...row }])),
     inventoryLines: state.inventoryLines.map((line) => ({ ...line })),
+    suppliers: new Map([...(state.suppliers ?? new Map<string, SupplierRow>())].map(([key, row]) => [key, { ...row }])),
+    ingredientLinks: (state.ingredientLinks ?? []).map((link) => ({ ...link })),
   }
 }
 
@@ -125,6 +135,8 @@ function transactionOn(state: () => InMemoryStockState): StockTransaction {
         costPerUnit: values.costPerUnit ?? null,
         expiresAt: values.expiresAt ?? null,
         receivedAt: values.receivedAt ?? new Date(),
+        supplierId: values.supplierId ?? null,
+        writtenOffAt: values.writtenOffAt ?? null,
       }
       state().batches.set(row.id, row)
       return row
@@ -140,6 +152,7 @@ function transactionOn(state: () => InMemoryStockState): StockTransaction {
         actorId: null,
         sourceKey: null,
         createdAt: new Date(),
+        category: null,
         ...value,
       })) as MovementRow[]
       state().movements.push(...rows)
@@ -150,6 +163,10 @@ function transactionOn(state: () => InMemoryStockState): StockTransaction {
       if (state().deductions.has(key)) return false
       state().deductions.add(key)
       return true
+    },
+    async markBatchWrittenOff(params) {
+      const row = state().batches.get(params.id)
+      if (row) state().batches.set(row.id, { ...row, writtenOffAt: params.now })
     },
     async lockInventory(params) {
       const count = state().inventories.get(params.id)
@@ -312,5 +329,11 @@ export function createInMemoryStockPersistence(
     },
   }
 
-  return { state: current, stock, inventories }
+  return {
+    state: current,
+    stock,
+    inventories,
+    suppliers: createInMemorySuppliers(current),
+    analytics: createInMemoryAnalytics(current),
+  }
 }

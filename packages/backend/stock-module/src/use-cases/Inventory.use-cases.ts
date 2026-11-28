@@ -21,6 +21,7 @@ import {
   InventoryAlreadyOpenError,
   InventoryClosedError,
   InventoryNotFoundError,
+  LOSS_CATEGORY,
   MOVEMENT_KIND,
   StockIncompatibleUnitError,
   type InventoryCount,
@@ -249,6 +250,7 @@ export class ApplyInventoryUseCase {
               sourceKey: `inventory:${locked.count.id}`,
               batch: compare(difference, ZERO) < 0 ? { mode: 'fefo' } : { mode: 'none' },
               now,
+              category: LOSS_CATEGORY.COUNT_DIFFERENCE,
             },
           }),
         )

@@ -2,7 +2,8 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Varredura de validade para o job diário do host (cron, worker): lotes com saldo que vencem na
- * janela, agrupados por empresa, entregues ao gancho `onBatchesExpiring`.
+ * janela, agrupados por empresa, entregues ao gancho `onBatchesExpiring`. Com `autoWriteOffExpired`, o que já venceu
+ * é baixado como perda (`expired`) antes, e só o que ainda vai vencer é avisado.
  */
 
 import type { ExpiringBatch } from '@adatechnology/stock-contracts'
@@ -10,13 +11,26 @@ import type { ExpiringBatch } from '@adatechnology/stock-contracts'
 import { runHook } from '../shared/runHook'
 import { isStockEnabled, loadIngredients } from '../shared/stockContext'
 import { toBatch } from '../shared/toContract'
+import type { BatchRow } from '../schema/schema'
 import type { StockDependencies } from './stockModule.types'
+import { writeOffBatches } from './WriteOff.use-cases'
 
 const DAY_MS = 86_400_000
 const DEFAULT_ALERT_DAYS = 7
 const SCAN_LIMIT = 5_000
 
-export type ScanExpiringBatchesResult = { readonly companies: number; readonly batches: number }
+export type ScanExpiringBatchesResult = {
+  readonly companies: number
+  readonly batches: number
+  /** Lotes vencidos baixados nesta rodada; só aparece com `autoWriteOffExpired` configurado. */
+  readonly writtenOff?: number
+}
+
+async function shouldAutoWriteOff(dependencies: StockDependencies, companyId: string): Promise<boolean> {
+  const setting = dependencies.config.autoWriteOffExpired
+  if (typeof setting === 'function') return setting(companyId)
+  return setting === true
+}
 
 export class ScanExpiringBatchesUseCase {
   constructor(private readonly dependencies: StockDependencies) {}
@@ -30,9 +44,25 @@ export class ScanExpiringBatchesUseCase {
     for (const row of rows) byCompany.set(row.companyId, [...(byCompany.get(row.companyId) ?? []), row])
 
     let notified = 0
+    let writtenOff = 0
+    const now = dependencies.clock.now()
     // Por empresa em sequência: o gancho costuma mandar notificação, e o volume é o de um dia.
-    for (const [companyId, companyRows] of byCompany) {
+    for (const [companyId, allRows] of byCompany) {
       if (!(await isStockEnabled(dependencies, companyId))) continue
+      let companyRows: readonly BatchRow[] = allRows
+      if (await shouldAutoWriteOff(dependencies, companyId)) {
+        const expired = allRows.filter((row) => row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime())
+        const result = await writeOffBatches({
+          dependencies,
+          actor: { companyId },
+          batches: expired,
+          automatic: true,
+          strict: false,
+        })
+        writtenOff += result.writtenOff.length
+        companyRows = allRows.filter((row) => !expired.includes(row))
+        if (companyRows.length === 0) continue
+      }
       const ingredients = await loadIngredients({
         dependencies,
         companyId,
@@ -51,6 +81,7 @@ export class ScanExpiringBatchesUseCase {
         run: () => dependencies.hooks?.onBatchesExpiring?.({ companyId, batches }),
       })
     }
-    return { companies: byCompany.size, batches: notified }
+    const hasAutoWriteOff = dependencies.config.autoWriteOffExpired !== undefined
+    return { companies: byCompany.size, batches: notified, ...(hasAutoWriteOff ? { writtenOff } : {}) }
   }
 }

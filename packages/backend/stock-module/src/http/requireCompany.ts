@@ -3,7 +3,9 @@
  */
 
 import { StockUnauthenticatedError } from '@adatechnology/stock-contracts'
-import type { HttpResult, RequestContext } from '@adatechnology/module-http'
+import type { HttpResult, ModuleRoute, RequestContext } from '@adatechnology/module-http'
+
+export type RouteAccess = Pick<ModuleRoute, 'scope' | 'requiredScopes'>
 
 /** `dispatchRoute` já recusa rota de admin/serviço sem identidade; isto só garante o tipo. */
 export function requireCompany(context: RequestContext): string {

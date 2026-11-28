@@ -36,6 +36,7 @@ export type BatchMode =
       readonly batchCode: string
       readonly costPerUnit: string | null
       readonly expiresAt: Date | null
+      readonly supplierId?: string | null
     }
 
 export type LedgerChange = {
@@ -50,6 +51,8 @@ export type LedgerChange = {
   readonly sourceKey: string | null
   readonly batch: BatchMode
   readonly now: Date
+  /** Categoria da perda ou da diferença de inventário; ausente em movimento comum. */
+  readonly category?: string | null
 }
 
 export type LedgerResult = {
@@ -138,6 +141,7 @@ export async function applyLedgerChange(params: {
     actorId: change.actorId,
     sourceKey: change.sourceKey,
     createdAt: change.now,
+    category: change.category ?? null,
   }
 
   let rows: NewMovementRow[]
@@ -153,6 +157,7 @@ export async function applyLedgerChange(params: {
       costPerUnit: change.batch.costPerUnit,
       expiresAt: change.batch.expiresAt,
       receivedAt: change.now,
+      supplierId: change.batch.supplierId ?? null,
     })
     rows = [{ ...base, batchId: batch.id, delta: quantity }]
   } else if (isIncrease) {

@@ -9,6 +9,7 @@ import type { StockLevelView } from '@adatechnology/stock-contracts'
 import { useEffect, useState } from 'react'
 
 import { useStockApi, useStockText } from '../providers/StockProvider'
+import { IngredientSuppliersSection } from './IngredientSuppliersSection'
 import { BatchesTable, MovementsTable } from './StockHistory'
 import { StockMovementForm } from './StockMovementForm'
 
@@ -90,7 +91,14 @@ export function IngredientStockPanel({ ingredientId, onChanged }: IngredientStoc
           onChanged?.()
         }}
       />
-      <BatchesTable batches={batches.data?.data ?? []} />
+      <BatchesTable
+        batches={batches.data?.data ?? []}
+        onWrittenOff={() => {
+          level.reload()
+          onChanged?.()
+        }}
+      />
+      <IngredientSuppliersSection ingredientId={ingredientId} />
       <MovementsTable movements={movements.data?.data ?? []} />
     </div>
   )

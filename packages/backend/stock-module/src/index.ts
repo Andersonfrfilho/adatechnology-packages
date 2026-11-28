@@ -20,6 +20,8 @@ export {
   deductions,
   inventoryCounts,
   inventoryCountLines,
+  suppliers,
+  ingredientSuppliers,
 } from './schema/schema'
 export type {
   LevelRow,
@@ -29,6 +31,9 @@ export type {
   NewMovementRow,
   InventoryCountRow,
   InventoryCountLineRow,
+  SupplierRow,
+  NewSupplierRow,
+  IngredientSupplierRow,
 } from './schema/schema'
 
 export { createDrizzleStockPersistence } from './repositories/createDrizzleStockPersistence'
@@ -41,6 +46,11 @@ export type {
   InventorySummaryRow,
   StockDependencies,
   Page,
+  SupplierStorePort,
+  StockAnalyticsPort,
+  LossGroupRow,
+  LastPurchaseRow,
+  IngredientLinkRow,
 } from './use-cases/stockModule.types'
 
 export {
@@ -67,6 +77,22 @@ export {
 } from './use-cases/Inventory.use-cases'
 export { ScanExpiringBatchesUseCase } from './use-cases/Expiry.use-cases'
 export type { ScanExpiringBatchesResult } from './use-cases/Expiry.use-cases'
+export { GetLossReportUseCase } from './use-cases/LossReport.use-cases'
+export { WriteOffExpiredBatchesUseCase, writeOffSourceKey } from './use-cases/WriteOff.use-cases'
+export {
+  CreateSupplierUseCase,
+  GetSupplierUseCase,
+  ListSuppliersUseCase,
+  UpdateSupplierUseCase,
+  DeleteSupplierUseCase,
+  ListIngredientSuppliersUseCase,
+  SetIngredientSupplierUseCase,
+  RemoveIngredientSupplierUseCase,
+  ListLastPurchasesUseCase,
+  costPerTargetUnit,
+} from './use-cases/Supplier.use-cases'
+export { valueQuantity } from './shared/valuation'
+export type { Valuation } from './shared/valuation'
 
 export { createInMemoryStockPersistence } from './testing/inMemoryPersistence'
 export type { InMemoryStockState } from './testing/inMemoryPersistence'

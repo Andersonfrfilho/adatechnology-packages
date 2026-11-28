@@ -44,3 +44,18 @@ describe('migration inicial', () => {
     expect(sql).toContain('"remaining_quantity" >= 0 and "remaining_quantity" <= "quantity"')
   })
 })
+
+describe('migration de perdas e fornecedores (0.2)', () => {
+  const sql = readFileSync(join(folder, '0001_losses_suppliers.sql'), 'utf8')
+
+  it('só acrescenta: nada de DROP, coluna nova anulável (linhas da 0.1 ficam null)', () => {
+    expect(sql).not.toMatch(/\bDROP\b/i)
+    for (const match of sql.matchAll(/ADD COLUMN "[^"]+" ([^;]+);/g)) expect(match[1]).not.toContain('NOT NULL')
+  })
+
+  it('documento de fornecedor único por empresa só quando informado', () => {
+    expect(sql).toContain(
+      'CREATE UNIQUE INDEX "uq_suppliers_company_document" ON "stock"."suppliers" USING btree ("company_id","document") WHERE "document" is not null',
+    )
+  })
+})
