@@ -26,6 +26,11 @@ export const STOCK_ERROR_CODES = {
   INVENTORY_ALREADY_OPEN: 'STOCK_INVENTORY_ALREADY_OPEN',
   CONFIG_MISSING: 'STOCK_CONFIG_MISSING',
   UNAUTHENTICATED: 'STOCK_UNAUTHENTICATED',
+  BATCH_NOT_EXPIRED: 'STOCK_BATCH_NOT_EXPIRED',
+  SUPPLIER_NOT_FOUND: 'STOCK_SUPPLIER_NOT_FOUND',
+  SUPPLIER_DOCUMENT_TAKEN: 'STOCK_SUPPLIER_DOCUMENT_TAKEN',
+  SUPPLIER_IN_USE: 'STOCK_SUPPLIER_IN_USE',
+  REPORT_RANGE_TOO_LONG: 'STOCK_REPORT_RANGE_TOO_LONG',
 } as const
 
 /** Estoque desligado para a empresa: o módulo é opcional e a resposta é a de recurso inexistente. */
@@ -103,5 +108,44 @@ export class StockUnauthenticatedError extends StockError {
   constructor() {
     super('Rota exige contexto autenticado.', 401, STOCK_ERROR_CODES.UNAUTHENTICATED)
     this.name = 'StockUnauthenticatedError'
+  }
+}
+
+/** Baixa de vencido só de lote vencido: o que ainda vale é perda comum, com outra categoria. */
+export class StockBatchNotExpiredError extends StockError {
+  constructor(batchId: string) {
+    super('O lote ainda não venceu.', 422, STOCK_ERROR_CODES.BATCH_NOT_EXPIRED, { batchId }, { batchId })
+    this.name = 'StockBatchNotExpiredError'
+  }
+}
+
+export class StockSupplierNotFoundError extends StockError {
+  constructor(supplierId: string) {
+    super('Fornecedor não encontrado.', 404, STOCK_ERROR_CODES.SUPPLIER_NOT_FOUND, { supplierId })
+    this.name = 'StockSupplierNotFoundError'
+  }
+}
+
+export class StockSupplierDocumentTakenError extends StockError {
+  constructor() {
+    super('Já existe fornecedor com este documento.', 409, STOCK_ERROR_CODES.SUPPLIER_DOCUMENT_TAKEN)
+    this.name = 'StockSupplierDocumentTakenError'
+  }
+}
+
+/** Fornecedor com lote recebido guarda o histórico de compras: desative em vez de excluir. */
+export class StockSupplierInUseError extends StockError {
+  constructor(supplierId: string) {
+    super('Fornecedor com entradas registradas: desative em vez de excluir.', 409, STOCK_ERROR_CODES.SUPPLIER_IN_USE, {
+      supplierId,
+    })
+    this.name = 'StockSupplierInUseError'
+  }
+}
+
+export class StockReportRangeTooLongError extends StockError {
+  constructor(maxDays: number) {
+    super(`Período maior que ${maxDays} dias.`, 400, STOCK_ERROR_CODES.REPORT_RANGE_TOO_LONG, { maxDays }, { maxDays })
+    this.name = 'StockReportRangeTooLongError'
   }
 }

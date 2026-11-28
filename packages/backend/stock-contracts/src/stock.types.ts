@@ -7,6 +7,8 @@
 
 import type { RecipeUnit } from '@adatechnology/recipe-contracts'
 
+import type { LossCategory } from './losses.types'
+
 export const MOVEMENT_KIND = { IN: 'in', OUT: 'out', ADJUST: 'adjust', LOSS: 'loss' } as const
 export type MovementKind = (typeof MOVEMENT_KIND)[keyof typeof MOVEMENT_KIND]
 export const MOVEMENT_KINDS = Object.values(MOVEMENT_KIND) as readonly MovementKind[]
@@ -36,6 +38,10 @@ export type StockBatch = {
   /** `null`: insumo sem validade. */
   readonly expiresAt: string | null
   readonly receivedAt: string
+  /** Fornecedor da entrada (0.2+). Ausente em respostas de servidor 0.1. */
+  readonly supplierId?: string | null
+  /** Quando o lote vencido foi baixado como perda (0.2+). */
+  readonly writtenOffAt?: string | null
 }
 
 export type StockMovement = {
@@ -51,6 +57,8 @@ export type StockMovement = {
   /** Chave de origem (ex.: `order:<id>:<linha>`) — a mesma chave nunca baixa duas vezes. */
   readonly sourceKey: string | null
   readonly createdAt: string
+  /** Categoria da perda ou da diferença de inventário (0.2+); `null` em movimento comum ou antigo. */
+  readonly category?: LossCategory | null
 }
 
 export type InventoryCountLine = {
