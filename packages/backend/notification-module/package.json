@@ -25,6 +25,11 @@
       "import": "./dist/queue/amqp.js",
       "require": "./dist/queue/amqp.cjs"
     },
+    "./queue/postgres": {
+      "types": "./dist/queue/postgres.d.ts",
+      "import": "./dist/queue/postgres.js",
+      "require": "./dist/queue/postgres.cjs"
+    },
     "./openapi": {
       "types": "./dist/openapi.d.ts",
       "import": "./dist/openapi.js",
@@ -55,7 +60,8 @@
     "drizzle-kit": "0.31.10",
     "drizzle-orm": "0.45.2",
     "tsup": "^8.5.1",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "postgres": "^3.4.4"
   },
   "peerDependencies": {
     "drizzle-orm": ">=0.36.0 <2"

@@ -14,7 +14,7 @@ use-cases, HTTP e worker chegam na Fase 4/5.
 
 `templates` · `notifications` (com `deletedAt` para soft delete) · `deliveries` (companyId
 denormalizado — nenhuma leitura precisa de join com `notifications` para filtrar tenant) ·
-`devices` · `preferences` · `suppressions`. Detalhe de colunas e índices: spec §5.
+`devices` · `preferences` · `suppressions` · `queue_jobs` (fila durável, `queue/postgres.ts`). Detalhe de colunas e índices: spec §5.
 
 ## Migrations
 

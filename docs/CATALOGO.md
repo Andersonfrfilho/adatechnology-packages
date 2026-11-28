@@ -480,7 +480,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** `ada-technology`, `quickcart`, `transportada`, `supermercado-noemia`, `entrelacos`
 
 ### @adatechnology/notification-module
-- **Versão:** `0.6.0` · `packages/backend/notification-module` · subpaths: `./queue/bullmq`, `./queue/amqp`, `./openapi`, `./testing`
+- **Versão:** `0.6.0` · `packages/backend/notification-module` · subpaths: `./queue/bullmq`, `./queue/amqp`, `./queue/postgres`, `./openapi`, `./testing`
 - **Para quê:** Notificação multicanal (inbox, push, e-mail, WhatsApp) com banco, preferência por usuário, silêncio, deduplicação, agendamento, retry e supressão.
 - **O que você ganha:**
   - Enviar para vários canais numa chamada (`SendNotificationUseCase`), com worker e cron prontos (`createNotificationWorker`, `createNotificationSchedules`)
@@ -488,9 +488,9 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - Inbox com contador e SSE; preferências e políticas por categoria; dispositivos de push
   - Supressão por bounce e complaint (a chave é o HMAC do endereço, nunca o e-mail em claro)
   - Rotas HTTP prontas (`createNotificationRoutes`) para `Bun.serve` e uWebSockets via `module-http`; OpenAPI em `./openapi`. **Escopos exigidos:** `notification:admin` nas rotas `admin` e `notification:send` (ou admin) no envio por máquina (`NOTIFICATION_SCOPE`; vocabulário do host via `scopes`)
-  - Fila é porta: adaptadores BullMQ (`./queue/bullmq`) e AMQP (`./queue/amqp`)
+  - Fila é porta: adaptadores BullMQ (`./queue/bullmq`), AMQP (`./queue/amqp`) e **Postgres durável** (`./queue/postgres`, `createPostgresQueue({ db })`: sem broker, sobrevive a restart, `FOR UPDATE SKIP LOCKED` + lease, retenção; tabela `notification.queue_jobs` na migration `0002`)
 - **Entradas:** `createNotificationModule` em `src/NotificationModule.ts`; `createNotificationRoutes` em `src/http/routes.ts`; `createNotificationWorker` em `src/worker`; `runNotificationMigrations`
-- **Precisa de:** PostgreSQL (Drizzle); drivers injetados (`email-provider`, `push-provider`, WhatsApp); fila opcional (BullMQ/Redis ou RabbitMQ). Peers: `drizzle-orm`.
+- **Precisa de:** PostgreSQL (Drizzle); drivers injetados (`email-provider`, `push-provider`, WhatsApp); fila opcional (BullMQ/Redis, RabbitMQ ou a própria fila Postgres). Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `notification`; **dois layouts de migration**: journal (drizzle-orm 0.x) e `migrations-v1` (1.x). Host com drizzle-orm 1.x passa `layout: 'v1'`.
 - **Usado por:** `ada-technology`, `quickcart`, `transportada`, `supermercado-noemia`, `entrelacos`
 
