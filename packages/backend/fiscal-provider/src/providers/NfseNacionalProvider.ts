@@ -11,7 +11,11 @@ import type {
 import { FiscalError, FiscalValidationError } from '../errors/FiscalError'
 import { sefazFetch } from '../sefaz/SefazHttpClient'
 import type { CertificateData } from '../sefaz/SefazXmlSigner'
-import { NFSE_NACIONAL_BASE_URL, NFSE_NACIONAL_DEFAULT_TIMEOUT_MS } from '../nfse-nacional/NfseNacionalConstants'
+import {
+  NFSE_NACIONAL_BASE_URL,
+  NFSE_NACIONAL_CANCEL_EVENT_CODE,
+  NFSE_NACIONAL_DEFAULT_TIMEOUT_MS,
+} from '../nfse-nacional/NfseNacionalConstants'
 import { buildDps } from '../nfse-nacional/NfseNacionalDpsBuilder'
 import { buildCancelEvent, type NfseNacionalCancelMotive } from '../nfse-nacional/NfseNacionalEventBuilder'
 import {
@@ -35,6 +39,31 @@ export type NfseNacionalProviderOptions = {
   readonly transport?: NfseNacionalTransport
   readonly clock?: () => Date
 }
+
+const ACCESS_KEY_PATTERN = /^\d{50}$/u
+const AUTHORIZED_STATUS_CODE = '100'
+
+/**
+ * Resultado da consulta de uma NFS-e pela chave de acesso. `cancelled` vence `authorized`: o XML da
+ * nota continua com `cStat` 100 depois do cancelamento, é o evento 101101 que a marca.
+ */
+export type NfseNacionalConsultResult =
+  | {
+      readonly status: 'authorized' | 'cancelled'
+      readonly chaveAcesso: string
+      readonly numeroDocumento: string
+      /** Instante do processamento (`dhProc`) em ISO 8601 UTC. */
+      readonly autorizadaEm: string
+      /** `vServ`, ou `vLiq` quando o XML não traz o primeiro. */
+      readonly valorServico?: string
+      readonly xmlAutorizado: string
+    }
+  | { readonly status: 'not_found' }
+  | { readonly status: 'invalid_key' }
+  /** A API respondeu 200 com um XML que não prova a autorização. */
+  | { readonly status: 'malformed' }
+  /** Status HTTP inesperado: ambíguo, quem chama tenta de novo depois. */
+  | { readonly status: 'error'; readonly httpStatus: number }
 
 type ApiError = { readonly code: string; readonly message: string }
 
@@ -137,6 +166,55 @@ export class NfseNacionalProvider implements FiscalProvider {
     }
   }
 
+  /**
+   * Consulta a nota pela chave de acesso e, se ela existe, pergunta pelo evento de cancelamento.
+   * Falha de rede ou de TLS propaga como exceção, como no `emit`; resposta da API vira resultado.
+   */
+  async consult(params: {
+    readonly config: NfseNacionalConfig
+    readonly chaveAcesso: string
+  }): Promise<NfseNacionalConsultResult> {
+    const { config, chaveAcesso } = params
+    if (!ACCESS_KEY_PATTERN.test(chaveAcesso)) return { status: 'invalid_key' }
+    const certificate = loadNfseNacionalCertificate(config.certificadoBase64, config.certificadoSenha)
+
+    const nfse = await this.#get(config, certificate, `/nfse/${chaveAcesso}`)
+    if (nfse.status === 404) return { status: 'not_found' }
+    if (nfse.status !== 200) return { httpStatus: nfse.status, status: 'error' }
+    const encoded = parseJson(nfse.text)?.['nfseXmlGZipB64']
+    const xml = typeof encoded === 'string' ? tryDecodeGzipBase64(encoded) : undefined
+    if (xml === undefined) return { status: 'malformed' }
+
+    const event = await this.#get(
+      config,
+      certificate,
+      `/nfse/${chaveAcesso}/eventos/${NFSE_NACIONAL_CANCEL_EVENT_CODE}/1`,
+    )
+    if (event.status !== 200 && event.status !== 404) return { httpStatus: event.status, status: 'error' }
+    const cancelled = event.status === 200 && hasEvents(parseJson(event.text))
+
+    const numero = readTag(xml, 'nNFSe')
+    const processedAt = readTag(xml, 'dhProc')
+    const instant = processedAt === undefined ? undefined : new Date(processedAt)
+    if (
+      readTag(xml, 'cStat') !== AUTHORIZED_STATUS_CODE ||
+      numero === undefined ||
+      instant === undefined ||
+      Number.isNaN(instant.getTime())
+    ) {
+      return { status: 'malformed' }
+    }
+    const valor = readTag(xml, 'vServ') ?? readTag(xml, 'vLiq')
+    return {
+      autorizadaEm: instant.toISOString(),
+      chaveAcesso,
+      numeroDocumento: numero,
+      status: cancelled ? 'cancelled' : 'authorized',
+      ...(valor === undefined ? {} : { valorServico: valor }),
+      xmlAutorizado: xml,
+    }
+  }
+
   /** Confere o certificado (abre, validade, CNPJ) e a conexão mTLS com o Sistema Nacional. Não emite nada. */
   async testConnection(params: TestConnectionParams): Promise<TestConnectionResult> {
     const config = params.config as NfseNacionalConfig
@@ -173,6 +251,20 @@ export class NfseNacionalProvider implements FiscalProvider {
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) }
     }
+  }
+
+  async #get(
+    config: NfseNacionalConfig,
+    certificate: NfseNacionalCertificate,
+    path: string,
+  ): Promise<{ readonly status: number; readonly text: string }> {
+    const response = await this.#transport(
+      `${resolveBaseUrl(config)}${path}`,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      certificate,
+      config.timeoutMs ?? NFSE_NACIONAL_DEFAULT_TIMEOUT_MS,
+    )
+    return { status: response.status, text: await response.text() }
   }
 
   async #post(
@@ -234,6 +326,24 @@ function decodeGzipBase64(value: string): string {
   } catch (error) {
     throw new FiscalError('Resposta do Sistema Nacional com XML ilegível', 'INVALID_RESPONSE', String(error), null)
   }
+}
+
+function tryDecodeGzipBase64(value: string): string | undefined {
+  try {
+    return gunzipSync(Buffer.from(value, 'base64')).toString('utf8')
+  } catch {
+    return undefined
+  }
+}
+
+function hasEvents(body: Record<string, unknown> | undefined): boolean {
+  const events = body?.['eventos']
+  if (Array.isArray(events)) return events.length > 0
+  return typeof events === 'object' && events !== null && Object.keys(events).length > 0
+}
+
+function readTag(xml: string, name: string): string | undefined {
+  return new RegExp(`<${name}>([^<]*)</${name}>`, 'u').exec(xml)?.[1]
 }
 
 function truncate(text: string): string {
