@@ -222,7 +222,7 @@ preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras,
 
 | Pacote | O que resolve | Entrada |
 |---|---|---|
-| [`fiscal-provider`](#adatechnologyfiscal-provider) | NFC-e, NF-e, NFS-e, CT-e e SAT direto na SEFAZ | `createFiscalProvider` |
+| [`fiscal-provider`](#adatechnologyfiscal-provider) | NFC-e, NF-e, NFS-e (ABRASF e Nacional), CT-e e SAT direto na SEFAZ/prefeitura/Sistema Nacional | `createFiscalProvider` |
 
 ### Pagamentos e assinaturas
 
@@ -1062,10 +1062,11 @@ preferidos do insumo; sugestão de compra futura (robô) → as mesmas leituras,
 - **Usado por:** nenhum ainda.
 
 ### @adatechnology/fiscal-provider
-- **Versão:** `0.4.0` · `packages/backend/fiscal-provider`
+- **Versão:** `0.4.0` (a NFS-e Nacional sai na `0.5.0` pelo changeset) · `packages/backend/fiscal-provider`
 - **Para quê:** Emissão de documentos fiscais brasileiros direto na SEFAZ ou prefeitura, sem intermediário.
 - **O que você ganha:**
   - NFC-e (65), NF-e (55), NFS-e (ABRASF), CT-e (57) e SAT; o `index` traz também tipos de MDF-e
+  - **NFS-e Nacional** (`model: 'nfse-nacional'`, `NfseNacionalProvider`): emite e cancela direto na API Sefin Nacional (gov.br/nfse), sem intermediário nem banco/fila do app. DPS v1.01 (IBS/CBS), assinatura RSA-SHA256 com o A1, mTLS, `homologacao` = produção restrita. Tudo entra por parâmetro (`NfseNacionalConfig`, `nfseNacionalData`); numeração da DPS é de quem chama
   - Assinatura A1, IBS/CBS (NT 2025.002), QR Code, DANFE e DANFCE em PDF, cancelamento
 - **Entradas:** `createFiscalProvider` em `src/FiscalProviderFactory.ts`
 - **Precisa de:** Certificado A1 do contribuinte (guardar cifrado, ver `secret-envelope`).
