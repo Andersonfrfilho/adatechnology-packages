@@ -89,6 +89,14 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`content-ui`](#adatechnologycontent-ui) | painel (lista e editor com prévia ao vivo) e site público (lista, página do post, compartilhar) | `ContentWorkspace`, `PostListPage`, `PostPage` |
 | [`content-contracts`](#adatechnologycontent-contracts) | Markdown seguro (servidor e navegador), slug, tempo de leitura, feed e sitemap sem o módulo | `renderMarkdownToHtml`, `parseMarkdown`, `buildRssFeed` |
 
+### Página de links (bio do Instagram, estilo "link na bio")
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`link-hub-module`](#adatechnologylink-hub-module) | links com ícone, ordem, liga/desliga, destaque e textos por idioma; lista pública no idioma do visitante; contagem de cliques (total e 30 dias, sem dado do visitante) | `createLinkHubModule`, `createLinkHubRoutes` |
+| [`link-hub-ui`](#adatechnologylink-hub-ui) | página pública (logos oficiais, rastreio por `sendBeacon`) e editor do painel (arrastar, ligar, ícone, traduções, cliques, prévia no celular) | `LinkHubPage`, `LinkHubWorkspace`, `createLinkHubFetchApi` |
+| [`link-hub-contracts`](#adatechnologylink-hub-contracts) | tipos, schemas, regra de URL segura e tradução com fallback | `isSafeLinkUrl`, `localizeLink` |
+
 ### Cupons, promoções e captação de contatos (não escreva cupom à mão)
 
 | Pacote | O que resolve | Entrada |
@@ -187,6 +195,47 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - Slot opt-in `renderExport({ total, page, pageSize, pageCount, filters })` em `ContentWorkspace`/`PostList`: o host põe o botão de exportar planilha na barra da lista
 - **Entradas:** `src/index.ts`
 - **Precisa de:** API compatível com `content-module` (interfaces `ContentAdminApi`, `ContentPublicApi`). Peers: `react`, `react-dom`.
+- **Compatibilidade:** React 18+.
+- **Usado por:** nenhum ainda.
+
+### Página de links
+
+### @adatechnology/link-hub-contracts
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/link-hub-contracts`
+- **Para quê:** Contratos do trio da página de links: link, ícones, schemas, erros e utilitários puros que servidor e navegador compartilham.
+- **O que você ganha:**
+  - `LINK_ICON` (marcas: WhatsApp, Instagram, Facebook, TikTok, YouTube, X, Airbnb, Booking.com, Google Maps, Tripadvisor; genéricos: site, agenda, hospedagem, restaurante, cardápio, eventos, mapa, telefone, e-mail, mensagem, avaliação, presente, ingresso, fotos, novidades, link)
+  - `isSafeLinkUrl` (só `http(s)`, `mailto:`, `tel:` ou caminho do site `/…`; recusa `javascript:`, `data:` e `//`), `isExternalLinkUrl`
+  - `localizeLink` (idioma exato → mesma língua → texto base; tradução vazia cai no base)
+  - Schemas `createLinkSchema`, `updateLinkSchema`, `reorderLinksSchema`, `publicLinksQuerySchema`; erros `LinkNotFoundError` (404 também para link de outra empresa), `LinkLimitReachedError`, `InvalidLinkOrderError`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** Nenhuma.
+- **Compatibilidade:** Isomórfico (Bun, Node, navegador).
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/link-hub-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/link-hub-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
+- **Para quê:** Página de links (bio do Instagram) com banco: os botões, a ordem e os cliques de cada empresa.
+- **O que você ganha:**
+  - Use-cases: listar (com cliques no total e nos últimos 30 dias), criar (vai para o fim), editar, excluir, reordenar (a lista precisa ter todos os links, cada um uma vez), lista pública (só ligados, no idioma de `?lang=`), contar clique (só link ligado)
+  - Rotas por `createLinkHubRoutes`: painel com escopo `link-hub:admin` (configurável em `adminScopes`) e `/public/links`, `/public/links/:id/clicks` sem identidade, empresa resolvida pela porta `PublicCompanyResolverPort`; resposta pública com `Cache-Control` curto (30 s)
+  - Clique guarda só contador por link e por dia (UTC): nenhum IP, agente ou dado do visitante
+  - Limite de links por empresa (`maxLinks`, padrão 50); `createInMemoryLinkStore` para teste do host
+- **Entradas:** `createLinkHubModule` em `src/LinkHubModule.ts`; `createLinkHubRoutes`; `runLinkHubMigrations`; `linkHubOpenApiPaths` em `./openapi`
+- **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`. O host aplica rate limit na rota de clique, como em qualquer rota pública.
+- **Compatibilidade:** Drizzle peer `>=0.36.0 <1`; schema `link_hub`; journal `link_hub_migrations` no formato clássico (`meta/_journal.json`).
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/link-hub-ui
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/link-hub-ui` · subpath: `./styles.css`
+- **Para quê:** Telas da página de links com API injetada: a página pública e o editor do painel.
+- **O que você ganha:**
+  - Público: `LinkHubPage` (coluna única, celular primeiro, botão em destaque, vazio no idioma), `LinkHubHeader` (logo, nome, frase e espaço para botões de tema/idioma), `LinkHubButton`; logos oficiais (Simple Icons, CC0) em selo com a cor da marca; link externo abre em nova aba com `noopener`; caminho do site pelo roteador do host (`renderLink`)
+  - Painel: `LinkHubWorkspace` (arrastar e soltar, subir/descer pelo teclado, interruptor liga/desliga, editar, excluir com confirmação, cliques total e 30 dias, aviso de sucesso/erro, prévia no celular com `previewHeader`), `LinkEditorDialog` (texto, linha de apoio, endereço validado, seletor de ícone em grade, destaque, traduções por idioma em seção expansível), `useLinkHubAdmin`
+  - `createLinkHubFetchApi({ baseUrl, getAccessToken })`: cliente das rotas do módulo; clique por `navigator.sendBeacon` com `fetch keepalive` de reserva
+  - Sem controle nativo (interruptor, seletor de ícone e janela próprios); tema por variáveis `--alh-*`; rótulos públicos em pt-BR, en, es e zh-CN, do painel em pt-BR e en
+- **Entradas:** `src/index.ts`, `styles.css`
+- **Precisa de:** API compatível com `link-hub-module` (interfaces `LinkHubAdminApi`, `LinkHubPublicApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
 - **Usado por:** nenhum ainda.
 

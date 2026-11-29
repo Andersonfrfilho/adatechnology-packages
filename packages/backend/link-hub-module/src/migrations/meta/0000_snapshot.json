@@ -35,12 +35,8 @@
           "tableFrom": "link_click_days",
           "tableTo": "links",
           "schemaTo": "link_hub",
-          "columnsFrom": [
-            "link_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["link_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -48,10 +44,7 @@
       "compositePrimaryKeys": {
         "link_click_days_link_id_day_pk": {
           "name": "link_click_days_link_id_day_pk",
-          "columns": [
-            "link_id",
-            "day"
-          ]
+          "columns": ["link_id", "day"]
         }
       },
       "uniqueConstraints": {},
