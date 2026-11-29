@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795988546074,
+      "tag": "0000_exchange_rates_base",
+      "breakpoints": true
+    }
+  ]
+}

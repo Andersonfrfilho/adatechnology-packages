@@ -89,6 +89,13 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`content-ui`](#adatechnologycontent-ui) | painel (lista e editor com prévia ao vivo) e site público (lista, página do post, compartilhar) | `ContentWorkspace`, `PostListPage`, `PostPage` |
 | [`content-contracts`](#adatechnologycontent-contracts) | Markdown seguro (servidor e navegador), slug, tempo de leitura, feed e sitemap sem o módulo | `renderMarkdownToHtml`, `parseMarkdown`, `buildRssFeed` |
 
+### Preço convertido para a moeda do visitante (não busque cotação à mão)
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`exchange-rates-module`](#adatechnologyexchange-rates-module) | cotação do Banco Central (PTAX, reserva Frankfurter), cache no Postgres, atualização diária com trava, cotação velha escondida, rota pública | `createExchangeRatesModule` |
+| [`exchange-rates-contracts`](#adatechnologyexchange-rates-contracts) | idioma → moeda configurável, `≈ US$ 395` em `Intl` e os dados do tooltip "é uma conversão" | `buildApproximateAmount`, `currencyForLocale` |
+
 ### Página de links (bio do Instagram, estilo "link na bio")
 
 | Pacote | O que resolve | Entrada |
@@ -237,6 +244,32 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Entradas:** `src/index.ts`, `styles.css`
 - **Precisa de:** API compatível com `link-hub-module` (interfaces `LinkHubAdminApi`, `LinkHubPublicApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
+- **Usado por:** nenhum ainda.
+
+### Preço convertido
+
+### @adatechnology/exchange-rates-contracts
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/exchange-rates-contracts`
+- **Para quê:** Contratos e funções puras para mostrar o preço também na moeda do visitante, sem cobrar nela.
+- **O que você ganha:**
+  - `ExchangeRate` (`rate` = unidades da base que compram 1 unidade da moeda), `ExchangeRateProviderPort`, `exchangeRatesSnapshotSchema` / `exchangeRatesResponseSchema`
+  - `LocaleCurrencyMap`, `currencyForLocale`, `currenciesOf` (idioma da base não ganha moeda extra)
+  - `buildApproximateAmount` (unidades inteiras por `Intl` e dados do tooltip: 1 unidade, taxa na base, data, fonte), `isRateStale`, `convertFromBase`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** Nenhuma (zod).
+- **Compatibilidade:** Isomórfico (Bun, Node, navegador).
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/exchange-rates-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/exchange-rates-module`
+- **Para quê:** Cotações atualizadas para exibir preços convertidos.
+- **O que você ganha:**
+  - Provedores: Banco Central PTAX (taxa de venda, janela de 7 dias) com Frankfurter (BCE) de reserva; respostas validadas por zod; `createFakeRateProvider` para teste
+  - Cache em Postgres (schema `exchange_rates`), atualização diária com `pg_try_advisory_xact_lock` (`ExchangeRatesRefreshJob`), serve a última conhecida se falhar e esconde depois de 3 dias
+  - Rota pública `createExchangeRatesRoutes` (`{ data: { base, rates } }`, `Cache-Control` 1 h)
+- **Entradas:** `createExchangeRatesModule` em `src/ExchangeRatesModule.ts`; `runExchangeRatesMigrations`
+- **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`. O host aplica rate limit por IP na rota.
+- **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `exchange_rates`; journal `exchange_rates_migrations` no formato clássico.
 - **Usado por:** nenhum ainda.
 
 ## Agenda e reservas
