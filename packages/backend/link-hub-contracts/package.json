@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/link-hub-contracts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Shared types, zod schemas, safe URL rule and localization helper for the link hub (bio links page) trio — isomorphic, no I/O",
   "publishConfig": {
