@@ -24,6 +24,8 @@ export type LinkHubWorkspaceProps = {
   readonly previewHeader?: ReactNode
   /** Link to the published page, shown next to the title. */
   readonly publicPageLink?: ReactNode
+  /** `false` when the host page already shows the title and description (only the actions stay). */
+  readonly showHeading?: boolean
 }
 
 type Editing = { readonly link?: HubLink }
@@ -34,6 +36,7 @@ export function LinkHubWorkspace({
   labels = linkHubPanelLabelsPtBr,
   previewHeader,
   publicPageLink,
+  showHeading = true,
 }: LinkHubWorkspaceProps) {
   const admin = useLinkHubAdmin({ api, labels })
   const [editing, setEditing] = useState<Editing>()
@@ -58,8 +61,12 @@ export function LinkHubWorkspace({
     <section className="alh-workspace">
       <header className="alh-workspace-header">
         <div>
-          <h1 className="alh-workspace-title">{labels.title}</h1>
-          <p className="alh-workspace-description">{labels.description}</p>
+          {showHeading ? (
+            <>
+              <h1 className="alh-workspace-title">{labels.title}</h1>
+              <p className="alh-workspace-description">{labels.description}</p>
+            </>
+          ) : null}
           {publicPageLink}
         </div>
         <button type="button" className="alh-button alh-button--primary" onClick={() => setEditing({})}>

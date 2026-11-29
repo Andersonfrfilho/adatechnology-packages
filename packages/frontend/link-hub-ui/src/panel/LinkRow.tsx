@@ -73,44 +73,46 @@ export function LinkRow(props: LinkRowProps) {
           stateText={link.isEnabled ? labels.enabled : labels.disabled}
           onChange={props.onToggle}
         />
-        <button
-          type="button"
-          className="alh-icon-button"
-          title={labels.moveUp}
-          aria-label={`${labels.moveUp}: ${link.title}`}
-          disabled={index === 0}
-          onClick={() => props.onMove(index, index - 1)}
-        >
-          <ChevronUp size={18} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="alh-icon-button"
-          title={labels.moveDown}
-          aria-label={`${labels.moveDown}: ${link.title}`}
-          disabled={index === total - 1}
-          onClick={() => props.onMove(index, index + 1)}
-        >
-          <ChevronDown size={18} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="alh-icon-button"
-          title={labels.edit}
-          aria-label={`${labels.edit}: ${link.title}`}
-          onClick={props.onEdit}
-        >
-          <Pencil size={18} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="alh-icon-button alh-icon-button--danger"
-          title={labels.remove}
-          aria-label={`${labels.remove}: ${link.title}`}
-          onClick={props.onRemove}
-        >
-          <Trash2 size={18} aria-hidden="true" />
-        </button>
+        <span className="alh-row-buttons">
+          <button
+            type="button"
+            className="alh-icon-button"
+            title={labels.moveUp}
+            aria-label={`${labels.moveUp}: ${link.title}`}
+            disabled={index === 0}
+            onClick={() => props.onMove(index, index - 1)}
+          >
+            <ChevronUp size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="alh-icon-button"
+            title={labels.moveDown}
+            aria-label={`${labels.moveDown}: ${link.title}`}
+            disabled={index === total - 1}
+            onClick={() => props.onMove(index, index + 1)}
+          >
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="alh-icon-button"
+            title={labels.edit}
+            aria-label={`${labels.edit}: ${link.title}`}
+            onClick={props.onEdit}
+          >
+            <Pencil size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="alh-icon-button alh-icon-button--danger"
+            title={labels.remove}
+            aria-label={`${labels.remove}: ${link.title}`}
+            onClick={props.onRemove}
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </span>
       </span>
     </li>
   )

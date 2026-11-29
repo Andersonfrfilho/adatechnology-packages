@@ -218,7 +218,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Para quê:** Página de links (bio do Instagram) com banco: os botões, a ordem e os cliques de cada empresa.
 - **O que você ganha:**
   - Use-cases: listar (com cliques no total e nos últimos 30 dias), criar (vai para o fim), editar, excluir, reordenar (a lista precisa ter todos os links, cada um uma vez), lista pública (só ligados, no idioma de `?lang=`), contar clique (só link ligado)
-  - Rotas por `createLinkHubRoutes`: painel com escopo `link-hub:admin` (configurável em `adminScopes`) e `/public/links`, `/public/links/:id/clicks` sem identidade, empresa resolvida pela porta `PublicCompanyResolverPort`; resposta pública com `Cache-Control` curto (30 s)
+  - Rotas por `createLinkHubRoutes`: painel com escopo `link-hub:admin` (configurável em `adminScopes`) e `/public/links`, `/public/links/:id/clicks` sem identidade, empresa resolvida pela porta `PublicCompanyResolverPort`; resposta pública com `Cache-Control: no-cache` (link desligado sai da página na hora)
   - Clique guarda só contador por link e por dia (UTC): nenhum IP, agente ou dado do visitante
   - Limite de links por empresa (`maxLinks`, padrão 50); `createInMemoryLinkStore` para teste do host
 - **Entradas:** `createLinkHubModule` em `src/LinkHubModule.ts`; `createLinkHubRoutes`; `runLinkHubMigrations`; `linkHubOpenApiPaths` em `./openapi`

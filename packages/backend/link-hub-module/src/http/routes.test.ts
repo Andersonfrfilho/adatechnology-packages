@@ -144,7 +144,7 @@ describe('public page', () => {
 
     const response = await call('/public/links?lang=en', { host: 'a.test' })
     expect(response.status).toBe(200)
-    expect(response.headers.get('cache-control')).toContain('max-age')
+    expect(response.headers.get('cache-control')).toBe('no-cache')
     const { data } = (await response.json()) as { data: Array<Record<string, unknown>> }
     expect(data).toEqual([expect.objectContaining({ title: 'Bookings', isHighlighted: true, url: '/reservar' })])
     expect(data[0]).not.toHaveProperty('clicks')

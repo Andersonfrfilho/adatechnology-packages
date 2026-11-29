@@ -3,6 +3,6 @@
  */
 
 export const DEFAULT_ADMIN_SCOPES: readonly string[] = ['link-hub:admin']
-// Short: a link switched off in the panel must leave the bio page quickly.
-export const DEFAULT_PUBLIC_CACHE_CONTROL = 'public, max-age=30, s-maxage=60, stale-while-revalidate=300'
+// Revalidated on every visit: a link switched off in the panel must leave the bio page at once.
+export const DEFAULT_PUBLIC_CACHE_CONTROL = 'no-cache'
 export const CLICK_STATS_WINDOW_DAYS = 30
