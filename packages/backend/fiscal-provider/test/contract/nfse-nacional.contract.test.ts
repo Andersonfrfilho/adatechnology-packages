@@ -268,11 +268,17 @@ describe('NFS-e Nacional — cancelamento', () => {
 })
 
 describe('NFS-e Nacional — testConnection', () => {
+  // The test certificate is generated now (valid from yesterday), so validity is checked against the real clock.
+  const CERTIFICATE_NOW = new Date()
+
   test('reprova certificado vencido e CNPJ divergente sem tocar a rede', async () => {
     const { calls, transport } = fakeTransport(() => ({ status: 404, body: {} }))
-    const provider = new NfseNacionalProvider({ clock: () => new Date(NOW.getTime() + 90 * 86_400_000), transport })
+    const provider = new NfseNacionalProvider({
+      clock: () => new Date(CERTIFICATE_NOW.getTime() + 90 * 86_400_000),
+      transport,
+    })
     expect((await provider.testConnection({ config })).message).toContain('fora da validade')
-    const other = new NfseNacionalProvider({ clock: () => NOW, transport })
+    const other = new NfseNacionalProvider({ clock: () => CERTIFICATE_NOW, transport })
     expect((await other.testConnection({ config: { ...config, cnpj: '11222333000181' } })).message).toContain('CNPJ')
     expect(calls).toHaveLength(0)
   })
@@ -280,11 +286,19 @@ describe('NFS-e Nacional — testConnection', () => {
   test('404 numa DPS inexistente prova que a API respondeu; 403 reprova', async () => {
     const ok = fakeTransport(() => ({ status: 404, body: {} }))
     expect(
-      (await new NfseNacionalProvider({ clock: () => NOW, transport: ok.transport }).testConnection({ config })).ok,
+      (
+        await new NfseNacionalProvider({ clock: () => CERTIFICATE_NOW, transport: ok.transport }).testConnection({
+          config,
+        })
+      ).ok,
     ).toBe(true)
     const denied = fakeTransport(() => ({ status: 403, body: {} }))
     expect(
-      (await new NfseNacionalProvider({ clock: () => NOW, transport: denied.transport }).testConnection({ config })).ok,
+      (
+        await new NfseNacionalProvider({ clock: () => CERTIFICATE_NOW, transport: denied.transport }).testConnection({
+          config,
+        })
+      ).ok,
     ).toBe(false)
   })
 })
