@@ -59,6 +59,7 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
   }
 
   const tpAmb = NFSE_NACIONAL_TP_AMB[config.environment]
+  const reforma = config.camposReformaTributaria ?? config.environment !== 'producao'
   const issqn = data.issqn ?? {}
   const aliquota =
     issqn.aliquota === undefined ? '' : `<pAliq>${formatDecimal2(issqn.aliquota, 'issqn.aliquota')}</pAliq>`
@@ -74,12 +75,12 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
     `<dhEmi>${formatDateTimeBrasilia(emissao)}</dhEmi>` +
     `<verAplic>${escapeXml(versaoAplicativo)}</verAplic>` +
     `<serie>${serie}</serie><nDPS>${numero}</nDPS><dCompet>${competencia}</dCompet>` +
-    `<tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>${config.codigoMunicipioEmissor}</cLocEmi>` +
+    `<tpEmit>1</tpEmit>${reforma ? '<finNFSe>0</finNFSe>' : ''}<cLocEmi>${config.codigoMunicipioEmissor}</cLocEmi>` +
     `<prest><CNPJ>${cnpj}</CNPJ><regTrib><opSimpNac>${config.opcaoSimplesNacional}</opSimpNac>` +
     (config.regimeApuracaoSimples === undefined ? '' : `<regApTribSN>${config.regimeApuracaoSimples}</regApTribSN>`) +
     `<regEspTrib>${config.regimeEspecialTributacao ?? '0'}</regEspTrib></regTrib></prest>` +
     buildTomador(data) +
-    `<indDest>0</indDest>` +
+    (reforma ? `<indDest>0</indDest>` : '') +
     `<serv><locPrest><cLocPrestacao>${data.servico.codigoMunicipioPrestacao}</cLocPrestacao></locPrest>` +
     `<cServ><cTribNac>${data.servico.codigoTributacaoNacional}</cTribNac>` +
     (data.servico.codigoTributacaoMunicipal === undefined
@@ -90,7 +91,7 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
     `<valores><vServPrest><vServ>${formatDecimal2(data.servico.valor, 'servico.valor')}</vServ></vServPrest>` +
     `<trib><tribMun><tribISSQN>${issqn.tipo ?? '1'}</tribISSQN><tpRetISSQN>${issqn.retido === true ? '2' : '1'}</tpRetISSQN>${aliquota}</tribMun>` +
     `<totTrib><pTotTribSN>${tributosSimples}</pTotTribSN></totTrib></trib></valores>` +
-    buildIbsCbs(data) +
+    (reforma ? buildIbsCbs(data) : '') +
     `</infDPS></DPS>`
 
   return { id, xml, serie, numero }

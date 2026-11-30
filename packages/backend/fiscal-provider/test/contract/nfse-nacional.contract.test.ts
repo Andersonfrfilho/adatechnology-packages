@@ -106,6 +106,23 @@ describe('NFS-e Nacional — DPS', () => {
     expect(dps.xml).not.toContain('gIBSCBS')
   })
 
+  test('produção real não leva os campos da reforma (finNFSe, indDest, IBSCBS), que o esquema atual recusa com E1235', () => {
+    const producao = buildDps({ ...config, environment: 'producao' }, data, NOW)
+    expect(producao.xml).toContain('<tpAmb>1</tpAmb>')
+    expect(producao.xml).toContain('<tpEmit>1</tpEmit><cLocEmi>3543402</cLocEmi>')
+    expect(producao.xml).not.toContain('finNFSe')
+    expect(producao.xml).not.toContain('indDest')
+    expect(producao.xml).not.toContain('IBSCBS')
+    expect(producao.xml).toContain('<cTribNac>160201</cTribNac>')
+
+    const forcado = buildDps({ ...config, environment: 'producao', camposReformaTributaria: true }, data, NOW)
+    expect(forcado.xml).toContain('<finNFSe>0</finNFSe>')
+    expect(forcado.xml).toContain('<IBSCBS>')
+
+    const restrita = buildDps({ ...config, camposReformaTributaria: false }, data, NOW)
+    expect(restrita.xml).not.toContain('finNFSe')
+  })
+
   test('escapa texto livre e omite IBS/CBS quando pedido', () => {
     const dps = buildDps(config, { ...data, ibscbs: false }, NOW)
     expect(dps.xml).toContain('Transporte de cargas &amp; coletas &lt;21 notas&gt;')

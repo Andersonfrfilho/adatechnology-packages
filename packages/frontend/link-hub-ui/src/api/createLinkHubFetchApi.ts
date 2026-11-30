@@ -27,7 +27,8 @@ export class LinkHubApiError extends Error {
 
 async function readError(response: Response): Promise<LinkHubApiError> {
   const body = (await response.json().catch(() => undefined)) as
-    { error?: { code?: string; message?: string } } | undefined
+    | { error?: { code?: string; message?: string } }
+    | undefined
   return new LinkHubApiError(body?.error?.message ?? `HTTP ${response.status}`, response.status, body?.error?.code)
 }
 
