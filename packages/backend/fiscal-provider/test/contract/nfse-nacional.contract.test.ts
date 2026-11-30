@@ -114,10 +114,15 @@ describe('NFS-e Nacional — DPS', () => {
     expect(producao.xml).not.toContain('indDest')
     expect(producao.xml).not.toContain('IBSCBS')
     expect(producao.xml).toContain('<cTribNac>160201</cTribNac>')
+    // DPS_v1.00.xsd (o que a produção real valida): versao 1.00 e sem cNBS
+    expect(producao.xml).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.00">')
+    expect(producao.xml).not.toContain('cNBS')
 
     const forcado = buildDps({ ...config, environment: 'producao', camposReformaTributaria: true }, data, NOW)
     expect(forcado.xml).toContain('<finNFSe>0</finNFSe>')
     expect(forcado.xml).toContain('<IBSCBS>')
+    expect(forcado.xml).toContain('versao="1.01"')
+    expect(forcado.xml).toContain('<cNBS>105011900</cNBS>')
 
     const restrita = buildDps({ ...config, camposReformaTributaria: false }, data, NOW)
     expect(restrita.xml).not.toContain('finNFSe')

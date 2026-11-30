@@ -1,6 +1,8 @@
 /** Namespace e versão do leiaute da DPS/NFS-e do Sistema Nacional (DPS_v1.01.xsd). */
 export const NFSE_NACIONAL_NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse'
 export const NFSE_NACIONAL_LAYOUT_VERSION = '1.01'
+/** Esquema que a produção real ainda valida (DPS_v1.00.xsd): sem `finNFSe`, `indDest`, `IBSCBS` nem `cNBS`. */
+export const NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO = '1.00'
 
 /** Origem da API Sefin Nacional por ambiente (POST /nfse e eventos). */
 export const NFSE_NACIONAL_BASE_URL = {
