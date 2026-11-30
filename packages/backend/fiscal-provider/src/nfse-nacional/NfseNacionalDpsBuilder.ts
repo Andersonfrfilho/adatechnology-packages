@@ -3,6 +3,7 @@ import type { NfseNacionalConfig, NfseNacionalData } from '../types'
 import {
   NFSE_NACIONAL_DEFAULT_VER_APLIC,
   NFSE_NACIONAL_LAYOUT_VERSION,
+  NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO,
   NFSE_NACIONAL_NAMESPACE,
   NFSE_NACIONAL_TP_AMB,
 } from './NfseNacionalConstants'
@@ -69,7 +70,7 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
   )
 
   const xml =
-    `<DPS xmlns="${NFSE_NACIONAL_NAMESPACE}" versao="${NFSE_NACIONAL_LAYOUT_VERSION}">` +
+    `<DPS xmlns="${NFSE_NACIONAL_NAMESPACE}" versao="${reforma ? NFSE_NACIONAL_LAYOUT_VERSION : NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO}">` +
     `<infDPS Id="${id}">` +
     `<tpAmb>${tpAmb}</tpAmb>` +
     `<dhEmi>${formatDateTimeBrasilia(emissao)}</dhEmi>` +
@@ -86,7 +87,7 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
     (data.servico.codigoTributacaoMunicipal === undefined
       ? ''
       : `<cTribMun>${escapeXml(data.servico.codigoTributacaoMunicipal)}</cTribMun>`) +
-    (data.servico.codigoNbs === undefined ? '' : `<cNBS>${data.servico.codigoNbs}</cNBS>`) +
+    (!reforma || data.servico.codigoNbs === undefined ? '' : `<cNBS>${data.servico.codigoNbs}</cNBS>`) +
     `<xDescServ>${escapeXml(descricao)}</xDescServ></cServ></serv>` +
     `<valores><vServPrest><vServ>${formatDecimal2(data.servico.valor, 'servico.valor')}</vServ></vServPrest>` +
     `<trib><tribMun><tribISSQN>${issqn.tipo ?? '1'}</tribISSQN><tpRetISSQN>${issqn.retido === true ? '2' : '1'}</tpRetISSQN>${aliquota}</tribMun>` +
