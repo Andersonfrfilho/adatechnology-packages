@@ -151,3 +151,11 @@ export { createFiscalProvider } from './FiscalProviderFactory'
 
 export { FiscalError, FiscalConnectionError, FiscalRejectionError, FiscalTimeoutError } from './errors/FiscalError'
 export { NFE_XML_IMPORT_ERROR_CODE, NfeXmlImportError, type NfeXmlImportErrorCode } from './errors/NfeXmlImport.error'
+export {
+  NFSE_NACIONAL_CONSULTA_PUBLICA_URL,
+  NFSE_NACIONAL_DANFSE_HOMOLOGATION_LEGEND,
+  NfseDanfseXmlInvalidError,
+  parseNfseNacionalXmlForDanfse,
+  renderNfseNacionalDanfse,
+} from './nfse-nacional/danfse'
+export type { DanfseDocument, NfseNacionalDanfsePdf, RenderNfseNacionalDanfseInput } from './nfse-nacional/danfse'
