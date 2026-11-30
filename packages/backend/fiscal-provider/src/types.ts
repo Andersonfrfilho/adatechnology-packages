@@ -279,6 +279,12 @@ export type NfseNacionalConfig = {
   readonly regimeApuracaoSimples?: '1' | '2' | '3'
   /** regEspTrib: '0' nenhum (padrão) … '9' outros (ver Anexo I). */
   readonly regimeEspecialTributacao?: string
+  /**
+   * Inclui os campos da reforma tributária no DPS (`finNFSe`, `indDest` e o grupo `IBSCBS`). A produção
+   * restrita aceita; a produção real ainda valida pelo esquema anterior e recusa o DPS com `E1235`
+   * ("invalid child element 'finNFSe'"). Padrão: `true` em homologação e `false` em produção.
+   */
+  readonly camposReformaTributaria?: boolean
   /** Série da DPS (1 a 5 dígitos, sem zeros à esquerda). Padrão '1'. */
   readonly serieDps?: string
   /** Versão do aplicativo emissor (`verAplic`). */
