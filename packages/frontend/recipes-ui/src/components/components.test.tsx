@@ -15,6 +15,7 @@ import type { RecipesApi } from '../providers/types'
 import { IngredientDialog } from './IngredientDialog'
 import { IngredientTable } from './IngredientTable'
 import { IngredientsWorkspace } from './IngredientsWorkspace'
+import { Pagination } from './Pagination'
 import { RecipeCostSummary } from './RecipeCostSummary'
 import { SelectField } from './SelectField'
 import { ShoppingListWorkspace } from './ShoppingListWorkspace'
@@ -124,5 +125,24 @@ describe('ShoppingListWorkspace', () => {
     )
     expect(html).toContain('Encomendas de amanhã')
     expect(html).toContain('Gerar lista')
+  })
+})
+
+describe('Pagination', () => {
+  const base = { id: 'p', page: 1, totalPages: 3, pageSize: 20, onPageChange: () => {}, onPageSizeChange: () => {} }
+
+  it('lista vazia não mostra paginação', () => {
+    expect(render(<Pagination {...base} total={0} />)).toBe('')
+  })
+
+  it('mostra a contagem junto da paginação', () => {
+    const html = render(<Pagination {...base} total={42} />)
+    expect(html).toContain('42 resultados')
+    expect(html.indexOf('arc-total')).toBeLessThan(html.indexOf('Por página'))
+  })
+
+  it('um resultado no singular; sem total, só a paginação', () => {
+    expect(render(<Pagination {...base} total={1} />)).toContain('1 resultado')
+    expect(render(<Pagination {...base} />)).not.toContain('arc-total')
   })
 })

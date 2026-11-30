@@ -192,6 +192,7 @@ export function LossReportWorkspace({ now }: { readonly now?: () => Date } = {})
           </div>
           {data.rows.length === 0 ? <p className="arc-empty">{messages.emptyLosses}</p> : <LossTable state={state} rows={data.rows} />}
           <Pagination
+            total={data.pagination.total}
             id="ast-losses-pagination"
             page={state.page}
             totalPages={data.pagination.totalPages}

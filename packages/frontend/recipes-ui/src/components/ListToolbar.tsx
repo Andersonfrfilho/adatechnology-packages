@@ -13,7 +13,8 @@ export type ListToolbarProps = {
   readonly search: string
   readonly searchPlaceholder: string
   readonly onSearchChange: (search: string) => void
-  readonly total: number | undefined
+  /** Contagem na barra (legado). Prefira `total` na `Pagination`, junto da lista. */
+  readonly total?: number | undefined
   /** Filtros estruturados, depois da busca. */
   readonly filters?: ReactNode
   readonly hasFilters: boolean
@@ -22,7 +23,7 @@ export type ListToolbarProps = {
   readonly actions?: ReactNode
 }
 
-/** Busca primeiro e mais larga; filtros; ações à direita; total sempre visível; quebra linha no celular. */
+/** Busca primeiro e mais larga; filtros; ações à direita; quebra linha no celular. */
 export function ListToolbar(props: ListToolbarProps) {
   const { messages, format } = useRecipesText()
   const [draft, setDraft] = useState(props.search)
@@ -61,13 +62,11 @@ export function ListToolbar(props: ListToolbarProps) {
           <span>{messages.clearFilters}</span>
         </button>
       ) : null}
-      <span className="arc-total" aria-live="polite">
-        {props.total === undefined
-          ? ''
-          : props.total === 1
-            ? messages.resultCountOne
-            : format('resultCount', { count: props.total })}
-      </span>
+      {props.total === undefined ? null : (
+        <span className="arc-total" aria-live="polite">
+          {props.total === 1 ? messages.resultCountOne : format('resultCount', { count: props.total })}
+        </span>
+      )}
       <div className="arc-toolbar-actions">{props.actions}</div>
     </div>
   )

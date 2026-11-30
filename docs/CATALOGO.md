@@ -89,6 +89,21 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`content-ui`](#adatechnologycontent-ui) | painel (lista e editor com prévia ao vivo) e site público (lista, página do post, compartilhar) | `ContentWorkspace`, `PostListPage`, `PostPage` |
 | [`content-contracts`](#adatechnologycontent-contracts) | Markdown seguro (servidor e navegador), slug, tempo de leitura, feed e sitemap sem o módulo | `renderMarkdownToHtml`, `parseMarkdown`, `buildRssFeed` |
 
+### Preço convertido para a moeda do visitante (não busque cotação à mão)
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`exchange-rates-module`](#adatechnologyexchange-rates-module) | cotação do Banco Central (PTAX, reserva Frankfurter), cache no Postgres, atualização diária com trava, cotação velha escondida, rota pública | `createExchangeRatesModule` |
+| [`exchange-rates-contracts`](#adatechnologyexchange-rates-contracts) | idioma → moeda configurável, `≈ US$ 395` em `Intl` e os dados do tooltip "é uma conversão" | `buildApproximateAmount`, `currencyForLocale` |
+
+### Página de links (bio do Instagram, estilo "link na bio")
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`link-hub-module`](#adatechnologylink-hub-module) | links com ícone, ordem, liga/desliga, destaque e textos por idioma; lista pública no idioma do visitante; contagem de cliques (total e 30 dias, sem dado do visitante) | `createLinkHubModule`, `createLinkHubRoutes` |
+| [`link-hub-ui`](#adatechnologylink-hub-ui) | página pública (logos oficiais, rastreio por `sendBeacon`) e editor do painel (arrastar, ligar, ícone, traduções, cliques, prévia no celular) | `LinkHubPage`, `LinkHubWorkspace`, `createLinkHubFetchApi` |
+| [`link-hub-contracts`](#adatechnologylink-hub-contracts) | tipos, schemas, regra de URL segura e tradução com fallback | `isSafeLinkUrl`, `localizeLink` |
+
 ### Cupons, promoções e captação de contatos (não escreva cupom à mão)
 
 | Pacote | O que resolve | Entrada |
@@ -188,6 +203,73 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Entradas:** `src/index.ts`
 - **Precisa de:** API compatível com `content-module` (interfaces `ContentAdminApi`, `ContentPublicApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
+- **Usado por:** nenhum ainda.
+
+### Página de links
+
+### @adatechnology/link-hub-contracts
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/link-hub-contracts`
+- **Para quê:** Contratos do trio da página de links: link, ícones, schemas, erros e utilitários puros que servidor e navegador compartilham.
+- **O que você ganha:**
+  - `LINK_ICON` (marcas: WhatsApp, Instagram, Facebook, TikTok, YouTube, X, Airbnb, Booking.com, Google Maps, Tripadvisor; genéricos: site, agenda, hospedagem, restaurante, cardápio, eventos, mapa, telefone, e-mail, mensagem, avaliação, presente, ingresso, fotos, novidades, link)
+  - `isSafeLinkUrl` (só `http(s)`, `mailto:`, `tel:` ou caminho do site `/…`; recusa `javascript:`, `data:` e `//`), `isExternalLinkUrl`
+  - `localizeLink` (idioma exato → mesma língua → texto base; tradução vazia cai no base)
+  - Schemas `createLinkSchema`, `updateLinkSchema`, `reorderLinksSchema`, `publicLinksQuerySchema`; erros `LinkNotFoundError` (404 também para link de outra empresa), `LinkLimitReachedError`, `InvalidLinkOrderError`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** Nenhuma.
+- **Compatibilidade:** Isomórfico (Bun, Node, navegador).
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/link-hub-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/link-hub-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
+- **Para quê:** Página de links (bio do Instagram) com banco: os botões, a ordem e os cliques de cada empresa.
+- **O que você ganha:**
+  - Use-cases: listar (com cliques no total e nos últimos 30 dias), criar (vai para o fim), editar, excluir, reordenar (a lista precisa ter todos os links, cada um uma vez), lista pública (só ligados, no idioma de `?lang=`), contar clique (só link ligado)
+  - Rotas por `createLinkHubRoutes`: painel com escopo `link-hub:admin` (configurável em `adminScopes`) e `/public/links`, `/public/links/:id/clicks` sem identidade, empresa resolvida pela porta `PublicCompanyResolverPort`; resposta pública com `Cache-Control: no-cache` (link desligado sai da página na hora)
+  - Clique guarda só contador por link e por dia (UTC): nenhum IP, agente ou dado do visitante
+  - Limite de links por empresa (`maxLinks`, padrão 50); `createInMemoryLinkStore` para teste do host
+- **Entradas:** `createLinkHubModule` em `src/LinkHubModule.ts`; `createLinkHubRoutes`; `runLinkHubMigrations`; `linkHubOpenApiPaths` em `./openapi`
+- **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`. O host aplica rate limit na rota de clique, como em qualquer rota pública.
+- **Compatibilidade:** Drizzle peer `>=0.36.0 <1`; schema `link_hub`; journal `link_hub_migrations` no formato clássico (`meta/_journal.json`).
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/link-hub-ui
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/link-hub-ui` · subpath: `./styles.css`
+- **Para quê:** Telas da página de links com API injetada: a página pública e o editor do painel.
+- **O que você ganha:**
+  - Público: `LinkHubPage` (coluna única, celular primeiro, botão em destaque, vazio no idioma), `LinkHubHeader` (logo, nome, frase e espaço para botões de tema/idioma), `LinkHubButton`; logos oficiais (Simple Icons, CC0) em selo com a cor da marca; link externo abre em nova aba com `noopener`; caminho do site pelo roteador do host (`renderLink`)
+  - Painel: `LinkHubWorkspace` (arrastar e soltar, subir/descer pelo teclado, interruptor liga/desliga, editar, excluir com confirmação, cliques total e 30 dias, aviso de sucesso/erro, prévia no celular com `previewHeader`), `LinkEditorDialog` (texto, linha de apoio, endereço validado, seletor de ícone em grade, destaque, traduções por idioma em seção expansível), `useLinkHubAdmin`
+  - `createLinkHubFetchApi({ baseUrl, getAccessToken })`: cliente das rotas do módulo; clique por `navigator.sendBeacon` com `fetch keepalive` de reserva
+  - Sem controle nativo (interruptor, seletor de ícone e janela próprios); tema por variáveis `--alh-*`; rótulos públicos em pt-BR, en, es e zh-CN, do painel em pt-BR e en
+- **Entradas:** `src/index.ts`, `styles.css`
+- **Precisa de:** API compatível com `link-hub-module` (interfaces `LinkHubAdminApi`, `LinkHubPublicApi`). Peers: `react`, `react-dom`.
+- **Compatibilidade:** React 18+.
+- **Usado por:** nenhum ainda.
+
+### Preço convertido
+
+### @adatechnology/exchange-rates-contracts
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/exchange-rates-contracts`
+- **Para quê:** Contratos e funções puras para mostrar o preço também na moeda do visitante, sem cobrar nela.
+- **O que você ganha:**
+  - `ExchangeRate` (`rate` = unidades da base que compram 1 unidade da moeda), `ExchangeRateProviderPort`, `exchangeRatesSnapshotSchema` / `exchangeRatesResponseSchema`
+  - `LocaleCurrencyMap`, `currencyForLocale`, `currenciesOf` (idioma da base não ganha moeda extra)
+  - `buildApproximateAmount` (unidades inteiras por `Intl` e dados do tooltip: 1 unidade, taxa na base, data, fonte), `isRateStale`, `convertFromBase`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** Nenhuma (zod).
+- **Compatibilidade:** Isomórfico (Bun, Node, navegador).
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/exchange-rates-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/exchange-rates-module`
+- **Para quê:** Cotações atualizadas para exibir preços convertidos.
+- **O que você ganha:**
+  - Provedores: Banco Central PTAX (taxa de venda, janela de 7 dias) com Frankfurter (BCE) de reserva; respostas validadas por zod; `createFakeRateProvider` para teste
+  - Cache em Postgres (schema `exchange_rates`), atualização diária com `pg_try_advisory_xact_lock` (`ExchangeRatesRefreshJob`), serve a última conhecida se falhar e esconde depois de 3 dias
+  - Rota pública `createExchangeRatesRoutes` (`{ data: { base, rates } }`, `Cache-Control` 1 h)
+- **Entradas:** `createExchangeRatesModule` em `src/ExchangeRatesModule.ts`; `runExchangeRatesMigrations`
+- **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`. O host aplica rate limit por IP na rota.
+- **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `exchange_rates`; journal `exchange_rates_migrations` no formato clássico.
 - **Usado por:** nenhum ainda.
 
 ## Agenda e reservas
@@ -1086,7 +1168,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Para quê:** Emissão de documentos fiscais brasileiros direto na SEFAZ ou prefeitura, sem intermediário.
 - **O que você ganha:**
   - NFC-e (65), NF-e (55), NFS-e (ABRASF), CT-e (57) e SAT; o `index` traz também tipos de MDF-e
-  - **NFS-e Nacional** (`model: 'nfse-nacional'`, `NfseNacionalProvider`): emite, cancela e **consulta** direto na API Sefin Nacional (gov.br/nfse), sem intermediário nem banco/fila do app. `consult({ config, chaveAcesso })` devolve `authorized`/`cancelled` (cancelada vence autorizada, pelo evento 101101) com número, instante e valor lidos do XML, ou `not_found`/`invalid_key`/`malformed`/`error`. `deriveNfseNacionalDpsNumber(semente)` gera o `nDPS` estável por tentativa e `isAmbiguousNfseNacionalFailure(resultado)` separa recusa de falha em que a nota pode ter nascido (5xx, duplicidade). Quem usa só faz a cola com banco e certificado. DPS v1.01 (IBS/CBS), assinatura RSA-SHA256 com o A1, mTLS, `homologacao` = produção restrita. Em `producao` o DPS sai **sem** `finNFSe`, `indDest` e `IBSCBS` (o esquema da produção real ainda os recusa com `E1235`); `camposReformaTributaria` força o contrário. Tudo entra por parâmetro (`NfseNacionalConfig`, `nfseNacionalData`); numeração da DPS é de quem chama
+  - **NFS-e Nacional** (`model: 'nfse-nacional'`, `NfseNacionalProvider`): emite, cancela e **consulta** direto na API Sefin Nacional (gov.br/nfse), sem intermediário nem banco/fila do app. `consult({ config, chaveAcesso })` devolve `authorized`/`cancelled` (cancelada vence autorizada, pelo evento 101101) com número, instante e valor lidos do XML, ou `not_found`/`invalid_key`/`malformed`/`error`. `deriveNfseNacionalDpsNumber(semente)` gera o `nDPS` estável por tentativa e `isAmbiguousNfseNacionalFailure(resultado)` separa recusa de falha em que a nota pode ter nascido (5xx, duplicidade). Quem usa só faz a cola com banco e certificado. DPS v1.01 (IBS/CBS), assinatura RSA-SHA256 com o A1, mTLS, `homologacao` = produção restrita. Tudo entra por parâmetro (`NfseNacionalConfig`, `nfseNacionalData`); numeração da DPS é de quem chama Em `producao` o DPS sai **sem** `finNFSe`, `indDest` e `IBSCBS` (o esquema da produção real ainda os recusa com `E1235`); `camposReformaTributaria` força o contrário.
   - Assinatura A1, IBS/CBS (NT 2025.002), QR Code, DANFE e DANFCE em PDF, cancelamento
 - **Entradas:** `createFiscalProvider` em `src/FiscalProviderFactory.ts`
 - **Precisa de:** Certificado A1 do contribuinte (guardar cifrado, ver `secret-envelope`).
@@ -1179,7 +1261,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** nenhum ainda (Comandada tem a versão à mão a migrar: `docs/adoption/comandada-recipe-stock-coupons.md`).
 
 ### @adatechnology/recipes-ui
-- **Versão:** `0.1.0` (a próxima publicação sai `0.2.0`) · `packages/frontend/recipes-ui` · subpath: `./styles.css`
+- **Versão:** `0.2.0` (a próxima publicação sai `0.3.0`) · `packages/frontend/recipes-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de ficha técnica com API injetada.
 - **O que você ganha:**
   - `IngredientsWorkspace`: busca com rótulo, filtro de unidade múltiplo, ordenação, zebra (cartões no celular), paginação no servidor, total, exportar página ou todos (CSV/Excel), criar/editar/excluir com confirmação; slot `renderRowActions`
@@ -1187,6 +1269,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - `RecipeCostSummary` e `ShoppingListWorkspace` (origens de quantidade do host, estoque quando ligado, exportação)
   - Headless: `useIngredientList`, `useRecipeEditor`, `useShoppingList`; sem controle nativo; `renderSelect` do host; rótulos por `messages` (pt-BR, `en`); tema `--arc-*`
   - Peças base para telas irmãs (`stock-ui`): `Field`, `SelectField`, `Pagination`, `SortHeader`, `ConfirmDialog`, `Feedback` e, desde a 0.2, `ListToolbar`, `ExportMenu`, `buildSpreadsheetBlob`, `downloadBlob`
+  - Desde a 0.3, `Pagination` recebe `total`: a contagem de resultados fica junto da paginação (não na barra de busca) e a barra some quando a lista está vazia. `ListToolbar.total` ficou opcional (legado)
 - **Entradas:** `src/index.ts`
 - **Precisa de:** API compatível com `recipe-module` (interface `RecipesApi`). Peers: `react`, `react-dom`.
 - **Compatibilidade:** React 18+.
@@ -1262,7 +1345,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** nenhum ainda (roteiro de adoção: `docs/adoption/comandada-purchases.md`).
 
 ### @adatechnology/purchase-ui
-- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/purchase-ui` · subpath: `./styles.css`
+- **Versão:** `0.1.0` · `packages/frontend/purchase-ui` · subpath: `./styles.css`
 - **Para quê:** Telas de Compras sobre as peças e tokens do `recipes-ui` (vão dentro do `RecipesProvider`).
 - **O que você ganha:** `PurchaseOrdersWorkspace` (busca, situação, só atrasados), `PurchaseOrderPanel` (ações só da situação e do que o host ligou, chegadas com "tentar de novo"), `NewOrderDialog`, `SendOrderDialog` (texto pronto, canais ligados, copiar e marcar como enviado), `ReceiveOrderForm` (conferência parcial com lote, validade, motivo da diferença, frete e importação do XML da NF-e), `PurchaseSuggestionWorkspace`, `PurchaseSuppliersWorkspace` + `PurchaseSupplierDialog`, `PurchaseReportsWorkspace`; funções puras do rascunho da chegada (`buildReceiveRows`, `applyNfePreview`, `toReceiveInput`); pt-BR e en.
 - **Entradas:** `src/index.ts`

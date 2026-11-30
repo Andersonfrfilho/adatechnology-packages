@@ -123,6 +123,7 @@ export function StockLevelsWorkspace() {
         </div>
       )}
       <Pagination
+        total={levels.data?.pagination.total}
         id="ast-levels-pagination"
         page={page}
         totalPages={levels.data?.pagination.totalPages ?? 1}
