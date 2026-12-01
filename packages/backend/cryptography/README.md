@@ -78,6 +78,20 @@ Para gerar o par Ed25519: `await generateTokenKeyPair()` (ou `openssl genpkey -a
 4. Esperar o token HS256 mais longo vencer.
 5. Tirar `HS256`, a chave `legacy` e `keyIdForTokensWithoutKeyId`, e apagar o segredo antigo.
 
+## ML-DSA (pós-quântico, piloto)
+
+`ML-DSA-44`, `ML-DSA-65` e `ML-DSA-87` (FIPS 204, JOSE pela RFC 9964) entram como mais um algoritmo por `kid`, ao lado do EdDSA:
+
+```ts
+const pair = await generateTokenKeyPair({ algorithm: 'ML-DSA-65' }) // privada = semente PKCS#8 (54 bytes), pública = SPKI (1.974 bytes)
+createTokenSigner({ algorithm: 'ML-DSA-65', keyId: 'pq-2026-12', privateKey: pair.privateKey })
+createTokenVerifier({ algorithms: ['EdDSA', 'ML-DSA-65'], keys: { 'pq-2026-12': { algorithm: 'ML-DSA-65', publicKey: pair.publicKey } } })
+```
+
+- Precisa de Bun 1.4+ ou Node 24.7+. No Bun 1.3 qualquer uso de ML-DSA lança `CryptographyConfigurationError` (nunca cai para outro algoritmo); `isTokenAlgorithmAvailable('ML-DSA-65')` diz antes.
+- Só por chave local: a JWKS remota é a do Keycloak, que ainda não assina com ML-DSA.
+- O token ML-DSA-65 tem cerca de 4,5 KB: não cabe em cookie de 4 KB. Use em cabeçalho `Authorization`.
+
 ## Keycloak e chave local juntos
 
 Configure `jwksUrl` com `issuer` e `audience`. O `kid` local valida pela chave local, e qualquer outro

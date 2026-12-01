@@ -4,12 +4,20 @@
 
 /**
  * Lista fechada. `EdDSA` (Ed25519) é o algoritmo ativo recomendado; `RS256` e `ES256` existem para
- * conviver com o Keycloak numa migração e `HS256` para conviver com os tokens próprios antigos. O
- * pós-quântico (ML-DSA) entra aqui como mais um valor quando o `jose` o suportar.
+ * conviver com o Keycloak numa migração e `HS256` para conviver com os tokens próprios antigos.
+ * `ML-DSA-44/65/87` (FIPS 204, RFC 9964) são as assinaturas pós-quânticas: dependem do runtime
+ * (Bun 1.4 ou Node 24.7 em diante) e a configuração recusa com mensagem clara onde não existem.
  */
-export const TOKEN_ALGORITHMS = ['EdDSA', 'RS256', 'ES256', 'HS256'] as const
+export const ML_DSA_TOKEN_ALGORITHMS = ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'] as const
+
+export type MlDsaTokenAlgorithm = (typeof ML_DSA_TOKEN_ALGORITHMS)[number]
+
+export const TOKEN_ALGORITHMS = ['EdDSA', 'RS256', 'ES256', 'HS256', ...ML_DSA_TOKEN_ALGORITHMS] as const
 
 export type TokenAlgorithm = (typeof TOKEN_ALGORITHMS)[number]
+
+/** Os algoritmos com que este pacote assina (os outros só se validam). */
+export type SigningTokenAlgorithm = 'EdDSA' | MlDsaTokenAlgorithm | 'HS256'
 
 export type AsymmetricTokenAlgorithm = Exclude<TokenAlgorithm, 'HS256'>
 
@@ -25,12 +33,13 @@ export const TOKEN_REJECTION_CODES = [
 export type TokenRejectionCode = (typeof TOKEN_REJECTION_CODES)[number]
 
 /**
- * Chave de emissão. A privada Ed25519 vai em PKCS#8, em PEM ou no DER em base64 (o formato que cabe
- * numa variável do Railway). O `keyId` vai no cabeçalho de todo token: sem ele não há rotação.
+ * Chave de emissão. A privada (Ed25519 ou ML-DSA) vai em PKCS#8, em PEM ou no DER em base64 (o
+ * formato que cabe numa variável do Railway; a ML-DSA em PKCS#8 é só a semente, 54 bytes). O
+ * `keyId` vai no cabeçalho de todo token: sem ele não há rotação.
  */
 export type TokenSigningConfig =
   | {
-      readonly algorithm: 'EdDSA'
+      readonly algorithm: 'EdDSA' | MlDsaTokenAlgorithm
       readonly keyId: string
       readonly privateKey: string
       readonly issuer?: string

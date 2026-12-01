@@ -8,16 +8,19 @@ import {
 } from '@adatechnology/keycloak-jwt'
 import { decodeProtectedHeader, errors, jwtVerify } from 'jose'
 import { CryptographyConfigurationError } from '../cryptography.error'
-import { encodeSecret, importPublicVerificationKey, type ImportedKey } from './token-key.service'
+import { encodeSecret, importPublicVerificationKey, isMlDsaAlgorithm, type ImportedKey } from './token-key.service'
 import {
   TOKEN_ALGORITHMS,
   type AsymmetricTokenAlgorithm,
+  type MlDsaTokenAlgorithm,
   type TokenAlgorithm,
   type TokenRejectionCode,
   type TokenVerificationConfig,
   type TokenVerificationResult,
   type TokenVerifier,
 } from './token.types'
+
+type RemoteTokenAlgorithm = Exclude<AsymmetricTokenAlgorithm, MlDsaTokenAlgorithm>
 
 type LocalKey = { readonly algorithm: TokenAlgorithm; readonly key: Promise<ImportedKey> }
 
@@ -186,8 +189,9 @@ function createRemoteVerifier(
   if (config.issuer === undefined || config.audience === undefined) {
     throw new CryptographyConfigurationError('a remote JWKS requires issuer and audience')
   }
+  // A JWKS remota é a do Keycloak, que ainda não assina com ML-DSA: ML-DSA só vale por chave local.
   const remoteAlgorithms = [...algorithms].filter(
-    (algorithm): algorithm is AsymmetricTokenAlgorithm => algorithm !== 'HS256',
+    (algorithm): algorithm is RemoteTokenAlgorithm => algorithm !== 'HS256' && !isMlDsaAlgorithm(algorithm),
   )
   if (remoteAlgorithms.length === 0) {
     throw new CryptographyConfigurationError('a remote JWKS needs an asymmetric algorithm')
