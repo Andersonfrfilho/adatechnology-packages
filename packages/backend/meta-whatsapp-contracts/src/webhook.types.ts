@@ -60,6 +60,19 @@ export const whatsAppMessageSchema = z.object({
   order: whatsAppOrderSchema.optional(),
   // Coordenada enviada pelo botão "Localização" do app do cliente
   location: whatsAppLocationSchema.optional(),
+  // Reação (emoji) a uma mensagem da conversa; `emoji` vazio = o cliente tirou a reação.
+  reaction: z.object({ message_id: z.string(), emoji: z.string().optional() }).optional(),
+  // Cartão de contato compartilhado pelo cliente.
+  contacts: z
+    .array(
+      z.object({
+        name: z.object({ formatted_name: z.string().optional(), first_name: z.string().optional() }).optional(),
+        phones: z.array(z.object({ phone: z.string().optional(), wa_id: z.string().optional() })).optional(),
+      }),
+    )
+    .optional(),
+  // `type: 'unsupported'` (mensagem apagada, enquete, tipo novo): a Meta manda o motivo aqui.
+  errors: z.array(z.object({ code: z.number().optional(), title: z.string().optional() })).optional(),
   // Presente quando o cliente abre um item do catálogo e manda mensagem pela página do produto
   context: z
     .object({
