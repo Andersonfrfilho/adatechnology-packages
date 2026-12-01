@@ -83,7 +83,7 @@ export type { UserDependencies } from './use-cases/userModule.types'
 
 export { TokenService } from './shared/TokenService'
 export type { AccessTokenClaims, TokenServiceParams } from './shared/TokenService'
-export { publicKeyFromPrivateKey } from './shared/TokenService'
+export { publicKeyFromPrivateKey, tokenAlgorithmOfKey } from './shared/TokenService'
 export { generateRawToken, hashToken } from './shared/tokenHash'
 export { resolveScopeCompanyId } from './shared/tenancy'
 export { toUserProfile, toPaginatedUsers } from './shared/toContract'

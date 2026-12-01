@@ -142,3 +142,76 @@ describe('TokenService: configuração', () => {
     expect(publicKeyFromPrivateKey(pem)).toBe(pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'))
   })
 })
+
+/** ML-DSA só existe no Bun 1.4+ e no Node 24.7+; no Bun 1.3 estes testes ficam de fora. */
+function hasMlDsa(): boolean {
+  try {
+    generateKeyPairSync('ml-dsa-65' as 'ed25519')
+    return true
+  } catch {
+    return false
+  }
+}
+
+function generatePair(type: string): { readonly privateKey: string; readonly publicKey: string } {
+  const pair = generateKeyPairSync(type as 'ed25519')
+  return {
+    privateKey: pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
+    publicKey: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+  }
+}
+
+describe.if(hasMlDsa())('TokenService: ML-DSA (algoritmo pela chave)', () => {
+  const postQuantum = { keyId: 'pq-2026-12', ...generatePair('ml-dsa-65') }
+
+  it('chave ML-DSA-65 emite ML-DSA-65 com kid', async () => {
+    const service = new TokenService({
+      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      ...scope,
+    })
+    const { accessToken } = await service.sign(profile)
+    expect(decodeProtectedHeader(accessToken)).toMatchObject({ alg: 'ML-DSA-65', kid: postQuantum.keyId })
+    expect(await service.verify(accessToken)).toEqual(expected)
+  })
+
+  it('EdDSA → ML-DSA é uma rotação: o EdDSA de antes e o HS256 seguem aceitos', async () => {
+    const rotated = new TokenService({
+      secret: SECRET,
+      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      verificationKeys: [{ keyId: current.keyId, publicKey: current.publicKey }],
+      ...scope,
+    })
+    expect(await rotated.verify((await step2.sign(profile)).accessToken)).toEqual(expected)
+    expect(await rotated.verify((await step0.sign(profile)).accessToken)).toEqual(expected)
+    expect(decodeProtectedHeader((await rotated.sign(profile)).accessToken).alg).toBe('ML-DSA-65')
+  })
+
+  it('um servidor só com EdDSA recusa o ML-DSA', async () => {
+    const service = new TokenService({
+      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      ...scope,
+    })
+    expect(await step3.verify((await service.sign(profile)).accessToken)).toBeUndefined()
+  })
+
+  it('ML-DSA assinado por outra chave com o mesmo kid é recusado', async () => {
+    const intruder = { keyId: postQuantum.keyId, ...generatePair('ml-dsa-65') }
+    const legit = new TokenService({
+      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      ...scope,
+    })
+    const forged = new TokenService({
+      signingKey: { keyId: intruder.keyId, privateKey: intruder.privateKey },
+      ...scope,
+    })
+    expect(await legit.verify((await forged.sign(profile)).accessToken)).toBeUndefined()
+  })
+})
+
+describe('TokenService: chave que não é Ed25519 nem ML-DSA', () => {
+  it('P-256 é recusada na configuração, sem adivinhar algoritmo', () => {
+    const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+    const privateKey = pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
+    expect(() => new TokenService({ signingKey: { keyId: 'ec', privateKey }, ...scope })).toThrow(/Ed25519 or ML-DSA/)
+  })
+})
