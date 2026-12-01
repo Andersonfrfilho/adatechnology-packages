@@ -54,6 +54,25 @@ config.lockout = { maxFailedAttempts: 5, lockMinutes: 15, lockMultiplier: 2, ide
   attempt that locks (`userId`, `email`, `failedAttempts`, `lockedUntil`).
 - `UserProfile.lockedUntil` is present only while the account is locked.
 
+## Access token: HS256 → EdDSA
+
+`accessToken.secret` signs HS256, as always. To move to Ed25519 (EdDSA, signed through
+`@adatechnology/cryptography`, with `kid`), do one deploy per step and wait for the access-token TTL
+before the last one:
+
+| step | `accessToken` | signs | accepts |
+| --- | --- | --- | --- |
+| 0 (today) | `{ secret }` | HS256 | HS256 |
+| 1 | `{ secret, verificationKeys: [{ keyId, publicKey }] }` | HS256 | HS256 + EdDSA |
+| 2 | `{ secret, signingKey: { keyId, privateKey } }` | EdDSA | HS256 + EdDSA |
+| 3 | `{ signingKey: { keyId, privateKey } }` | EdDSA | EdDSA |
+
+Step 1 exists so that, with several instances, none of them rejects a token another one already signs
+with EdDSA. `privateKey` is PKCS#8 (PEM or DER base64) and the public key is derived from it;
+`verificationKeys` keeps the previous key valid during a later rotation. `publicKeyFromPrivateKey` is
+exported for hosts that verify the token themselves. HS256 tokens are byte-for-byte what they were
+(no `kid`), and the `alg` of a token only chooses among the algorithms the configuration turns on.
+
 ## Admin update
 
 `PATCH /admin/users/:id` (scope `user:admin`), body `{ role?, isActive?, unlock? }` with at least one
