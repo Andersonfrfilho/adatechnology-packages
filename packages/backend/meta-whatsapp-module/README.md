@@ -144,6 +144,25 @@ aceita `actorId` quando quem executa não é o próprio atendente (padrão: `age
 `requestHuman`, `actorId` omitido é `null` (o sistema). `requestHuman` também dispara
 `onHumanRequested`.
 
+## Atribuição de anúncio (clique para o WhatsApp)
+
+A primeira mensagem de quem clicou num anúncio traz `message.referral` (`source_url`, `source_id`,
+`source_type`, `headline`, `body`, `media_type`, `image_url`, `video_url`, `thumbnail_url`, `ctwa_clid`;
+campos novos da Meta passam sem quebrar). O `onMessageReceived` já a recebe, mas não roda com a conversa
+em atendimento humano; para registrar a atribuição sempre, use o hook próprio:
+
+```ts
+hooks: {
+  onReferralReceived: async ({ companyId, referral, message, session, contact }) => {
+    // session é null quando a conversa ainda não tem sessão gravada
+    await adAttribution.record({ companyId, clickId: referral.ctwa_clid, sourceId: referral.source_id })
+  },
+}
+```
+
+Roda uma vez por mensagem com `referral`, antes da checagem de modo, em bot e em humano. Erro lançado
+sobe (a fila reenvia). O módulo nunca loga o `referral` nem o número.
+
 ## Runner de fluxo
 
 Com `features.flowRunner`, o próprio módulo dirige a conversa pelo grafo publicado depois que

@@ -42,6 +42,28 @@ export const whatsAppLocationSchema = z.object({
 })
 export type WhatsAppLocation = z.infer<typeof whatsAppLocationSchema>
 
+/**
+ * Origem de anúncio "clique para o WhatsApp" (Meta). Só vem na primeira mensagem depois do clique.
+ *
+ * Tudo opcional e `passthrough`: campo novo que a Meta acrescentar não pode derrubar a validação
+ * do webhook, e `ctwa_clid` é o que o host precisa para atribuir a conversa ao anúncio.
+ */
+export const whatsAppMessageReferralSchema = z
+  .object({
+    source_url: z.string().optional(),
+    source_id: z.string().optional(),
+    source_type: z.string().optional(), // 'ad' | 'post' | outros valores futuros
+    headline: z.string().optional(),
+    body: z.string().optional(),
+    media_type: z.string().optional(),
+    image_url: z.string().optional(),
+    video_url: z.string().optional(),
+    thumbnail_url: z.string().optional(),
+    ctwa_clid: z.string().optional(),
+  })
+  .passthrough()
+export type WhatsAppMessageReferral = z.infer<typeof whatsAppMessageReferralSchema>
+
 export const whatsAppMessageSchema = z.object({
   id: z.string(),
   from: z.string(),
@@ -68,6 +90,8 @@ export const whatsAppMessageSchema = z.object({
       referred_product: z.object({ catalog_id: z.string(), product_retailer_id: z.string() }).optional(),
     })
     .optional(),
+  // Presente na primeira mensagem de quem veio de um anúncio "clique para o WhatsApp"
+  referral: whatsAppMessageReferralSchema.optional(),
   timestamp: z.string(),
 })
 export type WhatsAppMessage = z.infer<typeof whatsAppMessageSchema>
