@@ -640,11 +640,12 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Atenção / não verificado:** Sem README.
 
 ### @adatechnology/user-module
-- **Versão:** `0.9.0` · `packages/backend/user-module` · subpaths: `./schema`, `./http/fetch`, `./http/uws`, `./openapi`
+- **Versão:** `0.10.0` · `packages/backend/user-module` · subpaths: `./schema`, `./http/fetch`, `./http/uws`, `./openapi`
 - **Para quê:** Autenticação local e Keycloak, sessão com refresh, reset de senha e perfil, com banco.
 - **O que você ganha:**
   - Login local e via Keycloak (`AuthenticateLocalUseCase`, `AuthenticateKeycloakUseCase`)
   - Access token próprio em EdDSA (0.9.0): `accessToken.signingKey` (Ed25519, com `kid`) e `verificationKeys` migram do HS256 em quatro passos sem derrubar sessão (tabela no README); sem eles o HS256 de sempre, igual byte a byte
+  - ML-DSA-44/65/87 nos tokens próprios (0.10.0): o algoritmo sai da chave (Ed25519 → EdDSA, ML-DSA → ML-DSA), então EdDSA → ML-DSA é uma rotação comum; chave de outro tipo é recusada na configuração. ML-DSA pede Bun 1.4+ ou Node 24.7+, e o token (~4,6 KB) não cabe em cookie
   - Token do Keycloak verificado pelo `@adatechnology/cryptography` (0.8.0): `iss` e `aud` obrigatórios (`config.keycloak.audience`, padrão `clientId`, pede um mapper de audiência no realm), algoritmos `RS256` e `EdDSA` por padrão (`config.keycloak.algorithms`), Keycloak fora do ar é `503` e as claims inteiras chegam ao `attributeMapping`
   - Criar usuário, perfil e listar equipe (`CreateUserUseCase`, `UpdateProfileUseCase`, `ListUsersUseCase`)
   - Sessão com refresh token e cookie (`RefreshSessionUseCase`, `SignOutUseCase`)

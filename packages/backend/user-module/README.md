@@ -73,6 +73,14 @@ with EdDSA. `privateKey` is PKCS#8 (PEM or DER base64) and the public key is der
 exported for hosts that verify the token themselves. HS256 tokens are byte-for-byte what they were
 (no `kid`), and the `alg` of a token only chooses among the algorithms the configuration turns on.
 
+### ML-DSA
+
+The algorithm comes from the key: an Ed25519 key signs EdDSA and an ML-DSA-44/65/87 key signs
+ML-DSA. Moving from EdDSA to ML-DSA is an ordinary rotation (new `signingKey`, the previous public key
+in `verificationKeys`). Any other key type (RSA, P-256) is refused when the module starts. ML-DSA
+needs Bun 1.4+ or Node 24.7+, and an ML-DSA-65 token is about 4.6 KB: send it in the `Authorization`
+header, never in a cookie, and check the HTTP server's header limit (uWebSockets.js defaults to 4 KB).
+
 ## Admin update
 
 `PATCH /admin/users/:id` (scope `user:admin`), body `{ role?, isActive?, unlock? }` with at least one
