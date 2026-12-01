@@ -2,6 +2,8 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import { CryptographyConfigurationError } from './cryptography.error'
+import { createPasswords } from './passwords/passwords.factory'
+import type { Passwords, PasswordsConfig } from './passwords/password.types'
 import { createSecrets } from './secrets/secrets.factory'
 import type { Secrets, SecretsConfig } from './secrets/secret.types'
 import { createTokenSigner } from './tokens/token-signer.factory'
@@ -15,11 +17,13 @@ export type CryptographyConfig = {
     readonly verify?: TokenVerificationConfig
   }
   readonly secrets?: SecretsConfig
+  readonly passwords?: PasswordsConfig
 }
 
 export type Cryptography = {
   readonly tokens: TokenSigner & TokenVerifier
   readonly secrets: Secrets
+  readonly passwords: Passwords
 }
 
 /**
@@ -30,7 +34,9 @@ export function createCryptography(config: CryptographyConfig): Cryptography {
   const signer = config.tokens?.sign === undefined ? undefined : createTokenSigner(config.tokens.sign)
   const verifier = config.tokens?.verify === undefined ? undefined : createTokenVerifier(config.tokens.verify)
   const secrets = createSecrets(config.secrets ?? {})
+  const passwords = createPasswords(config.passwords ?? {})
   return {
+    passwords,
     secrets,
     tokens: {
       sign: async (input) => {

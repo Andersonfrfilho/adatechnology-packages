@@ -2,7 +2,7 @@
 
 Um lugar só para o que os produtos fazem com chave. Traz **tokens** (emitir e validar JWT com `kid` e
 lista fechada de algoritmos) e, desde a 0.2, **segredos** em repouso (o envelope do `secret-envelope` e a
-leitura dos formatos antigos). Senhas entram na próxima versão.
+leitura dos formatos antigos) e, desde a 0.3, **senhas** (argon2id com rehash).
 
 ## Por que
 
@@ -109,3 +109,22 @@ const envelope = await crypto.secrets.seal({ plaintext, additionalAuthenticatedD
 Falha de leitura é `CryptographyInputError` com `legacy_malformed`, `legacy_key_mismatch` ou
 `legacy_authentication_failed`; formato não configurado é `CryptographyConfigurationError`. Nenhum erro
 carrega chave, segredo ou texto cifrado.
+
+## Senhas
+
+argon2id pelo `Bun.password`. O custo padrão é o do próprio Bun (64 MiB, 2 passagens), que é o que a
+api-ada já grava; abaixo do piso da OWASP (19 MiB, 2 passagens) a configuração é recusada.
+
+```ts
+const passwords = createPasswords() // ou createCryptography({ passwords: { memoryCost, timeCost } })
+
+const hash = await passwords.hash(senha)
+const result = await passwords.verify({ hash: usuario.passwordHash, password: senha })
+if (result.valid && result.needsRehash) await usuarios.trocarHash(usuario.id, await passwords.hash(senha))
+```
+
+- `needsRehash` é verdadeiro para hash mais fraco que a configuração, bcrypt e argon2i/argon2d. Hash
+  mais forte (o `argon2` do npm grava `t=3,p=4`) nunca é rebaixado.
+- Hash corrompido ou de formato desconhecido é `{ valid: false }`, nunca exceção: uma linha ruim não
+  vira 500 no login.
+- Senha vazia ou com mais de 1.024 caracteres é `CryptographyInputError`, sem a senha no erro.
