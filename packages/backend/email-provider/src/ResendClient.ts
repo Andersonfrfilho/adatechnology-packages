@@ -17,6 +17,8 @@ export type ResendAttachment = {
   /** Base64 do arquivo. O SDK aceita `Buffer` tambem, mas a string atravessa o JSON sem surpresa. */
   content: string
   contentType: string
+  /** Anexo inline: o HTML o chama por `cid:<contentId>` (o SDK do Resend converte para `content_id`). */
+  contentId?: string
 }
 
 export type ResendEmailsClient = {

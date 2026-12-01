@@ -14,6 +14,8 @@ export type SmtpAttachment = {
   filename: string
   content: Buffer
   contentType: string
+  /** Anexo inline: o nodemailer o liga ao `cid:` do HTML. */
+  cid?: string
 }
 
 export type SmtpMailMessage = {

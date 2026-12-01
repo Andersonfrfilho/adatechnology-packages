@@ -90,4 +90,15 @@ describe('auditoria do anexo na delivery', () => {
     expect(JSON.stringify(audit)).not.toContain('http')
     expect(JSON.stringify(audit)).not.toContain('assinada')
   })
+
+  it('repassa o contentId do anexo inline e ignora um contentId vazio', () => {
+    const attachments = resolveEmailAttachments({
+      payload: { nota: { ...NOTA, contentId: 'logo' } },
+      variables: VARIABLES,
+    })
+    const empty = resolveEmailAttachments({ payload: { nota: { ...NOTA, contentId: '' } }, variables: VARIABLES })
+
+    expect(attachments).toEqual([{ ...NOTA, contentId: 'logo' }])
+    expect(empty).toEqual([NOTA])
+  })
 })

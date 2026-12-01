@@ -21,6 +21,7 @@ export type FetchedAttachment = {
   readonly filename: string
   readonly contentType: string
   readonly content: Uint8Array
+  readonly contentId?: string
 }
 
 /**
@@ -80,5 +81,10 @@ async function fetchOne(attachment: EmailAttachment, fetchImpl: typeof fetch): P
   if (content.byteLength > EMAIL_ATTACHMENT_MAX_BYTES) throw new AttachmentFetchError('attachment_too_large')
   if (content.byteLength === 0) throw new AttachmentFetchError('attachment_empty')
 
-  return { filename: attachment.filename, contentType: attachment.contentType, content }
+  return {
+    filename: attachment.filename,
+    contentType: attachment.contentType,
+    content,
+    ...(attachment.contentId ? { contentId: attachment.contentId } : {}),
+  }
 }
