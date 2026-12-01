@@ -186,7 +186,11 @@ export interface ConversationsApi {
   finalize?(conversationId: string): Promise<void>
 
   markAllRead?(): Promise<void>
-  listTemplates?(): Promise<ConversationTemplate[]>
+  /**
+   * Modelos aprovados. Com `conversationId`, só os que servem àquela conversa e com `bodyText` já preenchido com os dados
+   * dela (como o cliente vai ler): é o que a escolha de modelo da conversa mostra.
+   */
+  listTemplates?(conversationId?: string): Promise<ConversationTemplate[]>
 
   /**
    * Mensagens prontas do produto. Ausente, nada de mensagens prontas aparece; sem `create`,

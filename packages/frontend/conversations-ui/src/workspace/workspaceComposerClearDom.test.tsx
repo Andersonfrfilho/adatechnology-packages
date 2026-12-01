@@ -26,7 +26,7 @@ beforeAll(async () => {
 afterAll(() => harness.teardown())
 
 const CONVERSATION: ConversationSummary = {
-  id: '5511955554444', whatsappNumber: '5511955554444', clientName: 'Paula Lima', lastContent: 'oi', lastDirection: 'inbound',
+  id: '5511955554444', whatsappNumber: '5511955554444', clientName: 'Maria Exemplo', lastContent: 'oi', lastDirection: 'inbound',
   lastAt: new Date().toISOString(), lastInboundAt: new Date().toISOString(), mode: 'human', assignedUserId: 'agent-1',
   waitingHuman: false, unread: 0, currentState: 'human_handling',
 }
@@ -60,7 +60,7 @@ describe('campo de resposta depois do envio', () => {
   it('fica vazio quando a mensagem saiu', async () => {
     const { container, unmount } = mountWorkspace({})
     await wait(10)
-    const field = await typeAndSend(container, 'Bom dia, Paula!')
+    const field = await typeAndSend(container, 'Bom dia, Maria!')
     expect(field.value).toBe('')
     unmount()
   })
@@ -68,8 +68,8 @@ describe('campo de resposta depois do envio', () => {
   it('guarda o texto quando o envio falhou', async () => {
     const { container, unmount } = mountWorkspace({ failSend: true })
     await wait(10)
-    const field = await typeAndSend(container, 'Bom dia, Paula!')
-    expect(field.value).toBe('Bom dia, Paula!')
+    const field = await typeAndSend(container, 'Bom dia, Maria!')
+    expect(field.value).toBe('Bom dia, Maria!')
     unmount()
   })
 })

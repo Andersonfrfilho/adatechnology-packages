@@ -91,6 +91,14 @@ export type {
   ConversationHeaderClassNames,
 } from './ConversationHeader'
 export { ConversationContextPanel, DEFAULT_CONVERSATION_CONTEXT_LABELS } from './ConversationContextPanel'
+export {
+  ConversationTemplateModal,
+  DEFAULT_CONVERSATION_TEMPLATE_MODAL_LABELS,
+} from './workspace/ConversationTemplateModal'
+export type {
+  ConversationTemplateModalLabels,
+  ConversationTemplateModalProps,
+} from './workspace/ConversationTemplateModal'
 export { ItemPicker, DEFAULT_ITEM_PICKER_LABELS } from './ItemPicker'
 export type { ItemPickerItem, ItemPickerLabels, ItemPickerProps, ItemPickerTone } from './ItemPicker'
 export { useIsShortScreen, SHORT_SCREEN_MAX_HEIGHT_PX } from './useIsShortScreen'
