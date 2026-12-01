@@ -21,6 +21,7 @@ import { MessageBubble } from '../MessageBubble'
 import { MessageComposer, applyQuickReplyVariables, type QuickReply } from '../MessageComposer'
 import { RichMessageComposer, type RichComposerVariable } from '../RichMessageComposer'
 import { WindowExpiredNotice, isWindowBlocking } from '../WindowExpiredNotice'
+import { ConversationTemplateModal } from './ConversationTemplateModal'
 import { windowOf } from '../conversationWindow'
 import { buildTranscriptFilename, buildTranscriptText, downloadTextFile } from '../conversationTranscript'
 import { useConversationContext } from '../hooks/useConversationContext'
@@ -166,6 +167,8 @@ export function ConversationPane({
     throw new Error('ConversationPane requires an ancestor <ConversationsProvider>')
   }
   const { api } = context
+  const [isTemplatePickerOpen, setIsTemplatePickerOpen] = useState(false)
+  const [isSendingTemplate, setIsSendingTemplate] = useState(false)
 
   const { messages, refetch, loadOlderMessages, loadingOlderMessages, hasMoreOlderMessages } = useConversationMessages(
     conversation.id,
@@ -297,9 +300,15 @@ export function ConversationPane({
    * envio — se ficasse depois, a resposta do cliente chegaria com a conversa ainda no bot e o fluxo
    * automático responderia por cima de quem acabou de reabri-la.
    */
-  async function handleSendTemplate(): Promise<void> {
+  async function handleSendTemplate(templateName?: string): Promise<void> {
     if (conversation.mode !== 'human' && onTakeover) await onTakeover()
-    await runSend(() => api.sendTemplate(conversation.id, {}), labels.sendFailure)
+    setIsSendingTemplate(true)
+    const isSent = await runSend(
+      () => api.sendTemplate(conversation.id, templateName ? { templateName } : {}),
+      labels.sendFailure,
+    )
+    setIsSendingTemplate(false)
+    if (isSent) setIsTemplatePickerOpen(false)
   }
 
   async function handleAttach(file: File): Promise<void> {
@@ -370,213 +379,230 @@ export function ConversationPane({
   const botOwnsConversation = Boolean(requireTakeoverToReply) && conversation.mode !== 'human'
 
   return (
-    <div ref={paneRef} className="cv-workspace-pane">
-      <ConversationHeader
-        conversation={conversation}
-        busy={busy}
-        {...(onTakeover ? { onTakeover } : {})}
-        {...(onReturnToBot ? { onReturnToBot } : {})}
-        {...(onFinish ? { onFinish } : {})}
-        onDownload={onDownload ?? handleDownload}
-        onBack={onBack}
-        onOpenDocuments={() => setDocumentsOpen(!documentsOpen)}
-        documentsOpen={documentsOpen}
-        {...(extraUtilities ? { extraUtilities } : {})}
-      />
-
-      {(contextEntries && contextEntries.length > 0) || flowLabel ? (
-        <ConversationContextPanel
-          entries={contextEntries ?? []}
-          {...(flowLabel ? { flowLabel } : {})}
-          {...(contextLabels ? { labels: contextLabels } : {})}
+    <>
+      <div ref={paneRef} className="cv-workspace-pane">
+        <ConversationHeader
+          conversation={conversation}
+          busy={busy}
+          {...(onTakeover ? { onTakeover } : {})}
+          {...(onReturnToBot ? { onReturnToBot } : {})}
+          {...(onFinish ? { onFinish } : {})}
+          onDownload={onDownload ?? handleDownload}
+          onBack={onBack}
+          onOpenDocuments={() => setDocumentsOpen(!documentsOpen)}
+          documentsOpen={documentsOpen}
+          {...(extraUtilities ? { extraUtilities } : {})}
         />
-      ) : null}
-      <ConversationDocumentsPanel conversationId={conversation.id} open={documentsOpen} />
 
-      {quickRepliesBar ? (
-        <ConversationQuickRepliesBar
-          conversationId={conversation.id}
-          listQuickReplies={listSavedQuickReplies}
-          variables={quickReplyVariables}
-          maxVisible={typeof quickRepliesBar === 'object' ? quickRepliesBar.maxVisible : undefined}
-          isDisabled={botOwnsConversation}
-          onInsert={insertIntoDraft}
-        />
-      ) : null}
+        {(contextEntries && contextEntries.length > 0) || flowLabel ? (
+          <ConversationContextPanel
+            entries={contextEntries ?? []}
+            {...(flowLabel ? { flowLabel } : {})}
+            {...(contextLabels ? { labels: contextLabels } : {})}
+          />
+        ) : null}
+        <ConversationDocumentsPanel conversationId={conversation.id} open={documentsOpen} />
 
-      {renderAboveTranscript?.(conversation, conversationContext)}
+        {quickRepliesBar ? (
+          <ConversationQuickRepliesBar
+            conversationId={conversation.id}
+            listQuickReplies={listSavedQuickReplies}
+            variables={quickReplyVariables}
+            maxVisible={typeof quickRepliesBar === 'object' ? quickRepliesBar.maxVisible : undefined}
+            isDisabled={botOwnsConversation}
+            onInsert={insertIntoDraft}
+          />
+        ) : null}
 
-      {/* Mesmo wallpaper do preview do cliente: atendente e cliente devem ver a conversa com a
+        {renderAboveTranscript?.(conversation, conversationContext)}
+
+        {/* Mesmo wallpaper do preview do cliente: atendente e cliente devem ver a conversa com a
           mesma aparência, senão o preview deixa de ser referência confiável. */}
-      <ConversationWallpaper
-        ref={scroll.containerRef}
-        onScroll={(event) => {
-          scroll.handleScroll(event)
-          loadOlder.handleScroll(event)
-        }}
-        className="cv-workspace-transcript"
-      >
-        {/* Carregando: balões-esqueleto no lugar do botão, alternando cliente/bot como numa conversa
+        <ConversationWallpaper
+          ref={scroll.containerRef}
+          onScroll={(event) => {
+            scroll.handleScroll(event)
+            loadOlder.handleScroll(event)
+          }}
+          className="cv-workspace-transcript"
+        >
+          {/* Carregando: balões-esqueleto no lugar do botão, alternando cliente/bot como numa conversa
             real — o texto de um botão desabilitado passava despercebido e o operador achava que a
             conversa acabava ali. Fora do carregamento o botão fica como alternativa à rolagem. */}
-        {hasMoreOlderMessages && loadingOlderMessages ? (
-          <div
-            className="cv-workspace-load-older cv-workspace-load-older--loading"
-            role="status"
-            aria-live="polite"
-            aria-label={labels.loadingOlderMessages}
-          >
-            <span className="cv-skeleton-line cv-skeleton-bubble cv-skeleton-bubble--incoming" aria-hidden="true" />
-            <span className="cv-skeleton-line cv-skeleton-bubble cv-skeleton-bubble--outgoing" aria-hidden="true" />
-            <span className="cv-skeleton-line cv-skeleton-bubble cv-skeleton-bubble--incoming cv-skeleton-bubble--short" aria-hidden="true" />
-          </div>
-        ) : hasMoreOlderMessages ? (
-          <div className="cv-workspace-load-older">
-            <button type="button" onClick={loadOlder.triggerLoadOlder}>
-              {labels.loadOlderMessages}
-            </button>
-          </div>
-        ) : null}
-        {messages.map((message, index) => {
-          const previous = index > 0 ? messages[index - 1] : undefined
-          const startsNewDay =
-            !previous || new Date(message.timestamp).toDateString() !== new Date(previous.timestamp).toDateString()
-
-          return (
-            <div key={message.id} data-message-id={message.id}>
-              {startsNewDay ? <DateDivider iso={message.timestamp} /> : null}
-              <MessageBubble
-                message={message}
-                isMine={message.direction === 'outbound'}
-                channel={conversation.channel}
-                isFirstInGroup={!previous || previous.sender !== message.sender}
-                {...(messageSelection
-                  ? {
-                      isSelecting: selectedMessageIds.size > 0,
-                      isSelected: selectedMessageIds.has(message.id),
-                      onToggleSelect: () => toggleMessageSelected(message.id),
-                    }
-                  : {})}
+          {hasMoreOlderMessages && loadingOlderMessages ? (
+            <div
+              className="cv-workspace-load-older cv-workspace-load-older--loading"
+              role="status"
+              aria-live="polite"
+              aria-label={labels.loadingOlderMessages}
+            >
+              <span className="cv-skeleton-line cv-skeleton-bubble cv-skeleton-bubble--incoming" aria-hidden="true" />
+              <span className="cv-skeleton-line cv-skeleton-bubble cv-skeleton-bubble--outgoing" aria-hidden="true" />
+              <span
+                className="cv-skeleton-line cv-skeleton-bubble cv-skeleton-bubble--incoming cv-skeleton-bubble--short"
+                aria-hidden="true"
               />
             </div>
-          )
-        })}
-      </ConversationWallpaper>
+          ) : hasMoreOlderMessages ? (
+            <div className="cv-workspace-load-older">
+              <button type="button" onClick={loadOlder.triggerLoadOlder}>
+                {labels.loadOlderMessages}
+              </button>
+            </div>
+          ) : null}
+          {messages.map((message, index) => {
+            const previous = index > 0 ? messages[index - 1] : undefined
+            const startsNewDay =
+              !previous || new Date(message.timestamp).toDateString() !== new Date(previous.timestamp).toDateString()
 
-      {messageSelection && selectedMessageIds.size > 0 ? (
-        <div className="cv-workspace-selection">
-          <span>{labels.messagesSelected(selectedMessageIds.size)}</span>
-          <div className="cv-workspace-selection__actions">
-            <button
-              data-cv-tooltip={labels.bulkClear}
-              aria-label={labels.bulkClear}
-              type="button"
-              onClick={() => setSelectedMessageIds(new Set())}
-            >
-              {labels.bulkClear}
-            </button>
-            <button
-              data-cv-tooltip={labels.copySelected}
-              aria-label={labels.copySelected}
-              type="button"
-              onClick={copySelectedMessages}
-            >
-              {labels.copySelected}
-            </button>
+            return (
+              <div key={message.id} data-message-id={message.id}>
+                {startsNewDay ? <DateDivider iso={message.timestamp} /> : null}
+                <MessageBubble
+                  message={message}
+                  isMine={message.direction === 'outbound'}
+                  channel={conversation.channel}
+                  isFirstInGroup={!previous || previous.sender !== message.sender}
+                  {...(messageSelection
+                    ? {
+                        isSelecting: selectedMessageIds.size > 0,
+                        isSelected: selectedMessageIds.has(message.id),
+                        onToggleSelect: () => toggleMessageSelected(message.id),
+                      }
+                    : {})}
+                />
+              </div>
+            )
+          })}
+        </ConversationWallpaper>
+
+        {messageSelection && selectedMessageIds.size > 0 ? (
+          <div className="cv-workspace-selection">
+            <span>{labels.messagesSelected(selectedMessageIds.size)}</span>
+            <div className="cv-workspace-selection__actions">
+              <button
+                data-cv-tooltip={labels.bulkClear}
+                aria-label={labels.bulkClear}
+                type="button"
+                onClick={() => setSelectedMessageIds(new Set())}
+              >
+                {labels.bulkClear}
+              </button>
+              <button
+                data-cv-tooltip={labels.copySelected}
+                aria-label={labels.copySelected}
+                type="button"
+                onClick={copySelectedMessages}
+              >
+                {labels.copySelected}
+              </button>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {sendFailure ? (
-        <p role="alert" className="cv-workspace-alert">
-          {sendFailure}
-        </p>
-      ) : null}
+        {sendFailure ? (
+          <p role="alert" className="cv-workspace-alert">
+            {sendFailure}
+          </p>
+        ) : null}
 
-      {blocked ? (
-        <WindowExpiredNotice disabled={busy} onSendTemplate={() => void handleSendTemplate()} />
-      ) : botOwnsConversation ? (
-        // Responder com a conversa no bot atropelaria o fluxo automático no meio de uma pergunta.
-        <p className="cv-workspace-notice">{labels.takeoverToReply}</p>
-      ) : composer === 'rich' ? (
-        <RichMessageComposer
-          value={draft}
-          onChange={setDraft}
-          onSend={() => void handleRichSend()}
-          {...(onSendAttachments
-            ? {
-                onAttachFiles: (files: FileList) =>
-                  enqueueAttachments(
-                    Array.from(files).map((file): QueuedAttachment => ({
-                      kind: 'local',
-                      localId: crypto.randomUUID(),
-                      file,
-                    })),
-                  ),
-              }
-            : onAttach
+        {blocked ? (
+          <WindowExpiredNotice
+            disabled={busy}
+            // Com a listagem do host, a atendente escolhe o modelo (texto já com os dados da conversa); sem ela, vai o padrão.
+            onSendTemplate={() => (api.listTemplates ? setIsTemplatePickerOpen(true) : void handleSendTemplate())}
+          />
+        ) : botOwnsConversation ? (
+          // Responder com a conversa no bot atropelaria o fluxo automático no meio de uma pergunta.
+          <p className="cv-workspace-notice">{labels.takeoverToReply}</p>
+        ) : composer === 'rich' ? (
+          <RichMessageComposer
+            value={draft}
+            onChange={setDraft}
+            onSend={() => void handleRichSend()}
+            {...(onSendAttachments
               ? {
-                  onAttachFiles: (files: FileList) => {
-                    for (const file of Array.from(files)) void handleAttach(file)
-                  },
+                  onAttachFiles: (files: FileList) =>
+                    enqueueAttachments(
+                      Array.from(files).map((file): QueuedAttachment => ({
+                        kind: 'local',
+                        localId: crypto.randomUUID(),
+                        file,
+                      })),
+                    ),
+                }
+              : onAttach
+                ? {
+                    onAttachFiles: (files: FileList) => {
+                      for (const file of Array.from(files)) void handleAttach(file)
+                    },
+                  }
+                : {})}
+            placeholder={labels.composerPlaceholder}
+            isSending={busy || isSendingDraft}
+            hasQueuedAttachments={queue.length > 0}
+            {...(onRecordAudio
+              ? {
+                  idleAction: (
+                    <AudioRecorderButton
+                      onRecorded={(file) => void runSend(() => onRecordAudio(file), labels.recordFailure)}
+                      onFailure={(failureMessage) => setSendFailure(failureMessage)}
+                    />
+                  ),
                 }
               : {})}
-          placeholder={labels.composerPlaceholder}
-          isSending={busy || isSendingDraft}
-          hasQueuedAttachments={queue.length > 0}
-          {...(onRecordAudio
-            ? {
-                idleAction: (
-                  <AudioRecorderButton
-                    onRecorded={(file) => void runSend(() => onRecordAudio(file), labels.recordFailure)}
-                    onFailure={(failureMessage) => setSendFailure(failureMessage)}
-                  />
-                ),
-              }
-            : {})}
-          {...(queue.length > 0
-            ? {
-                attachmentsPreview: (
-                  <QueuedAttachmentsList
-                    items={queue}
-                    statusOf={(key) => attachmentStatus[key] ?? 'waiting'}
-                    onRemove={removeQueuedAttachment}
-                    onRetry={retryQueuedAttachment}
-                    retryingKeys={retryingKeys}
-                    getThumbnailUrl={getQueuedAttachmentThumbnailUrl}
-                    busy={isSendingDraft}
-                    labels={{
-                      remove: labels.attachmentRemove,
-                      waiting: labels.attachmentWaiting,
-                      sending: labels.attachmentSending,
-                      sent: labels.attachmentSent,
-                      failed: labels.attachmentFailed,
-                      skipped: labels.attachmentSkipped,
-                      retry: labels.attachmentRetry,
-                    }}
-                  />
-                ),
-              }
-            : {})}
-          {...(richQuickReplies ? { quickReplies: [...richQuickReplies] } : {})}
-          {...(composerVariables ? { variables: [...composerVariables] } : {})}
-          {...(savedQuickReplies ? { savedQuickReplies } : {})}
+            {...(queue.length > 0
+              ? {
+                  attachmentsPreview: (
+                    <QueuedAttachmentsList
+                      items={queue}
+                      statusOf={(key) => attachmentStatus[key] ?? 'waiting'}
+                      onRemove={removeQueuedAttachment}
+                      onRetry={retryQueuedAttachment}
+                      retryingKeys={retryingKeys}
+                      getThumbnailUrl={getQueuedAttachmentThumbnailUrl}
+                      busy={isSendingDraft}
+                      labels={{
+                        remove: labels.attachmentRemove,
+                        waiting: labels.attachmentWaiting,
+                        sending: labels.attachmentSending,
+                        sent: labels.attachmentSent,
+                        failed: labels.attachmentFailed,
+                        skipped: labels.attachmentSkipped,
+                        retry: labels.attachmentRetry,
+                      }}
+                    />
+                  ),
+                }
+              : {})}
+            {...(richQuickReplies ? { quickReplies: [...richQuickReplies] } : {})}
+            {...(composerVariables ? { variables: [...composerVariables] } : {})}
+            {...(savedQuickReplies ? { savedQuickReplies } : {})}
+          />
+        ) : (
+          <MessageComposer
+            value={draft}
+            onChange={setDraft}
+            onSend={(text) => void handleSend(text)}
+            channel={conversation.channel}
+            // Habilita clipe E microfone: o composer desenha o gravador sozinho quando existe um jeito
+            // de entregar arquivo, porque áudio gravado é um anexo como qualquer outro.
+            {...(onAttach ? { onAttach: (file: File) => void handleAttach(file) } : {})}
+            placeholder={labels.composerPlaceholder}
+            {...(quickReplies ? { quickReplies } : {})}
+            {...(quickReplyVariables ? { quickReplyVariables } : {})}
+            {...(savedQuickReplies ? { savedQuickReplies } : {})}
+          />
+        )}
+      </div>
+      {isTemplatePickerOpen ? (
+        <ConversationTemplateModal
+          conversationId={conversation.id}
+          sending={isSendingTemplate}
+          onClose={() => setIsTemplatePickerOpen(false)}
+          onSend={(templateName) => void handleSendTemplate(templateName)}
         />
-      ) : (
-        <MessageComposer
-          value={draft}
-          onChange={setDraft}
-          onSend={(text) => void handleSend(text)}
-          channel={conversation.channel}
-          // Habilita clipe E microfone: o composer desenha o gravador sozinho quando existe um jeito
-          // de entregar arquivo, porque áudio gravado é um anexo como qualquer outro.
-          {...(onAttach ? { onAttach: (file: File) => void handleAttach(file) } : {})}
-          placeholder={labels.composerPlaceholder}
-          {...(quickReplies ? { quickReplies } : {})}
-          {...(quickReplyVariables ? { quickReplyVariables } : {})}
-          {...(savedQuickReplies ? { savedQuickReplies } : {})}
-        />
-      )}
-    </div>
+      ) : null}
+    </>
   )
 }

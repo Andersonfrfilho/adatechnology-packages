@@ -1687,3 +1687,8 @@
 .cv-item-picker__badge--positive { background: #dff3e6; color: #1d6b3a; }
 .cv-item-picker__badge--neutral { background: #e8eceb; color: #4b5a59; }
 .cv-item-picker__empty { margin: 0; padding: 0.5rem; color: var(--cv-p-text-muted, #5f6b76); }
+
+/* Escolha do modelo na conversa: o texto como o cliente vai ler, e a etiqueta quando a Meta cobra como marketing. */
+.cv-template-option { display: grid; gap: 0.25rem; text-align: left; }
+.cv-template-option__body { white-space: pre-wrap; font-size: 0.875rem; color: var(--cv-p-text, #1f2937); }
+.cv-template-option__tag { margin-left: 0.5rem; padding: 0 0.5rem; border-radius: 999px; background: #fdeccb; color: #7a4a00; font-size: 0.75rem; font-weight: 600; }
