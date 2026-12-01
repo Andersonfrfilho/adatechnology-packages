@@ -76,12 +76,12 @@ type DkimSign = (
   options: { readonly signatureData: readonly DkimSignature[] },
 ) => Promise<{ readonly signatures: string }>
 
-async function sign(message: Buffer, domain: string, privateKey: string): Promise<Buffer> {
+async function sign(message: Buffer, domain: string, privateKey: string, algorithm = 'rsa-sha256'): Promise<Buffer> {
   const { dkimSign } = (await import('mailauth/lib/dkim/sign')) as unknown as { dkimSign: DkimSign }
   const signature = await dkimSign(message, {
     signatureData: [
       {
-        algorithm: 'rsa-sha256',
+        algorithm,
         canonicalization: 'relaxed/relaxed',
         privateKey,
         selector: SELECTOR,
@@ -172,6 +172,62 @@ describe('leitura do veredito de DKIM', () => {
       resolveDns: () => new Promise(() => undefined),
     })
     expect(await verifier.verify(signedMessage)).toBe('unverifiable')
+  })
+})
+
+function rsaKeyPair(modulusLength: number): { privateKey: string; record: string } {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', {
+    modulusLength,
+    privateKeyEncoding: { format: 'pem', type: 'pkcs8' },
+    publicKeyEncoding: { format: 'pem', type: 'spki' },
+  })
+  return { privateKey, record: `v=DKIM1; k=rsa; p=${publicKey.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')}` }
+}
+
+describe('política de algoritmo (RFC 8301 e RFC 8463)', () => {
+  const dnsName = `${SELECTOR}._domainkey.${SIGNING_DOMAIN}`
+
+  it('assinatura `ed25519-sha256` válida e alinhada é `aligned`', async () => {
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
+      privateKeyEncoding: { format: 'pem', type: 'pkcs8' },
+      publicKeyEncoding: { format: 'der', type: 'spki' },
+    })
+    // O registro de DKIM Ed25519 publica só os 32 bytes da chave, sem o cabeçalho SPKI (RFC 8463 §4).
+    const rawPublicKey = Buffer.from(publicKey).subarray(-32).toString('base64')
+    const message = await sign(unsignedMessage, SIGNING_DOMAIN, privateKey, 'ed25519-sha256')
+    const verifier = createDkimVerifier({
+      resolveDns: resolverFor({ [dnsName]: `v=DKIM1; k=ed25519; p=${rawPublicKey}` }),
+    })
+    expect(await verifier.verify(message)).toBe('aligned')
+  })
+
+  it('assinatura `rsa-sha1`, mesmo válida e alinhada, é `not_aligned`', async () => {
+    const { privateKey, record } = rsaKeyPair(2048)
+    const message = await sign(unsignedMessage, SIGNING_DOMAIN, privateKey, 'rsa-sha1')
+    const verifier = createDkimVerifier({ resolveDns: resolverFor({ [dnsName]: record }) })
+    expect(await verifier.verify(message)).toBe('not_aligned')
+  })
+
+  it('chave RSA de 512 bits publicada no DNS é `not_aligned`', async () => {
+    const { privateKey, record } = rsaKeyPair(512)
+    const message = await sign(unsignedMessage, SIGNING_DOMAIN, privateKey)
+    const verifier = createDkimVerifier({ resolveDns: resolverFor({ [dnsName]: record }) })
+    expect(await verifier.verify(message)).toBe('not_aligned')
+  })
+
+  it('na política, `pass` alinhado com `rsa-sha1` não conta, com outro algoritmo conta', () => {
+    expect(resolveDkimAlignment([{ algo: 'rsa-sha1', status: { aligned: 'example.com', result: 'pass' } }])).toBe(
+      'not_aligned',
+    )
+    expect(resolveDkimAlignment([{ algo: 'RSA-SHA1', status: { aligned: 'example.com', result: 'pass' } }])).toBe(
+      'not_aligned',
+    )
+    expect(
+      resolveDkimAlignment([
+        { algo: 'rsa-sha1', status: { aligned: 'example.com', result: 'pass' } },
+        { algo: 'ed25519-sha256', status: { aligned: 'example.com', result: 'pass' } },
+      ]),
+    ).toBe('aligned')
   })
 })
 
