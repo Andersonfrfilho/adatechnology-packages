@@ -284,8 +284,12 @@ export function ConversationPane({
     }
   }
 
+  // O composer é controlado pelo rascunho daqui (a faixa de mensagens prontas escreve nele): limpar é trabalho deste
+  // envio, e só depois de passar — falhou, o texto do operador fica.
   async function handleSend(text: string): Promise<boolean> {
-    return runSend(() => api.sendMessage(conversation.id, text), labels.sendFailure)
+    const isSent = await runSend(() => api.sendMessage(conversation.id, text), labels.sendFailure)
+    if (isSent) setDraft('')
+    return isSent
   }
 
   /**
