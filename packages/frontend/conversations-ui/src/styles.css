@@ -439,6 +439,35 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  /* Notebook (768 px de altura com as barras do navegador): cabeçalho, mensagens prontas e resumo
+     somados deixavam a conversa com 30 px e o campo de resposta fora da tela. O painel rola inteiro,
+     a conversa guarda uma altura útil e o campo de resposta fica preso no rodapé. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cv-workspace-pane > * { flex-shrink: 0; }
+.cv-workspace-pane > .cv-workspace-transcript { flex: 1 0 15rem; min-height: 15rem; }
+.cv-workspace-pane > :last-child:not(.cv-workspace-transcript) { position: sticky; bottom: 0; z-index: 2; }
+/* Navegador com zoom num notebook: a conversa cede primeiro, o campo de resposta continua na tela. */
+@media (max-height: 36rem) {
+  .cv-workspace-pane > .cv-workspace-transcript { flex-basis: 8.75rem; min-height: 8.75rem; }
+}
+
+/* Resumo compacto (`density="compact"`): um item por linha, quantas colunas couberem. */
+.cv-context-body--compact { padding: 0 0.75rem 0.625rem; }
+.cv-context-grid--compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.875rem, 1fr));
+  gap: 0.25rem 0.375rem;
+  margin-top: 0.5rem;
+}
+.cv-context-card--compact {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  border-width: 1px;
+  box-shadow: none;
 }
 
 .cv-qr-bar {
@@ -640,7 +669,8 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.375rem;
+  /* Estreito o bastante para as cinco janelas caberem na coluna de 340 px sem a última sumir. */
+  gap: 0.125rem;
   font-size: 0.75rem;
   overflow-x: auto;
   scrollbar-width: none;

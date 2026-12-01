@@ -77,7 +77,15 @@ export interface ConversationContextPanelProps {
   labels?: Partial<ConversationContextPanelLabels>
   className?: string
   classNames?: Partial<ConversationContextPanelClassNames>
+  /**
+   * `compact`: um item por linha (ícone, rótulo e valor lado a lado), quantas colunas couberem e sem
+   * teto de altura. Feito para a tela de notebook, onde os cartões altos empurravam o campo de
+   * resposta para fora da tela. Ausente = cartões (o visual de sempre).
+   */
+  density?: ConversationContextDensity
 }
+
+export type ConversationContextDensity = 'comfortable' | 'compact'
 
 function statusOf(entry: ConversationContextEntry): ConversationContextStatus {
   if (entry.status) return entry.status
@@ -130,7 +138,9 @@ export function ConversationContextPanel({
   labels: labelsOverride,
   className,
   classNames,
+  density = 'comfortable',
 }: ConversationContextPanelProps) {
+  const isCompact = density === 'compact'
   const labels = { ...DEFAULT_CONVERSATION_CONTEXT_LABELS, ...labelsOverride }
 
   const counts = { completed: 0, pending: 0, editing: 0 }
@@ -186,9 +196,10 @@ export function ConversationContextPanel({
           </span>
 
           <span className="flex flex-shrink-0 items-center gap-2">
+            {/* Tudo coletado: o "✓ N" repetiria o contador ao lado do título. */}
             <CountPill
               status="completed"
-              count={counts.completed}
+              count={counts.pending + counts.editing > 0 ? counts.completed : 0}
               className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
             />
             <CountPill
@@ -222,7 +233,8 @@ export function ConversationContextPanel({
            */
           <div
             className={cn(
-              'cv-scrollbar-thin max-h-64 overflow-y-auto border-t border-blue-200 px-4 pb-4 pt-1 dark:border-blue-900',
+              'cv-scrollbar-thin border-t border-blue-200 dark:border-blue-900',
+              isCompact ? 'cv-context-body--compact' : 'max-h-64 overflow-y-auto px-4 pb-4 pt-1',
               classNames?.body,
             )}
           >
@@ -238,16 +250,16 @@ export function ConversationContextPanel({
                * e "falta endereço" é justamente o que o atendente precisa ver ao assumir. Então o
                * pendente aparece — tracejado e apagado, para ler como lacuna e não como dado.
                */
-              <dl className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
+              <dl className={isCompact ? 'cv-context-grid--compact' : 'mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3'}>
                 {entries.map((entry) => {
                   const status = statusOf(entry)
 
                   return (
                     <div
                       key={entry.key}
-                      className={cn('min-w-0 rounded-lg p-2.5 transition-all', CARD_STYLE[status])}
+                      className={cn('min-w-0 rounded-lg transition-all', isCompact ? 'cv-context-card--compact' : 'p-2.5', CARD_STYLE[status])}
                     >
-                      <dt className="mb-1 flex items-center justify-center gap-1">
+                      <dt className={isCompact ? 'flex flex-shrink-0 items-center gap-1' : 'mb-1 flex items-center justify-center gap-1'}>
                         {entry.icon ? (
                           <span aria-hidden className="text-base leading-none">
                             {entry.icon}
@@ -256,14 +268,17 @@ export function ConversationContextPanel({
                         <span className="truncate text-[10px] font-medium uppercase leading-none tracking-wide text-gray-500 dark:text-gray-400">
                           {entry.label}
                         </span>
-                        <span className={cn('flex-shrink-0 leading-none', GLYPH_STYLE[status])}>
-                          <StatusGlyph status={status} />
-                        </span>
+                        {isCompact && status === 'completed' ? null : (
+                          <span className={cn('flex-shrink-0 leading-none', GLYPH_STYLE[status])}>
+                            <StatusGlyph status={status} />
+                          </span>
+                        )}
                       </dt>
                       {/* `title` no valor: truncado no card, o texto completo só existe no tooltip. */}
                       <dd
                         className={cn(
-                          'truncate text-center text-xs font-semibold',
+                          'truncate text-xs font-semibold',
+                          isCompact ? 'min-w-0 flex-1 text-left' : 'text-center',
                           entry.value
                             ? 'text-gray-900 dark:text-gray-100'
                             : 'italic font-normal text-gray-400 dark:text-gray-500',
@@ -274,7 +289,10 @@ export function ConversationContextPanel({
                           <button
                             type="button"
                             onClick={entry.onSelect}
-                            className="w-full cursor-pointer truncate rounded text-center font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                            className={cn(
+                              'w-full cursor-pointer truncate rounded font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500',
+                              isCompact ? 'text-left' : 'text-center',
+                            )}
                           >
                             {entry.value}
                           </button>
