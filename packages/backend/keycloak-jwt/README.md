@@ -43,6 +43,22 @@ logging the token or its claims.
 Invalid trusted configuration throws `KeycloakJwtConfigurationError` and must
 fail application startup rather than become an authentication response.
 
+## Migrating from RS256 to EdDSA (Ed25519)
+
+`EdDSA` is accepted alongside the RSA and EC algorithms. Keycloak's
+`eddsa-generated` key provider publishes an OKP key with `alg: EdDSA`, and the
+verifier picks the key by `kid` and the configured allowlist, never by the
+token's header alone.
+
+Migrate without logging anyone out:
+
+1. deploy every verifier with `algorithms: ['RS256', 'EdDSA']`;
+2. in Keycloak, add the `eddsa-generated` provider with a higher priority and
+   set the realm's default signature algorithm to `EdDSA`;
+3. keep the RSA provider passive (still published in the JWKS) for longer than
+   the access-token lifespan plus `cacheMaxAgeMilliseconds`;
+4. remove the RSA provider and deploy the verifiers with `algorithms: ['EdDSA']`.
+
 ## JWKS readiness
 
 Creating the verifier is synchronous and does not contact the identity

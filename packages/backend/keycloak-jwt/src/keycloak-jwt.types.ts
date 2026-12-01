@@ -23,6 +23,7 @@ export const KEYCLOAK_JWT_ALGORITHMS = [
   'ES256',
   'ES384',
   'ES512',
+  'EdDSA',
 ] as const
 
 export type KeycloakJwtAlgorithm = (typeof KEYCLOAK_JWT_ALGORITHMS)[number]
