@@ -394,14 +394,14 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Atenção / não verificado:** Sem README.
 
 ### @adatechnology/conversation-module
-- **Versão:** `0.4.4` · `packages/backend/conversation-module` · subpaths: `./testing`
+- **Versão:** `0.5.0` · `packages/backend/conversation-module` · subpaths: `./testing`
 - **Para quê:** Núcleo de conversa multicanal com banco: conversas, mensagens, anexos, leitura, mensagens não atribuídas e respostas rápidas, atrás de portas.
 - **O que você ganha:**
   - Abrir, receber e enviar mensagem, atualizar status, marcar como lida (`OpenConversationUseCase`, `ReceiveMessageUseCase`, `SendMessageUseCase`, `MarkConversationReadUseCase`)
   - Mensagem inbound sem dono atribuída depois a uma conversa (`AttributeInboundMessageUseCase`, `AssignUnassignedToConversationUseCase`)
   - Upload e download de anexo por URL assinada, com checagem de tipo e tamanho (`RequestAttachmentUploadUseCase`, `CreateAttachmentDownloadUrlUseCase`)
   - Respostas rápidas com ordem (`createQuickReply`, `reorderQuickReplies`)
-  - E-mail como canal: endereço de resposta com token (`buildReplyAddress`), cabeçalhos de threading, parser MIME e verificação DKIM (`parseEmailMime`, `createDkimVerifier`)
+  - E-mail como canal: endereço de resposta com token (`buildReplyAddress`), cabeçalhos de threading, parser MIME e verificação DKIM (`parseEmailMime`, `createDkimVerifier`). O DKIM aceita `ed25519-sha256` e `rsa-sha256`; `rsa-sha1` nunca alinha e chave RSA abaixo de 1024 bits é recusada (RFC 8301, `DKIM_MIN_RSA_KEY_BITS`)
 - **Entradas:** `createConversationModule` em `src/ConversationModule.ts`; `runConversationMigrations` em `src/runMigrations.ts`; `./testing` (fakes para o host)
 - **Precisa de:** PostgreSQL (Drizzle). Portas do host: `channels` (um `ConversationChannelPort` por canal que não é e-mail) e `clock`; opcionais `emailTransport`, `objectStorage`, `transcriber`, `filterCandidates`. Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; migrations em pastas com timestamp (formato do drizzle-kit 1.x, sem `meta/_journal.json`). Não usa `module-http`: não entrega tabela de rotas.
