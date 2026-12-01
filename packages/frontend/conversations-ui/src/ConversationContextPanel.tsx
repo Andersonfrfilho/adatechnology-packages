@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Clock, Pencil } from 'lucide-react'
 
 import { cn } from './lib/cn'
+import { useIsShortScreen } from './useIsShortScreen'
 import { useIsNarrow } from './useIsNarrow'
 
 /**
@@ -155,7 +156,9 @@ export function ConversationContextPanel({
   const isNarrow = useIsNarrow()
   const [manualOpen, setManualOpen] = useState<boolean | undefined>(undefined)
   // No celular nasce fechado mesmo com dados: aberto, o painel consome ~150px da conversa.
-  const open = manualOpen ?? defaultOpen ?? (!isNarrow && counts.completed > 0)
+  // Tela baixa (notebook): nasce recolhido numa linha, para as mensagens terem a altura; um clique abre.
+  const isShort = useIsShortScreen()
+  const open = manualOpen ?? (isShort ? false : defaultOpen) ?? (!isNarrow && counts.completed > 0)
 
   return (
     // Faixa azul clara com separador, como o wrapper do financiamento: sem ela o card encostava
