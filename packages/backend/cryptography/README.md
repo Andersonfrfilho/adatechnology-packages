@@ -2,7 +2,7 @@
 
 Um lugar só para o que os produtos fazem com chave. Traz **tokens** (emitir e validar JWT com `kid` e
 lista fechada de algoritmos) e, desde a 0.2, **segredos** em repouso (o envelope do `secret-envelope` e a
-leitura dos formatos antigos) e, desde a 0.3, **senhas** (argon2id com rehash).
+leitura dos formatos antigos) e **senhas** (argon2id com rehash).
 
 ## Por que
 
