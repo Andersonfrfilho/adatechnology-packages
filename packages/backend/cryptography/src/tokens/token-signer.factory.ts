@@ -3,7 +3,7 @@
  */
 import { SignJWT } from 'jose'
 import { CryptographyConfigurationError, CryptographyInputError } from '../cryptography.error'
-import { encodeSecret, importPrivateSigningKey, type ImportedKey } from './token-key.service'
+import { encodeSecret, importPrivateSigningKey, isMlDsaAlgorithm, type ImportedKey } from './token-key.service'
 import type { SignedToken, TokenSigner, TokenSigningConfig } from './token.types'
 
 /** Claims que o signer controla: vir delas pelo `claims` seria sobrescrever expiração ou dono. */
@@ -14,13 +14,13 @@ export function createTokenSigner(config: TokenSigningConfig): TokenSigner {
   if (typeof config.keyId !== 'string' || config.keyId.trim() === '') {
     throw new CryptographyConfigurationError('signing keyId is required')
   }
-  if (config.algorithm !== 'EdDSA' && config.algorithm !== 'HS256') {
-    throw new CryptographyConfigurationError('signing algorithm must be EdDSA or HS256')
+  if (config.algorithm !== 'EdDSA' && config.algorithm !== 'HS256' && !isMlDsaAlgorithm(config.algorithm)) {
+    throw new CryptographyConfigurationError('signing algorithm must be EdDSA, ML-DSA-44/65/87 or HS256')
   }
   const key: Promise<ImportedKey> =
-    config.algorithm === 'EdDSA'
-      ? importPrivateSigningKey(config.privateKey)
-      : Promise.resolve(encodeSecret(config.secret))
+    config.algorithm === 'HS256'
+      ? Promise.resolve(encodeSecret(config.secret))
+      : importPrivateSigningKey(config.privateKey, config.algorithm)
   // A chave inválida aparece no primeiro `sign`; o `catch` vazio só evita a rejeição sem dono.
   key.catch(() => undefined)
 

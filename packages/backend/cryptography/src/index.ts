@@ -6,11 +6,13 @@ export type { Cryptography, CryptographyConfig } from './cryptography.factory'
 export { CryptographyConfigurationError, CryptographyInputError } from './cryptography.error'
 export { createTokenSigner } from './tokens/token-signer.factory'
 export { createTokenVerifier } from './tokens/token-verifier.factory'
-export { generateTokenKeyPair } from './tokens/token-key.service'
+export { generateTokenKeyPair, isTokenAlgorithmAvailable } from './tokens/token-key.service'
 export type { GeneratedTokenKeyPair } from './tokens/token-key.service'
-export { TOKEN_ALGORITHMS, TOKEN_REJECTION_CODES } from './tokens/token.types'
+export { ML_DSA_TOKEN_ALGORITHMS, TOKEN_ALGORITHMS, TOKEN_REJECTION_CODES } from './tokens/token.types'
 export type {
   AsymmetricTokenAlgorithm,
+  MlDsaTokenAlgorithm,
+  SigningTokenAlgorithm,
   SignedToken,
   TokenAlgorithm,
   TokenRejectionCode,

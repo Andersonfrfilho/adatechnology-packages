@@ -58,7 +58,7 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`login-lockout`](#adatechnologylogin-lockout) | bloqueio progressivo de login por tentativas (15, 30, 60 min...), inclusive de identificador que não existe | `createLoginLockout` |
 | [`user-ui`](#adatechnologyuser-ui) | telas de login, recuperação, perfil e equipe | `UserWorkspace`, `TeamWorkspace` |
 | [`keycloak-jwt`](#adatechnologykeycloak-jwt) | validar access token no backend Bun | `createKeycloakJwtVerifier` |
-| [`cryptography`](#adatechnologycryptography) | emitir e validar token próprio com `kid` (EdDSA/Ed25519; HS256 só na migração), chave local e JWKS do Keycloak juntas | `createCryptography`, `createTokenSigner`, `createTokenVerifier`, `createSecrets`, `createPasswords` |
+| [`cryptography`](#adatechnologycryptography) | emitir e validar token próprio com `kid` (EdDSA/Ed25519, ML-DSA pós-quântico em piloto; HS256 só na migração), chave local e JWKS do Keycloak juntas | `createCryptography`, `createTokenSigner`, `createTokenVerifier`, `createSecrets`, `createPasswords` |
 | [`keycloak-admin`](#adatechnologykeycloak-admin) | gerenciar usuários do realm por service account | `createKeycloakAdminClient` |
 | [`identity-reconciliation`](#adatechnologyidentity-reconciliation) | casar usuários do produto com o realm | `reconcileIdentities` |
 
@@ -702,7 +702,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** `transportada`, `@adatechnology/cryptography`
 
 ### @adatechnology/cryptography
-- **Versão:** `0.2.0` · `packages/backend/cryptography`
+- **Versão:** `0.3.0` · `packages/backend/cryptography`
 - **Para quê:** Um lugar só para o que os produtos fazem com chave, começando por tokens. A troca de algoritmo (RS256/HS256 → EdDSA hoje, ML-DSA até 2030) vira configuração.
 - **O que você ganha:**
   - `createTokenSigner`: emite com uma chave ativa (`EdDSA` ou `HS256`), sempre com `kid` no cabeçalho, `iss`/`aud` opcionais, `jti`, e recusa claim que o emissor controla
@@ -711,6 +711,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - `generateTokenKeyPair` gera o par Ed25519 no formato das variáveis (PKCS#8 e SPKI em base64)
   - `createSecrets` (0.2.0): `seal`/`open` no envelope atual do `secret-envelope` (AES-256-GCM com `keyId` e AAD) e `openLegacy` que SÓ LÊ os formatos antigos (`infra-secret-v1` do `infra-module`, `scrypt-aes-gcm` do `SecretCipher` do comandada) para reler e regravar
   - `createPasswords` (0.2.0): argon2id pelo `Bun.password` (padrão 64 MiB e 2 passagens, piso da OWASP), `verify` devolve `{ valid, needsRehash }`: hash mais fraco que a configuração, bcrypt ou argon2i/d pedem rehash, hash mais forte nunca é rebaixado, hash corrompido é `valid: false` (nunca 500)
+  - ML-DSA (0.3.0): `ML-DSA-44/65/87` (FIPS 204, RFC 9964) por `kid`, ao lado do EdDSA, só com chave local; `generateTokenKeyPair({ algorithm: 'ML-DSA-65' })` e `isTokenAlgorithmAvailable`. Precisa de Bun 1.4+ ou Node 24.7+ (no Bun 1.3 recusa com erro de configuração); token de ~4,5 KB não cabe em cookie
   - `createCryptography({ tokens: { sign, verify }, secrets: { keyRing, legacy }, passwords })` junta as capacidades
 - **Entradas:** `src/index.ts`
 - **Precisa de:** nada para chave local; Keycloak (JWKS, `issuer`, `audience`) para a remota.
