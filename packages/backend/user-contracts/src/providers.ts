@@ -184,8 +184,30 @@ export type TenancyConfig = { readonly mode: 'single'; readonly defaultCompanyId
  * própria (migração gradual, dois emissores sobre o mesmo segredo) precisa declarar os mesmos
  * valores aqui, ou os dois lados não reconhecem o token um do outro.
  */
+/** Par Ed25519 do emissor. `privateKey` é PKCS#8 (PEM ou DER em base64); a pública sai dela. */
+export type AccessTokenSigningKey = {
+  readonly keyId: string
+  readonly privateKey: string
+}
+
+/** Chave Ed25519 só de verificação (SPKI em PEM ou DER base64): a anterior, durante uma rotação. */
+export type AccessTokenVerificationKey = {
+  readonly keyId: string
+  readonly publicKey: string
+}
+
+/**
+ * Migração HS256 → EdDSA, um deploy por passo:
+ * 1. `secret` + `verificationKeys` com a pública nova: emite HS256, já aceita EdDSA;
+ * 2. `secret` + `signingKey`: emite EdDSA, ainda aceita o HS256 até ele vencer;
+ * 3. só `signingKey`: HS256 recusado.
+ * Sem `signingKey` e sem `verificationKeys` o comportamento é o de sempre (HS256 com `secret`).
+ */
 export type AccessTokenConfig = {
-  readonly secret: string
+  /** HS256 legado. Emite quando não há `signingKey`; enquanto presente, o HS256 é aceito. */
+  readonly secret?: string
+  readonly signingKey?: AccessTokenSigningKey
+  readonly verificationKeys?: readonly AccessTokenVerificationKey[]
   readonly expiresInSeconds?: number
   readonly issuer?: string
   readonly audience?: string

@@ -165,7 +165,9 @@ async function resolveKeycloakVerifier(params: CreateUserModuleParams): Promise<
 }
 
 export async function createUserModule(params: CreateUserModuleParams): Promise<UserModule> {
-  if (!params.config.accessToken?.secret) throw new ConfigMissingError('accessToken.secret')
+  if (!params.config.accessToken?.secret && !params.config.accessToken?.signingKey) {
+    throw new ConfigMissingError('accessToken.secret')
+  }
   if (params.config.tenancy.mode === 'single' && !params.config.tenancy.defaultCompanyId) {
     throw new ConfigMissingError('tenancy.defaultCompanyId')
   }
@@ -195,7 +197,11 @@ export async function createUserModule(params: CreateUserModuleParams): Promise<
   const keycloak = await resolveKeycloakVerifier(params)
 
   const tokenService = new TokenService({
-    secret: params.config.accessToken.secret,
+    ...(params.config.accessToken.secret ? { secret: params.config.accessToken.secret } : {}),
+    ...(params.config.accessToken.signingKey ? { signingKey: params.config.accessToken.signingKey } : {}),
+    ...(params.config.accessToken.verificationKeys
+      ? { verificationKeys: params.config.accessToken.verificationKeys }
+      : {}),
     expiresInSeconds: params.config.accessToken.expiresInSeconds,
     issuer: params.config.accessToken.issuer,
     // Instância de outra audiência assina e exige `aud` próprio: o token de uma não vale na outra,

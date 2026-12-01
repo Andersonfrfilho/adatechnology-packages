@@ -203,6 +203,29 @@ describe('createUserModule — novas opções', () => {
     expect(await customers.verifyAccessToken(accessToken)).toBeUndefined()
   })
 
+  it('sobe só com accessToken.signingKey (EdDSA) e valida o próprio token', async () => {
+    const { generateKeyPairSync } = await import('node:crypto')
+    const privateKey = generateKeyPairSync('ed25519')
+      .privateKey.export({ type: 'pkcs8', format: 'der' })
+      .toString('base64')
+    const config = { ...BASE_CONFIG, accessToken: { signingKey: { keyId: 'tok-1', privateKey } } }
+    const userModule = await createUserModule({ db: FAKE_DB, config })
+    const { TokenService } = await import('./shared/TokenService')
+    const { accessToken } = await new TokenService(config.accessToken).sign({
+      id: 'u1',
+      email: 'a@example.com',
+      name: 'A',
+      role: 'admin',
+      isActive: true,
+    })
+
+    expect(await userModule.verifyAccessToken(accessToken)).toMatchObject({ sub: 'u1', role: 'admin' })
+  })
+
+  it('sem secret e sem signingKey não sobe', async () => {
+    await expect(createUserModule({ db: FAKE_DB, config: { ...BASE_CONFIG, accessToken: {} } })).rejects.toThrow()
+  })
+
   const invalidConfigs: Record<string, Record<string, unknown>> = {
     'lockout.maxFailedAttempts zero': { lockout: { maxFailedAttempts: 0, lockMinutes: 15 } },
     'lockout.lockMinutes fracionado': { lockout: { maxFailedAttempts: 3, lockMinutes: 1.5 } },
