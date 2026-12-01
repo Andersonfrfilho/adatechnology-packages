@@ -271,5 +271,14 @@ jobs:
 
           deprecate "@adatechnology/keycloak-admin@<=0.1.16" \
             "Este nome agora é o cliente agnóstico da Admin API (client_credentials, sem framework). A implementação NestJS mudou para @adatechnology/nestjs-keycloak-admin — troque o nome da dependência, o comportamento é o mesmo."
+
+          # Os dois verificavam o token do Keycloak à mão: algoritmo vindo do token, sem `aud`, `iss`
+          # opcional e sem EdDSA, então param de funcionar quando o realm troca a chave para Ed25519.
+          # O substituto confere tudo isso e atravessa a troca RS256 → EdDSA.
+          deprecate "@adatechnology/auth-keycloak" \
+            "Descontinuado: nao confere aud nem iss e nao aceita EdDSA. Use @adatechnology/cryptography (createTokenVerifier com jwksUrl, issuer e audience) ou o login Keycloak do @adatechnology/user-module."
+
+          deprecate "@adatechnology/nestjs-auth-keycloak" \
+            "Descontinuado: os produtos nao usam mais NestJS. Para validar token do Keycloak use @adatechnology/cryptography (createTokenVerifier com jwksUrl, issuer e audience)."
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -66,10 +66,8 @@
     "@adatechnology/user-contracts": "workspace:*",
     "@adatechnology/module-http": "workspace:*",
     "zod": "^3.24.1",
-    "jose": "^5.9.6"
-  },
-  "optionalDependencies": {
-    "@adatechnology/auth-keycloak": "workspace:*"
+    "jose": "^5.9.6",
+    "@adatechnology/cryptography": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "1.3.14",

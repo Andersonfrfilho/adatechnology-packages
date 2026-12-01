@@ -639,10 +639,11 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Atenção / não verificado:** Sem README.
 
 ### @adatechnology/user-module
-- **Versão:** `0.4.0` · `packages/backend/user-module` · subpaths: `./schema`, `./http/fetch`, `./http/uws`, `./openapi`
+- **Versão:** `0.8.0` · `packages/backend/user-module` · subpaths: `./schema`, `./http/fetch`, `./http/uws`, `./openapi`
 - **Para quê:** Autenticação local e Keycloak, sessão com refresh, reset de senha e perfil, com banco.
 - **O que você ganha:**
   - Login local e via Keycloak (`AuthenticateLocalUseCase`, `AuthenticateKeycloakUseCase`)
+  - Token do Keycloak verificado pelo `@adatechnology/cryptography` (0.8.0): `iss` e `aud` obrigatórios (`config.keycloak.audience`, padrão `clientId`, pede um mapper de audiência no realm), algoritmos `RS256` e `EdDSA` por padrão (`config.keycloak.algorithms`), Keycloak fora do ar é `503` e as claims inteiras chegam ao `attributeMapping`
   - Criar usuário, perfil e listar equipe (`CreateUserUseCase`, `UpdateProfileUseCase`, `ListUsersUseCase`)
   - Sessão com refresh token e cookie (`RefreshSessionUseCase`, `SignOutUseCase`)
   - Reset de senha por e-mail (`RequestPasswordResetUseCase`, `ConfirmPasswordResetUseCase`)

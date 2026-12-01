@@ -340,6 +340,13 @@ export type KeycloakConfig = {
   readonly authServerUrl: string
   readonly clientId: string
   readonly clientSecret?: string
+  /**
+   * `aud` exigido no token. Padrão `clientId`: o realm precisa de um mapper de audiência que ponha o
+   * client no `aud` (o Keycloak sem mapper emite só `account`).
+   */
+  readonly audience?: string
+  /** Algoritmos aceitos. Padrão `['RS256', 'EdDSA']`, para atravessar a troca da chave do realm. */
+  readonly algorithms?: readonly ('RS256' | 'ES256' | 'EdDSA')[]
   readonly attributeMapping?: AttributeMapping<Record<string, unknown>>
 }
 
