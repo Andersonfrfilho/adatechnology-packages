@@ -24,3 +24,24 @@ export type {
   TokenVerifier,
   VerifiedToken,
 } from './tokens/token.types'
+export { createSecrets } from './secrets/secrets.factory'
+export { LEGACY_SECRET_FORMATS, LEGACY_SECRET_REJECTION_REASONS } from './secrets/secret.types'
+export type {
+  LegacySecretFormat,
+  LegacySecretFormats,
+  OpenLegacySecretInput,
+  Secrets,
+  SecretsConfig,
+} from './secrets/secret.types'
+export {
+  SECRET_ENVELOPE_ERROR_CODES,
+  SecretEnvelopeConfigurationError,
+  SecretEnvelopeError,
+} from '@adatechnology/secret-envelope'
+export type {
+  DecryptSecretInput,
+  EncryptSecretInput,
+  SecretEnvelopeErrorCode,
+  SecretEnvelopeV1,
+  SecretKeyRing,
+} from '@adatechnology/secret-envelope'

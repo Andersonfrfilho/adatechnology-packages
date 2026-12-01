@@ -352,6 +352,9 @@ importers:
       '@adatechnology/keycloak-jwt':
         specifier: workspace:*
         version: link:../keycloak-jwt
+      '@adatechnology/secret-envelope':
+        specifier: workspace:*
+        version: link:../secret-envelope
       jose:
         specifier: 6.2.3
         version: 6.2.3
