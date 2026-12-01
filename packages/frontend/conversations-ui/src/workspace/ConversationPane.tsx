@@ -27,6 +27,7 @@ import { useConversationContext } from '../hooks/useConversationContext'
 import { useConversationMessages } from '../hooks/useConversationMessages'
 import { useConversationRealtime } from '../hooks/useConversationRealtime'
 import { useLoadOlderMessagesScroll } from '../hooks/useLoadOlderMessagesScroll'
+import { usePaneScrollToEnd } from '../hooks/usePaneScrollToEnd'
 import { useScrollToLatestMessage } from '../hooks/useScrollToLatestMessage'
 import { useConversations } from '../providers/ConversationsProvider'
 import type { ConversationSummary } from '../providers/types'
@@ -356,6 +357,7 @@ export function ConversationPane({
     [api],
   )
   const paneRef = useRef<HTMLDivElement>(null)
+  usePaneScrollToEnd({ paneRef, conversationId: conversation.id })
   // Insere sem enviar: o texto entra no fim do que já foi digitado e o campo ganha o foco.
   const insertIntoDraft = (text: string): void => {
     setDraft((current) => (current.trim() === '' ? text : `${current.replace(/\s+$/, '')} ${text}`))
