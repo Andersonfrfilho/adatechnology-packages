@@ -162,22 +162,24 @@ function generatePair(type: string): { readonly privateKey: string; readonly pub
 }
 
 describe.if(hasMlDsa())('TokenService: ML-DSA (algoritmo pela chave)', () => {
-  const postQuantum = { keyId: 'pq-2026-12', ...generatePair('ml-dsa-65') }
+  // O corpo do describe roda na coleta mesmo quando pulado: a chave nasce no primeiro teste.
+  let generated: { readonly keyId: string; readonly privateKey: string; readonly publicKey: string } | undefined
+  const pq = () => (generated ??= { keyId: 'pq-2026-12', ...generatePair('ml-dsa-65') })
 
   it('chave ML-DSA-65 emite ML-DSA-65 com kid', async () => {
     const service = new TokenService({
-      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      signingKey: { keyId: pq().keyId, privateKey: pq().privateKey },
       ...scope,
     })
     const { accessToken } = await service.sign(profile)
-    expect(decodeProtectedHeader(accessToken)).toMatchObject({ alg: 'ML-DSA-65', kid: postQuantum.keyId })
+    expect(decodeProtectedHeader(accessToken)).toMatchObject({ alg: 'ML-DSA-65', kid: pq().keyId })
     expect(await service.verify(accessToken)).toEqual(expected)
   })
 
   it('EdDSA → ML-DSA é uma rotação: o EdDSA de antes e o HS256 seguem aceitos', async () => {
     const rotated = new TokenService({
       secret: SECRET,
-      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      signingKey: { keyId: pq().keyId, privateKey: pq().privateKey },
       verificationKeys: [{ keyId: current.keyId, publicKey: current.publicKey }],
       ...scope,
     })
@@ -188,16 +190,16 @@ describe.if(hasMlDsa())('TokenService: ML-DSA (algoritmo pela chave)', () => {
 
   it('um servidor só com EdDSA recusa o ML-DSA', async () => {
     const service = new TokenService({
-      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      signingKey: { keyId: pq().keyId, privateKey: pq().privateKey },
       ...scope,
     })
     expect(await step3.verify((await service.sign(profile)).accessToken)).toBeUndefined()
   })
 
   it('ML-DSA assinado por outra chave com o mesmo kid é recusado', async () => {
-    const intruder = { keyId: postQuantum.keyId, ...generatePair('ml-dsa-65') }
+    const intruder = { keyId: pq().keyId, ...generatePair('ml-dsa-65') }
     const legit = new TokenService({
-      signingKey: { keyId: postQuantum.keyId, privateKey: postQuantum.privateKey },
+      signingKey: { keyId: pq().keyId, privateKey: pq().privateKey },
       ...scope,
     })
     const forged = new TokenService({
