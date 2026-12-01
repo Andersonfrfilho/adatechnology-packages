@@ -12,6 +12,7 @@ import {
   type MessageStatus,
 } from '@adatechnology/meta-whatsapp-contracts'
 import { INBOUND_LOCATION_CONTENT } from '../inboundLocation.constant'
+import { REACTION_REMOVED_CONTENT, UNSUPPORTED_MESSAGE_CONTENT } from '../inboundContent.constant'
 import type { MessageRepository } from '../repositories/MessageRepository'
 import type { FlowRunner } from '../flows/FlowRunner'
 import type { SessionRepository } from '../repositories/SessionRepository'
@@ -83,7 +84,22 @@ function extractContent(
     const label = message.location.name ?? message.location.address
     return label ? `📍 Localização: ${label}` : INBOUND_LOCATION_CONTENT
   }
-  return message.image?.caption ?? message.document?.caption ?? null
+  if (message.button?.text) return message.button.text
+  if (message.reaction)
+    return message.reaction.emoji ? `Reagiu com ${message.reaction.emoji}` : REACTION_REMOVED_CONTENT
+  if (message.contacts && message.contacts.length > 0) return describeSharedContacts(message.contacts)
+  if (message.type === 'unsupported' || message.errors) return UNSUPPORTED_MESSAGE_CONTENT
+  return message.image?.caption ?? message.video?.caption ?? message.document?.caption ?? null
+}
+
+function describeSharedContacts(contacts: NonNullable<WhatsAppMessage['contacts']>): string {
+  return contacts
+    .map((contact) => {
+      const name = contact.name?.formatted_name ?? contact.name?.first_name ?? 'Contato'
+      const phones = (contact.phones ?? []).map((phone) => phone.phone ?? phone.wa_id).filter(Boolean)
+      return `👤 ${name}${phones.length > 0 ? ` · ${phones.join(', ')}` : ''}`
+    })
+    .join('\n')
 }
 
 function extractPayload(
@@ -100,6 +116,10 @@ function extractPayload(
   if (message.sticker) payload['sticker'] = message.sticker
   if (message.location && !isLocationRedacted) payload['location'] = message.location
   if (message.context?.referred_product) payload['referredProduct'] = message.context.referred_product
+  if (message.reaction)
+    payload['reaction'] = { messageId: message.reaction.message_id, emoji: message.reaction.emoji ?? null }
+  if (message.contacts) payload['contacts'] = message.contacts
+  if (message.type === 'unsupported' || message.errors) payload['unsupported'] = { errors: message.errors ?? [] }
   return Object.keys(payload).length > 0 ? payload : null
 }
 
@@ -373,4 +393,4 @@ export class ReceiveWebhookUseCase {
   }
 }
 
-export { extractAnswer, extractContent }
+export { extractAnswer, extractContent, extractPayload }
