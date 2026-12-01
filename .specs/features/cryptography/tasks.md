@@ -22,10 +22,10 @@ marcada.** Cada deploy é seguido de checagem em staging e depois em produção.
       Feito em `@adatechnology/cryptography@0.1.0` (PR adatechnology-packages#73, publicado em 01/12/2026, 24 contratos).
 - [x] **T1.3** (PR adatechnology-packages#74 mergeado, `cryptography` 0.2.0) `secrets` reexportando o `secret-envelope` + adaptador `legacy` só de leitura para o
       formato do `infraSecretCipher` (api-ada) e do `SecretCipher` (comandada).
-- [x] **T1.4** (PR adatechnology-packages#75, `cryptography` 0.3.0) `passwords` sobre argon2id com `needsRehash`.
+- [x] **T1.4** (PR adatechnology-packages#75, `cryptography` 0.2.0: os dois changesets minor saíram juntos) `passwords` sobre argon2id com `needsRehash`.
 - [x] **T1.5** (#73, `test/tokens.contract.test.ts`) Testes de contrato da spec (seção 6): `alg` fora da lista, `alg: none`, `kid`
       desconhecido, JWKS fora do ar = `unavailable`, RS256 + EdDSA juntos, erros sem segredo.
-- [x] **T1.6** (PR adatechnology-packages, branch `feat/user-module-cryptography`) `auth-keycloak` e
+- [x] **T1.6** (PR adatechnology-packages#76) `auth-keycloak` e
       `nestjs-auth-keycloak` descontinuados no README e no npm (`npm deprecate` no `publish.yml`).
       **Mudança de plano:** o `keycloak-jwt` NÃO vira reexport. O `cryptography` depende dele para a JWKS
       remota, então reexportar criaria ciclo, e marcá-lo deprecated avisaria quem instala o `cryptography`.
@@ -33,7 +33,7 @@ marcada.** Cada deploy é seguido de checagem em staging e depois em produção.
 - [x] **T1.7** `user-module` verifica o token do Keycloak pelo `createTokenVerifier` do `cryptography`
       (`src/shared/keycloakTokenVerifier.ts`, 8 testes com Keycloak falso RS256 + EdDSA): `iss` e `aud`
       obrigatórios, `RS256`+`EdDSA` por padrão, fora do ar = `ProviderDisabledError` (503).
-- [x] **T1.8** Changeset e publicação a cada PR (`cryptography` 0.1.0, 0.2.0, 0.3.0; `user-module` 0.8.0).
+- [x] **T1.8** Changeset e publicação a cada PR (`cryptography` 0.1.0 e 0.2.0; `user-module` 0.8.0; `keycloak-jwt` 0.2.1).
 
 ## Fase 2 — Keycloak RS256 → EdDSA (transportada e ativada)
 - [x] **T2.1** (transportada#1013 staging, #1017 main) transportada: `algorithms: ['RS256', 'EdDSA']` em `keycloak-jwt.gateway.ts:57`, subir dependência.

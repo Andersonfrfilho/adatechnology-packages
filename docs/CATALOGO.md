@@ -701,7 +701,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Usado por:** `transportada`, `@adatechnology/cryptography`
 
 ### @adatechnology/cryptography
-- **Versão:** `0.3.0` · `packages/backend/cryptography`
+- **Versão:** `0.2.0` · `packages/backend/cryptography`
 - **Para quê:** Um lugar só para o que os produtos fazem com chave, começando por tokens. A troca de algoritmo (RS256/HS256 → EdDSA hoje, ML-DSA até 2030) vira configuração.
 - **O que você ganha:**
   - `createTokenSigner`: emite com uma chave ativa (`EdDSA` ou `HS256`), sempre com `kid` no cabeçalho, `iss`/`aud` opcionais, `jti`, e recusa claim que o emissor controla
@@ -709,7 +709,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - resultado `authenticated | rejected(code) | unavailable`: JWKS fora do ar nunca vira "inválido"
   - `generateTokenKeyPair` gera o par Ed25519 no formato das variáveis (PKCS#8 e SPKI em base64)
   - `createSecrets` (0.2.0): `seal`/`open` no envelope atual do `secret-envelope` (AES-256-GCM com `keyId` e AAD) e `openLegacy` que SÓ LÊ os formatos antigos (`infra-secret-v1` do `infra-module`, `scrypt-aes-gcm` do `SecretCipher` do comandada) para reler e regravar
-  - `createPasswords` (0.3.0): argon2id pelo `Bun.password` (padrão 64 MiB e 2 passagens, piso da OWASP), `verify` devolve `{ valid, needsRehash }`: hash mais fraco que a configuração, bcrypt ou argon2i/d pedem rehash, hash mais forte nunca é rebaixado, hash corrompido é `valid: false` (nunca 500)
+  - `createPasswords` (0.2.0): argon2id pelo `Bun.password` (padrão 64 MiB e 2 passagens, piso da OWASP), `verify` devolve `{ valid, needsRehash }`: hash mais fraco que a configuração, bcrypt ou argon2i/d pedem rehash, hash mais forte nunca é rebaixado, hash corrompido é `valid: false` (nunca 500)
   - `createCryptography({ tokens: { sign, verify }, secrets: { keyRing, legacy }, passwords })` junta as capacidades
 - **Entradas:** `src/index.ts`
 - **Precisa de:** nada para chave local; Keycloak (JWKS, `issuer`, `audience`) para a remota.
