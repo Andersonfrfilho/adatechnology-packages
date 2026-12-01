@@ -44,6 +44,8 @@ export type SendTemplateParams = {
   templateName: string
   languageCode?: string
   bodyParameters?: string[]
+  /** Texto do modelo já com as variáveis, como o cliente lê: vai para o transcript no lugar do nome do modelo. */
+  renderedBody?: string
   sender: 'bot' | 'agent'
   agentUserId?: string
   startState: SessionState
@@ -230,8 +232,12 @@ export class SendMessageUseCase {
       sender: params.sender,
       agentUserId: params.agentUserId ?? null,
       type: 'template',
-      content: params.templateName,
-      payload: { templateName: params.templateName, bodyParameters: params.bodyParameters ?? [] },
+      content: params.renderedBody ?? params.templateName,
+      payload: {
+        templateName: params.templateName,
+        bodyParameters: params.bodyParameters ?? [],
+        ...(params.renderedBody ? { renderedBody: params.renderedBody } : {}),
+      },
       waMessageId: externalMessageId,
       status: 'sent',
       startState: params.startState,
