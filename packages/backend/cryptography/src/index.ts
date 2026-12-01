@@ -45,3 +45,5 @@ export type {
   SecretEnvelopeV1,
   SecretKeyRing,
 } from '@adatechnology/secret-envelope'
+export { createPasswords } from './passwords/passwords.factory'
+export type { PasswordVerification, Passwords, PasswordsConfig, PasswordVerifyInput } from './passwords/password.types'
