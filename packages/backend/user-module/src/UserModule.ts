@@ -34,6 +34,7 @@ import { DEFAULT_REFRESH_COOKIE_NAME, DEFAULT_REFRESH_COOKIE_PATH } from './shar
 import type { AccessTokenClaims } from './shared/TokenService'
 import { TokenService } from './shared/TokenService'
 import type { KeycloakVerifierPort } from './shared/keycloak.types'
+import { createKeycloakTokenVerifier } from './shared/keycloakTokenVerifier'
 import { AuthenticateKeycloakUseCase } from './use-cases/AuthenticateKeycloak.use-case'
 import { AuthenticateLocalUseCase } from './use-cases/AuthenticateLocal.use-case'
 import { ChangePasswordUseCase } from './use-cases/ChangePassword.use-case'
@@ -155,21 +156,11 @@ function buildUnknownIdentifierLockout(params: {
 async function resolveKeycloakVerifier(params: CreateUserModuleParams): Promise<KeycloakVerifierPort | undefined> {
   if (params.providers?.keycloak) return params.providers.keycloak
   if (!params.config.keycloak) return undefined
-
-  const keycloakConfig = params.config.keycloak
   try {
-    const { verifyToken } = await import('@adatechnology/auth-keycloak')
-    return {
-      async verify(accessToken: string) {
-        const result = await verifyToken(accessToken, keycloakConfig)
-        return result.valid && result.user ? { ...result.user } : undefined
-      },
-    }
+    return createKeycloakTokenVerifier(params.config.keycloak)
   } catch (error) {
-    throw new ProviderMisconfiguredError({
-      reason: '@adatechnology/auth-keycloak não está instalado',
-      error: String(error),
-    })
+    // Configuração recusada pelo verificador (URL, algoritmo): falha no boot, sem segredo no detalhe.
+    throw new ProviderMisconfiguredError({ reason: 'keycloak', error: error instanceof Error ? error.name : 'Error' })
   }
 }
 

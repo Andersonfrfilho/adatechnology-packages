@@ -26,3 +26,15 @@ export class KeycloakJwtResponseLimitError extends Error {
     this.name = 'KeycloakJwtResponseLimitError'
   }
 }
+
+/**
+ * The JWKS request never got a response (connection refused, DNS, TLS, reset). Bun 1.3 rejects these
+ * with a plain `Error` and Bun 1.4 with a `TypeError`; wrapping them here keeps "Keycloak is down" from
+ * ever being classified as an invalid token. Carries no URL or cause text.
+ */
+export class KeycloakJwtJwksFetchError extends Error {
+  constructor() {
+    super('Remote JWKS request failed before a response')
+    this.name = 'KeycloakJwtJwksFetchError'
+  }
+}

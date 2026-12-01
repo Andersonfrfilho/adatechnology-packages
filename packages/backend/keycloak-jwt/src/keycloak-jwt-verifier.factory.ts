@@ -10,7 +10,11 @@ import {
   type FetchImplementation,
 } from 'jose'
 import { validateKeycloakJwtVerifierConfig } from './keycloak-jwt-config'
-import { KeycloakJwtResponseLimitError, KeycloakJwtVerificationError } from './keycloak-jwt.error'
+import {
+  KeycloakJwtJwksFetchError,
+  KeycloakJwtResponseLimitError,
+  KeycloakJwtVerificationError,
+} from './keycloak-jwt.error'
 import type {
   KeycloakJwtAlgorithm,
   KeycloakJwtErrorCode,
@@ -270,6 +274,7 @@ function classifyJoseError(error: unknown): KeycloakJwtErrorCode {
     error instanceof errors.JWKSTimeout ||
     error instanceof errors.JWKSInvalid ||
     error instanceof KeycloakJwtResponseLimitError ||
+    error instanceof KeycloakJwtJwksFetchError ||
     (error instanceof errors.JOSEError && error.code === 'ERR_JOSE_GENERIC') ||
     error instanceof TypeError
   ) {
@@ -282,7 +287,14 @@ function classifyJoseError(error: unknown): KeycloakJwtErrorCode {
 function createLimitedFetch(limitedFetchOptions: CreateLimitedFetchOptions): FetchImplementation {
   return async (url, requestOptions) => {
     limitedFetchOptions.onFetch()
-    const response = await fetch(url, requestOptions)
+    let response: Response
+    try {
+      response = await fetch(url, requestOptions)
+    } catch (error) {
+      // A timeout keeps jose's own JWKSTimeout; anything else that never produced a response is "down".
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) throw error
+      throw new KeycloakJwtJwksFetchError()
+    }
     const declaredLength = Number(response.headers.get('content-length') ?? Number.NaN)
 
     if (Number.isFinite(declaredLength) && declaredLength > limitedFetchOptions.responseSizeLimitBytes) {

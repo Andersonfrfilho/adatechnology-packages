@@ -640,10 +640,11 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Atenção / não verificado:** Sem README.
 
 ### @adatechnology/user-module
-- **Versão:** `0.4.0` · `packages/backend/user-module` · subpaths: `./schema`, `./http/fetch`, `./http/uws`, `./openapi`
+- **Versão:** `0.8.0` · `packages/backend/user-module` · subpaths: `./schema`, `./http/fetch`, `./http/uws`, `./openapi`
 - **Para quê:** Autenticação local e Keycloak, sessão com refresh, reset de senha e perfil, com banco.
 - **O que você ganha:**
   - Login local e via Keycloak (`AuthenticateLocalUseCase`, `AuthenticateKeycloakUseCase`)
+  - Token do Keycloak verificado pelo `@adatechnology/cryptography` (0.8.0): `iss` e `aud` obrigatórios (`config.keycloak.audience`, padrão `clientId`, pede um mapper de audiência no realm), algoritmos `RS256` e `EdDSA` por padrão (`config.keycloak.algorithms`), Keycloak fora do ar é `503` e as claims inteiras chegam ao `attributeMapping`
   - Criar usuário, perfil e listar equipe (`CreateUserUseCase`, `UpdateProfileUseCase`, `ListUsersUseCase`)
   - Sessão com refresh token e cookie (`RefreshSessionUseCase`, `SignOutUseCase`)
   - Reset de senha por e-mail (`RequestPasswordResetUseCase`, `ConfirmPasswordResetUseCase`)
@@ -688,15 +689,16 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Atenção / não verificado:** Sem README.
 
 ### @adatechnology/keycloak-jwt
-- **Versão:** `0.1.1` · `packages/backend/keycloak-jwt`
+- **Versão:** `0.2.1` · `packages/backend/keycloak-jwt`
 - **Para quê:** Verificação estrita de access token do Keycloak (JWKS remoto) para aplicações Bun.
 - **O que você ganha:**
   - `createKeycloakJwtVerifier` exige `iss`, `aud`, `exp`, `sub`, `kid` e algoritmo permitido; aceita `requiredClaims`
   - aceita `EdDSA` (Ed25519) além de RS/PS/ES, para migrar o realm de RS256 para EdDSA aceitando os dois durante a convivência
+  - Keycloak fora do ar é sempre `JWKS_UNAVAILABLE`, nunca token inválido, também no Bun 1.3, que recusa conexão com `Error` comum e não `TypeError` (0.2.1)
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Keycloak (URL do realm e JWKS).
 - **Compatibilidade:** Bun, ESM; usa `jose`.
-- **Usado por:** `transportada`
+- **Usado por:** `transportada`, `@adatechnology/cryptography`
 
 ### @adatechnology/cryptography
 - **Versão:** `0.3.0` · `packages/backend/cryptography`

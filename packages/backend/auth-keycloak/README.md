@@ -1,5 +1,9 @@
 # @adatechnology/auth-keycloak
 
+> **Descontinuado.** O verificador daqui tira o algoritmo do próprio token, não confere `aud`, aceita token sem `iss` e não sabe EdDSA: ele para de validar quando o realm passa a assinar com Ed25519. Use [`@adatechnology/cryptography`](../cryptography/README.md)
+> (`createTokenVerifier` com `jwksUrl`, `issuer` e `audience`), que confere `aud` e `iss`, fecha a lista de
+> algoritmos e aceita RS256 e EdDSA juntos durante a troca da chave do realm.
+
 Keycloak JWT verification with automatic JWKS fetch + cache, and HTTP middleware for Bun.
 
 ## Install
@@ -32,7 +36,7 @@ Bun.serve({
     const blocked = await middleware.handler(req)
     if (blocked) return blocked // 401
     // ... handle authenticated request
-  }
+  },
 })
 ```
 

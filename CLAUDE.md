@@ -14,9 +14,9 @@ packages/
 │   ├── Providers (stateless): email, push, object-storage, rabbitmq, audio-transcription,
 │   │   text-moderation, product-vision, google/microsoft/caldav-calendar, mercadopago/hotmart-payment,
 │   │   ifood/food99/opendelivery-marketplace, fiscal, evolution-whatsapp, meta-graph-core/-catalog
-│   ├── Infra e utilitários: module-http, drizzle-provider, logger, http-client, cache, auth-keycloak,
+│   ├── Infra e utilitários: module-http, drizzle-provider, logger, http-client, cache, auth-keycloak (descontinuado),
 │   │   keycloak-jwt, keycloak-admin, secret-envelope, identity-reconciliation, media-processor, cargo-placement
-│   ├── nestjs-* (logger, cache, http-client, auth-keycloak, keycloak-admin) e shared / nestjs-package (privados)
+│   ├── nestjs-* (logger, cache, http-client, auth-keycloak (descontinuado), keycloak-admin) e shared / nestjs-package (privados)
 │   └── example/bun-app, meta-business/catalog (cópia da doc da Meta; não é pacote)
 ├── frontend/   15 pastas: conversations-ui (inbox, editor de fluxos, simulador), notification-ui/-client,
 │               user-ui, customers-ui, products-ui, content-ui, coupons-ui, recipes-ui, stock-ui, purchase-ui, recommendations-ui, scheduling-ui, infra-ui,

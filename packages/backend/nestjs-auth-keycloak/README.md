@@ -1,5 +1,10 @@
 ## @adatechnology/auth-keycloak
 
+> **Descontinuado.** Os produtos não usam mais NestJS, e o pacote não acompanha a troca da chave do realm
+> para EdDSA. Use [`@adatechnology/cryptography`](../cryptography/README.md) (`createTokenVerifier` com
+> `jwksUrl`, `issuer` e `audience`), que confere `aud` e `iss`, fecha a lista de algoritmos e aceita RS256 e
+> EdDSA juntos durante a troca da chave do realm.
+
 Módulo Keycloak para autenticação de clients e usuários, seguindo o padrão do `HttpModule` do monorepo.
 
 Este pacote fornece um cliente leve para interagir com o Keycloak (obter/refresh de tokens, introspecção, userinfo)

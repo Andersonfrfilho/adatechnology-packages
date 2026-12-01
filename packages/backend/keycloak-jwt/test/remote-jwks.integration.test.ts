@@ -291,6 +291,24 @@ describe('remote JWKS integration', () => {
     await expectJwksUnavailable(verifier, await signToken(firstKey))
   })
 
+  test('treats a refused connection as an unavailable JWKS on every Bun error shape', async () => {
+    // Bun 1.3 rejects a refused connection with a plain Error (`code: 'ConnectionRefused'`), Bun 1.4 with
+    // a TypeError. Keycloak being down must never look like an invalid token, whatever the runtime.
+    const originalFetch = globalThis.fetch
+    const refusals = [
+      Object.assign(new Error('Unable to connect'), { code: 'ConnectionRefused' }),
+      Object.assign(new TypeError('fetch failed'), { code: 'ECONNREFUSED' }),
+    ]
+    try {
+      for (const refusal of refusals) {
+        globalThis.fetch = Object.assign(async () => Promise.reject(refusal), { preconnect: originalFetch.preconnect })
+        await expectJwksUnavailable(createVerifier(), await signToken(firstKey))
+      }
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   test('rejects a JWKS response larger than the configured byte limit', async () => {
     responsePaddingBytes = 2_048
     const verifier = createVerifier({
