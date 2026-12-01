@@ -58,6 +58,7 @@ Organizado por necessidade. Se a necessidade está na lista, use o pacote: não 
 | [`login-lockout`](#adatechnologylogin-lockout) | bloqueio progressivo de login por tentativas (15, 30, 60 min...), inclusive de identificador que não existe | `createLoginLockout` |
 | [`user-ui`](#adatechnologyuser-ui) | telas de login, recuperação, perfil e equipe | `UserWorkspace`, `TeamWorkspace` |
 | [`keycloak-jwt`](#adatechnologykeycloak-jwt) | validar access token no backend Bun | `createKeycloakJwtVerifier` |
+| [`cryptography`](#adatechnologycryptography) | emitir e validar token próprio com `kid` (EdDSA/Ed25519; HS256 só na migração), chave local e JWKS do Keycloak juntas | `createCryptography`, `createTokenSigner`, `createTokenVerifier` |
 | [`keycloak-admin`](#adatechnologykeycloak-admin) | gerenciar usuários do realm por service account | `createKeycloakAdminClient` |
 | [`identity-reconciliation`](#adatechnologyidentity-reconciliation) | casar usuários do produto com o realm | `reconcileIdentities` |
 
@@ -694,6 +695,20 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Precisa de:** Keycloak (URL do realm e JWKS).
 - **Compatibilidade:** Bun, ESM; usa `jose`.
 - **Usado por:** `transportada`
+
+### @adatechnology/cryptography
+- **Versão:** `0.1.0` · `packages/backend/cryptography`
+- **Para quê:** Um lugar só para o que os produtos fazem com chave, começando por tokens. A troca de algoritmo (RS256/HS256 → EdDSA hoje, ML-DSA até 2030) vira configuração.
+- **O que você ganha:**
+  - `createTokenSigner`: emite com uma chave ativa (`EdDSA` ou `HS256`), sempre com `kid` no cabeçalho, `iss`/`aud` opcionais, `jti`, e recusa claim que o emissor controla
+  - `createTokenVerifier`: lista fechada de algoritmos, chaves locais por `kid` e JWKS remota (Keycloak) juntas; `kid` de outro algoritmo é recusado (confusão de algoritmo); `keyIdForTokensWithoutKeyId` aceita o HS256 antigo sem `kid` só durante a convivência
+  - resultado `authenticated | rejected(code) | unavailable`: JWKS fora do ar nunca vira "inválido"
+  - `generateTokenKeyPair` gera o par Ed25519 no formato das variáveis (PKCS#8 e SPKI em base64)
+  - `createCryptography({ tokens: { sign, verify } })` junta as capacidades; segredos e senhas entram nas próximas versões
+- **Entradas:** `src/index.ts`
+- **Precisa de:** nada para chave local; Keycloak (JWKS, `issuer`, `audience`) para a remota.
+- **Compatibilidade:** Bun, ESM; usa `jose` e `@adatechnology/keycloak-jwt`.
+- **Usado por:** ainda nenhum (próximos: api-ada, comandada, reservada, financing-chatbot)
 
 ### @adatechnology/keycloak-admin
 - **Versão:** `1.0.1` · `packages/backend/keycloak-admin`
