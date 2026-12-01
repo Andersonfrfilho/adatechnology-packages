@@ -45,6 +45,7 @@
   },
   "dependencies": {
     "@adatechnology/keycloak-jwt": "workspace:*",
-    "jose": "6.2.3"
+    "jose": "6.2.3",
+    "@adatechnology/secret-envelope": "workspace:*"
   }
 }

@@ -1,7 +1,8 @@
 # @adatechnology/cryptography
 
-Um lugar só para o que os produtos fazem com chave. A v0.1 traz **tokens**: emitir e validar JWT com
-`kid` e lista fechada de algoritmos. Segredos em repouso e senhas entram nas próximas versões.
+Um lugar só para o que os produtos fazem com chave. Traz **tokens** (emitir e validar JWT com `kid` e
+lista fechada de algoritmos) e, desde a 0.2, **segredos** em repouso (o envelope do `secret-envelope` e a
+leitura dos formatos antigos). Senhas entram na próxima versão.
 
 ## Por que
 
@@ -82,3 +83,29 @@ Para gerar o par Ed25519: `await generateTokenKeyPair()` (ou `openssl genpkey -a
 Configure `jwksUrl` com `issuer` e `audience`. O `kid` local valida pela chave local, e qualquer outro
 vai à JWKS. Essa parte é o `@adatechnology/keycloak-jwt`, com cache, limite de resposta e
 `unavailable`.
+
+## Segredos guardados
+
+Escrever é sempre o envelope do `@adatechnology/secret-envelope` (AES-256-GCM, `keyId`, AAD obrigatório).
+Os formatos antigos só se leem, para a migração reler cada linha e regravar no envelope:
+
+```ts
+const crypto = createCryptography({
+  secrets: {
+    keyRing: { activeKeyId: 'k-2026-12', keys: { 'k-2026-12': chave32Bytes } },
+    legacy: { scryptAesGcm: { secret: env.APP_SECRET, salt: 'fiscal-cert' } },
+  },
+})
+
+const plaintext = crypto.secrets.openLegacy({ format: 'scrypt-aes-gcm', sealed: linha.valor })
+const envelope = await crypto.secrets.seal({ plaintext, additionalAuthenticatedData: aadDaLinha })
+```
+
+| Formato           | De onde                                                        | Texto gravado                                                              | Chave                                           |
+| ----------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- |
+| `infra-secret-v1` | `infraSecretCipher` do `@adatechnology/infra-module` (api-ada) | `v1.<keyId>.<iv>.<tag>.<dados>` em base64url, AAD com provedor e workspace | os 32 bytes da `INFRA_SECRET_ENCRYPTION_KEY`    |
+| `scrypt-aes-gcm`  | `SecretCipher` do comandada                                    | `<iv>.<tag>.<dados>` em base64, sem AAD                                    | `scrypt(APP_SECRET, sal, 32)`, derivada uma vez |
+
+Falha de leitura é `CryptographyInputError` com `legacy_malformed`, `legacy_key_mismatch` ou
+`legacy_authentication_failed`; formato não configurado é `CryptographyConfigurationError`. Nenhum erro
+carrega chave, segredo ou texto cifrado.
