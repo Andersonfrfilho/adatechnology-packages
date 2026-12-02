@@ -142,12 +142,13 @@ export function usePostEditor(params: {
 
   /** Envia uma imagem pela API do host e devolve a URL — serve à capa e às imagens do corpo. */
   async function uploadImage(file: File): Promise<UploadImageResult> {
-    if (!api.uploadCoverImage) return { error: 'coverUploadError' }
+    const upload = api.uploadImage?.bind(api) ?? api.uploadCoverImage?.bind(api)
+    if (!upload) return { error: 'coverUploadError' }
     if (!COVER_MIME_TYPES.includes(file.type)) return { error: 'coverInvalidType' }
     if (file.size > COVER_MAX_BYTES) return { error: 'coverTooLarge' }
     setIsUploading(true)
     try {
-      const { url } = await api.uploadCoverImage(file)
+      const { url } = await upload(file)
       return { url }
     } catch {
       return { error: 'coverUploadError' }
@@ -174,7 +175,7 @@ export function usePostEditor(params: {
     feedback,
     scheduleAt,
     setScheduleAt,
-    canUploadCover: Boolean(api.uploadCoverImage),
+    canUploadCover: Boolean(api.uploadImage ?? api.uploadCoverImage),
     tagSuggestions: (tags.data ?? []).map((entry) => entry.tag),
     save,
     publishNow,

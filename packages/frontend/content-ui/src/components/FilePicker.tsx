@@ -8,15 +8,21 @@
 import { ImageUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-export type FilePickerProps = {
+type FilePickerBaseProps = {
   readonly buttonLabel: string
   readonly emptyLabel: string
   readonly accept: string
   readonly isBusy?: boolean
-  readonly onPick: (file: File) => void
 }
 
-export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, onPick }: FilePickerProps) {
+/** `onPickMany` liga a escolha de vários arquivos e entrega todos de uma vez. */
+export type FilePickerProps = FilePickerBaseProps &
+  (
+    | { readonly onPick: (file: File) => void; readonly onPickMany?: undefined }
+    | { readonly onPickMany: (files: readonly File[]) => void; readonly onPick?: undefined }
+  )
+
+export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, onPick, onPickMany }: FilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
 
@@ -34,12 +40,15 @@ export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, on
         hidden
         type="file"
         accept={accept}
+        multiple={Boolean(onPickMany)}
         onChange={(event) => {
-          const file = event.target.files?.[0]
+          const files = Array.from(event.target.files ?? [])
           event.target.value = ''
+          const [file] = files
           if (!file) return
+          if (onPickMany) return onPickMany(files)
           setFileName(file.name)
-          onPick(file)
+          onPick?.(file)
         }}
       />
     </div>

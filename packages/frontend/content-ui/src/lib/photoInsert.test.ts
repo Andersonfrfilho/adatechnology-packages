@@ -1,0 +1,121 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ */
+
+import { describe, expect, it } from 'bun:test'
+import { parseMarkdown } from '@adatechnology/content-contracts'
+
+import { buildPhotosMarkdown, escapeImageAlt, formatImageTitle, insertPhotosBlock } from './photoMarkdown'
+import {
+  buildReducedFileName,
+  computeTargetSize,
+  REDUCTION_ATTEMPTS,
+  ReduceImageError,
+  reduceWithLadder,
+} from './reduceImage'
+import { runWithConcurrency } from './runWithConcurrency'
+
+describe('computeTargetSize', () => {
+  it('reduz o lado maior mantendo a proporção', () => {
+    expect(computeTargetSize(4000, 3000, 1600)).toEqual({ width: 1600, height: 1200 })
+    expect(computeTargetSize(3000, 4000, 1600)).toEqual({ width: 1200, height: 1600 })
+  })
+
+  it('nunca amplia', () => {
+    expect(computeTargetSize(800, 600, 1600)).toEqual({ width: 800, height: 600 })
+  })
+
+  it('não gera lado zero em imagem muito esticada', () => {
+    expect(computeTargetSize(20000, 2, 1600).height).toBe(1)
+  })
+})
+
+describe('reduceWithLadder', () => {
+  it('a escada baixa qualidade antes de baixar o tamanho', () => {
+    expect(REDUCTION_ATTEMPTS.map((attempt) => [attempt.maxSide, attempt.quality])).toEqual([
+      [1600, 0.82],
+      [1600, 0.7],
+      [1600, 0.6],
+      [1280, 0.6],
+    ])
+  })
+
+  it('para na primeira tentativa que cabe', async () => {
+    const tried: number[] = []
+    const blob = await reduceWithLadder(async ({ quality }) => {
+      tried.push(quality)
+      return new Blob([new Uint8Array(quality > 0.65 ? 200 : 50)])
+    }, 100)
+    expect(tried).toEqual([0.82, 0.7, 0.6])
+    expect(blob.size).toBe(50)
+  })
+
+  it('falha com tooLarge quando nada cabe', async () => {
+    const attempt = reduceWithLadder(async () => new Blob([new Uint8Array(200)]), 100)
+    await expect(attempt).rejects.toMatchObject({ code: 'tooLarge' })
+    await expect(attempt).rejects.toBeInstanceOf(ReduceImageError)
+  })
+
+  it('nomeia o arquivo sem o nome original', () => {
+    expect(buildReducedFileName('abc')).toBe('abc.webp')
+  })
+})
+
+describe('photoMarkdown', () => {
+  it('uma foto sem legenda não leva título', () => {
+    expect(buildPhotosMarkdown([{ url: 'https://x.test/a.webp', alt: 'Varanda', caption: '' }])).toBe(
+      '![Varanda](https://x.test/a.webp)',
+    )
+  })
+
+  it('troca o delimitador do título conforme as aspas da legenda e tira colchetes do alt', () => {
+    expect(formatImageTitle('Simples')).toBe(' "Simples"')
+    expect(formatImageTitle('Ele disse "oi"')).toBe(` 'Ele disse "oi"'`)
+    expect(formatImageTitle(`"a" e 'b'`)).toBe(' "\u201da\u201d e \'b\'"')
+    expect(formatImageTitle('  ')).toBe('')
+    expect(escapeImageAlt('a [b] c')).toBe('a b c')
+  })
+
+  it('uma foto com legenda vira figura no parser', () => {
+    const markdown = buildPhotosMarkdown([{ url: 'https://x.test/a(1).webp', alt: 'Alt', caption: 'Diz "oi") ok' }])
+    const [block] = parseMarkdown(markdown).children
+    expect(block).toMatchObject({
+      type: 'figure',
+      image: { src: 'https://x.test/a%281%29.webp' },
+      caption: 'Diz "oi") ok',
+    })
+  })
+
+  it('duas ou mais fotos viram uma galeria na ordem da lista', () => {
+    const markdown = buildPhotosMarkdown([
+      { url: 'https://x.test/1.webp', alt: 'Um', caption: '' },
+      { url: 'https://x.test/2.webp', alt: 'Dois', caption: 'Legenda' },
+    ])
+    const blocks = parseMarkdown(markdown).children
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]).toMatchObject({ type: 'gallery' })
+  })
+
+  it('cerca o bloco com linhas em branco', () => {
+    const photo = [{ url: 'https://x.test/1.webp', alt: 'A', caption: '' }]
+    const result = insertPhotosBlock({ value: 'antes\ndepois', start: 6, end: 6 }, photo)
+    expect(result.value).toBe('antes\n\n![A](https://x.test/1.webp)\n\ndepois')
+    expect(insertPhotosBlock({ value: '', start: 0, end: 0 }, photo).value).toBe('![A](https://x.test/1.webp)')
+  })
+})
+
+describe('runWithConcurrency', () => {
+  it('respeita o limite e devolve na ordem da lista', async () => {
+    let inFlight = 0
+    let peak = 0
+    const results = await runWithConcurrency([30, 5, 20, 1], 2, async (delay) => {
+      inFlight += 1
+      peak = Math.max(peak, inFlight)
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      inFlight -= 1
+      return delay
+    })
+    expect(results).toEqual([30, 5, 20, 1])
+    expect(peak).toBe(2)
+  })
+})

@@ -30,10 +30,12 @@ import {
   type LinePrefixKind,
   type TextSelection,
 } from '../lib/markdownFormat'
+import { insertPhotosBlock } from '../lib/photoMarkdown'
 import type { ContentMessages } from '../locales'
 import { useContentText } from '../providers/ContentProvider'
 import { EmojiPicker } from './EmojiPicker'
 import { InsertDialog } from './InsertDialog'
+import { PhotoInsertDialog } from './PhotoInsertDialog'
 import { Tooltip } from './Tooltip'
 
 export type MarkdownEditorProps = {
@@ -194,12 +196,18 @@ export function MarkdownEditor({
           onSubmit={(values) => apply(insertLink(saved, values))}
         />
       )}
-      {panel === 'image' && (
+      {panel === 'image' && onUploadImage && (
+        <PhotoInsertDialog
+          onUpload={onUploadImage}
+          onClose={closePanel}
+          onInsert={(photos) => apply(insertPhotosBlock(saved, photos))}
+        />
+      )}
+      {panel === 'image' && !onUploadImage && (
         <InsertDialog
           kind="image"
           initialText=""
           isUploading={isUploading}
-          {...(onUploadImage ? { onUpload: onUploadImage } : {})}
           onClose={closePanel}
           onSubmit={(values) => apply(insertImage(saved, values))}
         />
