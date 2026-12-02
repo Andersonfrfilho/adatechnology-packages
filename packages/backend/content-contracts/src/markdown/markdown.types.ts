@@ -23,6 +23,9 @@ export type MarkdownInline =
   | { readonly type: 'image'; readonly src: string; readonly alt: string; readonly title?: string }
   | { readonly type: 'break' }
 
+export type MarkdownFigureImage = { readonly src: string; readonly alt: string }
+export type MarkdownGalleryImage = MarkdownFigureImage & { readonly caption?: string }
+
 export type MarkdownBlock =
   | { readonly type: 'heading'; readonly level: 1 | 2 | 3 | 4 | 5 | 6; readonly children: readonly MarkdownInline[] }
   | { readonly type: 'paragraph'; readonly children: readonly MarkdownInline[] }
@@ -38,6 +41,10 @@ export type MarkdownBlock =
   /** `language` restrita a `[a-z0-9+#-]` — vira classe CSS, e classe não carrega aspas nem espaço. */
   | { readonly type: 'codeBlock'; readonly language?: string; readonly value: string }
   | { readonly type: 'thematicBreak' }
+  /** Parágrafo só com uma imagem que tem título: o título vira a legenda. */
+  | { readonly type: 'figure'; readonly image: MarkdownFigureImage; readonly caption: string }
+  /** Parágrafo só com 2+ imagens. */
+  | { readonly type: 'gallery'; readonly images: readonly MarkdownGalleryImage[] }
 
 export type MarkdownDocument = {
   readonly type: 'root'

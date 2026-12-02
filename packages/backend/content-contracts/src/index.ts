@@ -115,7 +115,13 @@ export type { MarkdownRenderOptions } from './markdown/renderHtml'
 export { markdownToPlainText, documentToPlainText, inlineToPlainText } from './markdown/plainText'
 export { sanitizeLinkUrl, sanitizeImageUrl, isAbsoluteHttpUrl } from './markdown/sanitizeUrl'
 export { createHeadingIdGenerator } from './markdown/headingIds'
-export type { MarkdownBlock, MarkdownInline, MarkdownDocument } from './markdown/markdown.types'
+export type {
+  MarkdownBlock,
+  MarkdownInline,
+  MarkdownDocument,
+  MarkdownFigureImage,
+  MarkdownGalleryImage,
+} from './markdown/markdown.types'
 
 export {
   buildRssFeed,

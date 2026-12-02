@@ -140,8 +140,8 @@ describe('renderMarkdownToHtml — formatação', () => {
   })
 
   it('imagem segura com lazy loading', () => {
-    expect(render('![capa](https://example.com/a.png "Título")')).toBe(
-      '<p><img src="https://example.com/a.png" alt="capa" title="Título" loading="lazy" decoding="async"></p>',
+    expect(render('![capa](https://example.com/a.png)')).toBe(
+      '<p><img src="https://example.com/a.png" alt="capa" loading="lazy" decoding="async"></p>',
     )
   })
 
@@ -151,5 +151,67 @@ describe('renderMarkdownToHtml — formatação', () => {
 
   it('autolink', () => {
     expect(render('<https://example.com>')).toContain('<a href="https://example.com"')
+  })
+})
+
+describe('renderMarkdownToHtml — figuras e galerias', () => {
+  const A = 'https://example.com/a.jpg'
+  const B = 'https://example.com/b.jpg'
+  const C = 'https://example.com/c.jpg'
+
+  it('imagem com título vira figure com legenda', () => {
+    expect(render(`![vista](${A} "Pôr do sol")`)).toBe(
+      `<figure class="adc-figure"><img src="${A}" alt="vista" loading="lazy" decoding="async"><figcaption>Pôr do sol</figcaption></figure>`,
+    )
+  })
+
+  for (const count of [2, 3, 5]) {
+    it(`${count} imagens viram galeria com data-count=${count}`, () => {
+      const source = Array.from({ length: count }, (_, i) => `![f${i}](https://example.com/${i}.jpg)`).join('\n')
+      const html = render(source)
+      expect(html.startsWith(`<div class="adc-gallery" data-count="${count}">`)).toBe(true)
+      expect(html.match(/<figure class="adc-figure">/g)).toHaveLength(count)
+      expect(html).not.toContain('<figcaption>')
+    })
+  }
+
+  it('galeria mantém legenda só nas imagens com título', () => {
+    const html = render(`![a](${A} "Um") ![b](${B})`)
+    expect(html).toBe(
+      `<div class="adc-gallery" data-count="2"><figure class="adc-figure"><img src="${A}" alt="a" loading="lazy" decoding="async"><figcaption>Um</figcaption></figure><figure class="adc-figure"><img src="${B}" alt="b" loading="lazy" decoding="async"></figure></div>`,
+    )
+  })
+
+  it('imagem sozinha sem título continua parágrafo', () => {
+    expect(render(`![vista](${A})`)).toBe(`<p><img src="${A}" alt="vista" loading="lazy" decoding="async"></p>`)
+  })
+
+  it('imagem com texto continua parágrafo', () => {
+    expect(render(`olha ![v](${A} "x")`)).toStartWith('<p>olha <img')
+    expect(parseMarkdown(`![v](${A} "x") fim`).children[0]?.type).toBe('paragraph')
+  })
+
+  it('URL insegura em parágrafo só de imagens não vira figure nem galeria', () => {
+    const types = parseMarkdown(`![x](javascript:alert(1) "t") ![y](${C})`).children.map((block) => block.type)
+    expect(types).toEqual(['paragraph'])
+    expect(render('![x](javascript:alert(1) "t")')).not.toContain('<figure')
+  })
+
+  it('legenda com script é escapada', () => {
+    const html = render(`![v](${A} "<script>alert(1)</script>")`)
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;')
+  })
+
+  it('funciona dentro de citação', () => {
+    expect(render(`> ![v](${A} "L")`)).toStartWith('<blockquote><figure class="adc-figure">')
+  })
+
+  it('post existente sem figura renderiza byte a byte como antes', () => {
+    const body =
+      '# Titulo\n\nIntro com [link](https://example.com) e **negrito**.\n\n- item um\n- item dois\n\n## Fotos\n\n![vista](https://example.com/a.jpg)\n\n> citacao\n\nFim *final*.'
+    expect(renderMarkdownToHtml(body)).toBe(
+      '<h1 id="titulo">Titulo</h1>\n<p>Intro com <a href="https://example.com" target="_blank" rel="noopener noreferrer">link</a> e <strong>negrito</strong>.</p>\n<ul><li>item um</li><li>item dois</li></ul>\n<h2 id="fotos">Fotos</h2>\n<p><img src="https://example.com/a.jpg" alt="vista" loading="lazy" decoding="async"></p>\n<blockquote><p>citacao</p></blockquote>\n<p>Fim <em>final</em>.</p>',
+    )
   })
 })

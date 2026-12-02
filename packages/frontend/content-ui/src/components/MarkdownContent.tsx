@@ -87,6 +87,24 @@ function renderBlock(block: MarkdownBlock, key: number, context: RenderContext, 
       )
     case 'thematicBreak':
       return <hr key={key} />
+    case 'figure':
+      return (
+        <figure key={key} className="adc-figure">
+          <img src={block.image.src} alt={block.image.alt} loading="lazy" decoding="async" />
+          <figcaption>{block.caption}</figcaption>
+        </figure>
+      )
+    case 'gallery':
+      return (
+        <div key={key} className="adc-gallery" data-count={block.images.length}>
+          {block.images.map((image, index) => (
+            <figure key={index} className="adc-figure">
+              <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+              {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+            </figure>
+          ))}
+        </div>
+      )
     case 'list': {
       const items = block.items.map((item, index) => (
         <li key={index}>{item.map((child, childIndex) => renderBlock(child, childIndex, context, block.tight))}</li>
