@@ -205,6 +205,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
   - Capacidade por ausência: sem `imageStorage` não há upload; sem `config.feed` não há feed; sem resolver público não há rota pública
   - `createInMemoryPostStore` para teste do host
   - Agendamento que de fato publica: `publishDue({ now })` idempotente e seguro com várias instâncias (`FOR UPDATE SKIP LOCKED`) e `startContentScheduler`; modelos de post, republicar com nova data mantendo o endereço (SEO), recorrência semanal/mensal a partir de modelo, contagem por aba
+  - Posts da comunidade (hóspede escreve, equipe modera): rotas `/community/*`, moderação, denúncias e `CONTENT_RATE_LIMITED_OPERATIONS` para o limite de taxa do app; só com `providers.communityAuthor`
   - Endereço `<base>/<shortId>-<slug>` com slug automático curto (sem palavras de ligação), histórico de slug para redirecionar link antigo, rótulos de tag
 - **Entradas:** `createContentModule` em `src/ContentModule.ts`; `createContentRoutes`; `runContentMigrations`; `contentOpenApiPaths` em `./openapi`
 - **Precisa de:** PostgreSQL (Drizzle). Capa por upload: um storage S3 (ex.: `catalog-image-storage-provider`, que tem a mesma forma de porta). Peers: `drizzle-orm`.

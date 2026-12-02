@@ -36,7 +36,7 @@ export class RepublishPostUseCase extends PostUseCaseBase {
    */
   async execute(params: PostReference & { readonly input?: RepublishPostInput }): Promise<Post> {
     const input = republishPostSchema.parse(params.input ?? {})
-    const existing = await this.findOrFail(params)
+    const existing = await this.findEditableOrFail(params)
     const now = this.now()
     if (existing.isTemplate || effectiveStatus(existing, now) !== POST_STATUS.PUBLISHED) {
       throw new PostNotPublishedError(params.id)

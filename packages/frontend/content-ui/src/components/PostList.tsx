@@ -14,6 +14,8 @@ import type { ListUrlState } from '../lib/listUrlState'
 import { useContentAdminApi, useContentText } from '../providers/ContentProvider'
 import type { RenderDateTimeInput, RenderSelect } from '../providers/types'
 import { BatchBar } from './BatchBar'
+import { ModerationBatchBar } from './ModerationBatchBar'
+import { PostOriginFilter } from './PostOriginFilter'
 import { FromTemplateDialog, RepublishDialog, SaveAsTemplateDialog } from './PostActionDialogs'
 import { PostListFooter } from './PostListFooter'
 import { PostListTabs } from './PostListTabs'
@@ -83,8 +85,13 @@ export function PostList({
   })
   const { posts, state, tab } = list
   const rows = posts.data?.data ?? []
+  // Lote de moderação na fila ou na lista só de hóspedes; na lista da casa segue o lote de sempre.
+  const isModerationBar =
+    Boolean(api.moderatePosts) && (tab === POST_LIST_TAB.PENDING_REVIEW || list.origin === 'community')
 
   function actionsFor(post: PostSummary) {
+    // Post de hóspede é só leitura para a equipe: modelo e republicação não se aplicam.
+    if (post.origin === 'community') return []
     if (post.isTemplate) {
       return api.createFromTemplate
         ? [
@@ -150,11 +157,24 @@ export function PostList({
         hasFilters={list.hasFilters}
         onClear={list.clearFilters}
         onCreate={onCreate}
+        extraFilters={
+          list.hasModeration ? <PostOriginFilter value={list.origin} onChange={list.setOrigin} /> : undefined
+        }
       />
 
-      {tab && <PostListTabs active={tab} counts={list.counts} onChange={list.setTab} />}
+      {tab && (
+        <PostListTabs active={tab} counts={list.counts} onChange={list.setTab} hasModeration={list.hasModeration} />
+      )}
 
-      {list.selectedIds.size > 0 && (
+      {list.selectedIds.size > 0 && isModerationBar && (
+        <ModerationBatchBar
+          ids={[...list.selectedIds]}
+          tab={tab}
+          onClearSelection={() => list.setSelectedIds(new Set())}
+          onDone={list.refresh}
+        />
+      )}
+      {list.selectedIds.size > 0 && !isModerationBar && (
         <BatchBar
           ids={[...list.selectedIds]}
           tab={tab}
@@ -187,6 +207,7 @@ export function PostList({
           onToggleAll={toggleAll}
           onSelect={onSelect}
           hasActions={Boolean(tab)}
+          showOrigin={list.hasModeration}
           isBusy={posts.isLoading}
           renderActions={(post) =>
             actionsFor(post).map(({ action, icon: Icon, label, tip }) => (

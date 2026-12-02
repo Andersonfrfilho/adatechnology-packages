@@ -14,6 +14,8 @@ import {
   postDueCondition,
   postOwnedByCondition,
   postPublicCondition,
+  postPublicIdCondition,
+  postPublicListCondition,
   postPublicSlugCondition,
   postSlugCondition,
 } from './conditions'
@@ -34,7 +36,9 @@ describe('toda condição escopa por company_id', () => {
       now,
     }),
     postPublicCondition: postPublicCondition({ companyId: 'company-a', now, tag: 'x' }),
+    postPublicListCondition: postPublicListCondition({ companyId: 'company-a', now, origin: 'community' }),
     postPublicSlugCondition: postPublicSlugCondition({ companyId: 'company-a', slug: 'a', now }),
+    postPublicIdCondition: postPublicIdCondition({ companyId: 'company-a', id: 'post-1', now }),
   }
 
   for (const [name, condition] of Object.entries(conditions)) {
@@ -54,6 +58,25 @@ describe('condição pública', () => {
     expect(query.params).toContain('published')
     expect(query.params).toContain('scheduled')
     expect(query.params).not.toContain('draft')
+  })
+
+  it('a lista pública filtra a origem (padrão staff) sem tocar na condição de "no ar"', () => {
+    const fallback = render(postPublicListCondition({ companyId: 'company-a', now }))
+    expect(fallback.sql).toContain('"origin" = $')
+    expect(fallback.params).toContain('staff')
+    expect(fallback.params).not.toContain('pending_review')
+    const everything = render(postPublicListCondition({ companyId: 'company-a', now, origin: 'all' }))
+    expect(everything.sql).not.toContain('"origin"')
+  })
+
+  it('o filtro pending_review é só da comunidade e lê a edição pendente do jsonb (objeto ou string)', () => {
+    const query = render(
+      postAdminListCondition({ companyId: 'company-a', origin: 'all', status: 'pending_review', now }),
+    )
+    expect(query.sql).toContain('company_id')
+    expect(query.sql).toContain('jsonb_typeof')
+    expect(query.sql).toContain("->> 'state'")
+    expect(query.params).toEqual(expect.arrayContaining(['community', 'pending_review', 'pending']))
   })
 
   it('a busca do painel escapa curinga do LIKE', () => {

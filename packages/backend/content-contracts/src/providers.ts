@@ -5,7 +5,7 @@
  * de RSS/Atom/sitemap não sobem. Capacidade por ausência, nunca por flag.
  */
 
-import type { Post } from './content.types'
+import type { CommunityModeration, Post, PostStatus } from './content.types'
 
 /**
  * Mesma forma do `ProductImageStoragePort` do catálogo, de propósito: o storage S3 que o host já
@@ -48,12 +48,69 @@ export type PostChangedEvent = {
   readonly post: Post
 }
 
+export type CommunitySubmissionKind = 'new' | 'revision'
+
+/** Só ids e enums: nunca nome exibido, título ou corpo (vão para sino, e-mail e log do host). */
+export type CommunityPostSubmittedEvent = {
+  readonly companyId: string
+  readonly postId: string
+  readonly authorAccountId: string
+  readonly kind: CommunitySubmissionKind
+  readonly moderation: CommunityModeration
+}
+
+export type CommunityReviewDecision = 'approved' | 'rejected' | 'unpublished' | 'archived'
+export type CommunityReviewTarget = 'post' | 'revision'
+
+export type CommunityPostReviewedEvent = {
+  readonly companyId: string
+  readonly postId: string
+  readonly authorAccountId: string
+  readonly decision: CommunityReviewDecision
+  readonly target: CommunityReviewTarget
+  readonly actorUserId: string
+  readonly statusBefore: PostStatus
+  readonly statusAfter: PostStatus
+}
+
+export type PostReportedEvent = {
+  readonly companyId: string
+  readonly postId: string
+  readonly reportId: string
+}
+
 export type ContentHooks = {
   /**
    * Depois de cada escrita. Uso típico: purgar cache de CDN, revalidar a página estática do post,
    * avisar assinantes. Erro aqui é logado e não desfaz a escrita.
    */
   readonly onPostChanged?: (event: PostChangedEvent) => void | Promise<void>
+  /** Envio ou reenvio de post da comunidade. Uso típico: avisar a equipe (sino). */
+  readonly onCommunityPostSubmitted?: (event: CommunityPostSubmittedEvent) => void | Promise<void>
+  /** Decisão da equipe. Uso típico: e-mail ao autor e auditoria com origem painel. */
+  readonly onCommunityPostReviewed?: (event: CommunityPostReviewedEvent) => void | Promise<void>
+  readonly onPostReported?: (event: PostReportedEvent) => void | Promise<void>
+}
+
+/** Quem está logado no host e de que empresa; o módulo nunca vê credencial nem sessão. */
+export type CommunityAuthorIdentity = {
+  readonly companyId: string
+  readonly accountId: string
+  /** Nome sugerido ao autor; ele pode trocar por outro ao escrever. */
+  readonly defaultDisplayName: string
+}
+
+/** `referenceMonth` (`YYYY-MM`) é o mês da estadia/compra que habilitou o autor, quando o host sabe. */
+export type CommunityEligibility =
+  { readonly eligible: false } | { readonly eligible: true; readonly referenceMonth?: string }
+
+/** O handler só recebe cabeçalhos (`RequestContext`): a porta resolve a sessão a partir deles. */
+export interface CommunityAuthorPort {
+  resolveAuthor(params: {
+    readonly headers: Readonly<Record<string, string>>
+  }): Promise<CommunityAuthorIdentity | undefined>
+  /** Chamada em toda requisição de comunidade, não só na criação: elegibilidade pode ser perdida. */
+  checkEligibility(params: { readonly companyId: string; readonly accountId: string }): Promise<CommunityEligibility>
 }
 
 export type ContentFeedConfig = {

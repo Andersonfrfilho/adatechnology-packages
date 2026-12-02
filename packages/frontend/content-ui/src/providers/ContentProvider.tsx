@@ -11,11 +11,12 @@ import {
   type ContentLocale,
   type ContentMessages,
 } from '../locales'
-import type { ContentAdminApi, ContentPublicApi, RenderLink, RenderLinkProps } from './types'
+import type { CommunityContentProvider, ContentAdminApi, ContentPublicApi, RenderLink, RenderLinkProps } from './types'
 
 type ContentContextValue = {
   readonly adminApi?: ContentAdminApi
   readonly publicApi?: ContentPublicApi
+  readonly communityApi?: CommunityContentProvider
   readonly locale: ContentLocale
   readonly messages: ContentMessages
   readonly renderLink: RenderLink
@@ -28,6 +29,8 @@ export type ContentProviderProps = {
   readonly adminApi?: ContentAdminApi
   /** Site público: lista, página do post. Painel não precisa passar. */
   readonly publicApi?: ContentPublicApi
+  /** Área do hóspede ("Minhas histórias"). Painel e site público não precisam passar. */
+  readonly communityApi?: CommunityContentProvider
   readonly locale?: ContentLocale
   /** Sobrescreve textos pontuais (ex.: "Posts" → "Novidades") sem trocar o locale inteiro. */
   readonly messages?: Partial<ContentMessages>
@@ -43,6 +46,7 @@ function defaultRenderLink({ children, ...props }: RenderLinkProps): ReactNode {
 export function ContentProvider({
   adminApi,
   publicApi,
+  communityApi,
   locale = DEFAULT_CONTENT_LOCALE,
   messages,
   renderLink,
@@ -52,11 +56,12 @@ export function ContentProvider({
     () => ({
       ...(adminApi ? { adminApi } : {}),
       ...(publicApi ? { publicApi } : {}),
+      ...(communityApi ? { communityApi } : {}),
       locale,
       messages: { ...resolveContentMessages(locale), ...messages },
       renderLink: renderLink ?? defaultRenderLink,
     }),
-    [adminApi, publicApi, locale, messages, renderLink],
+    [adminApi, publicApi, communityApi, locale, messages, renderLink],
   )
   return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>
 }
@@ -77,6 +82,12 @@ export function useContentPublicApi(): ContentPublicApi {
   const { publicApi } = useContentContext()
   if (!publicApi) throw new Error('content-ui: <ContentProvider publicApi> é obrigatório no site público')
   return publicApi
+}
+
+export function useCommunityApi(): CommunityContentProvider {
+  const { communityApi } = useContentContext()
+  if (!communityApi) throw new Error('content-ui: <ContentProvider communityApi> é obrigatório na área do hóspede')
+  return communityApi
 }
 
 export type ContentText = {

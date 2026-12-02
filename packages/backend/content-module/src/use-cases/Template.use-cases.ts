@@ -81,7 +81,7 @@ export class SaveAsTemplateUseCase extends TemplateUseCaseBase {
   /** Copia o post (qualquer status) para um modelo. O original não muda. */
   async execute(params: PostReference & { readonly input?: SaveAsTemplateInput }): Promise<Post> {
     const input = saveAsTemplateSchema.parse(params.input ?? {})
-    const source = await this.findOrFail(params)
+    const source = await this.findEditableOrFail(params)
     const title = input.title ?? source.title
     const slug = await this.generateSlug(params.companyId, `${TEMPLATE_SLUG_PREFIX} ${title}`)
     return this.insertCopy({ companyId: params.companyId, slug, title, source, isTemplate: true })
@@ -92,7 +92,7 @@ export class CreateFromTemplateUseCase extends TemplateUseCaseBase {
   /** Cria um RASCUNHO novo com o conteúdo do modelo, pronto para editar e publicar. */
   async execute(params: PostReference & { readonly input?: CreateFromTemplateInput }): Promise<Post> {
     const input = createFromTemplateSchema.parse(params.input ?? {})
-    const template = await this.findOrFail(params)
+    const template = await this.findEditableOrFail(params)
     if (!template.isTemplate) throw new NotATemplateError(params.id)
     const title = input.title ?? template.title
     if (input.slug) await this.assertSlugAvailable(params.companyId, input.slug)

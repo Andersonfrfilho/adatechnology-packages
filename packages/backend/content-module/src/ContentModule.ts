@@ -8,6 +8,7 @@
 import { ConfigMissingError } from '@adatechnology/content-contracts'
 import type {
   ClockPort,
+  CommunityAuthorPort,
   ContentHooks,
   ContentImageStoragePort,
   ContentModuleConfig,
@@ -15,9 +16,16 @@ import type {
 } from '@adatechnology/content-contracts'
 
 import type { ContentDatabase } from './database.types'
+import { CommunityRepository } from './repositories/CommunityRepository'
 import { PostRepository } from './repositories/PostRepository'
 import { RecurrenceRepository } from './repositories/RecurrenceRepository'
-import type { ContentDependencies, PostStorePort, RecurrenceStorePort } from './use-cases/contentModule.types'
+import type {
+  CommunityStorePort,
+  ContentDependencies,
+  PostStorePort,
+  RecurrenceStorePort,
+} from './use-cases/contentModule.types'
+import { buildCommunityUseCases, type CommunityUseCases } from './use-cases/community/buildCommunityUseCases'
 import { BuildFeedUseCase, ListSitemapEntriesUseCase } from './use-cases/Feed.use-cases'
 import {
   ArchivePostUseCase,
@@ -53,6 +61,10 @@ export type ContentModuleProviders = {
   /** Troca a persistência (ex.: dublê em memória num teste do host). Padrão: Drizzle sobre `db`. */
   readonly postStore?: PostStorePort
   readonly recurrenceStore?: RecurrenceStorePort
+  /** Sem a porta, nada de comunidade existe: nem use case, nem rota. */
+  readonly communityAuthor?: CommunityAuthorPort
+  /** Padrão: Drizzle sobre `db`. Só vale junto com `communityAuthor`. */
+  readonly communityStore?: CommunityStorePort
 }
 
 export type CreateContentModuleParams = {
@@ -91,7 +103,7 @@ export type ContentModule = {
     /** Sem `config.feed`, feed e sitemap não existem. */
     readonly buildFeed?: BuildFeedUseCase
     readonly listSitemapEntries?: ListSitemapEntriesUseCase
-  }
+  } & Partial<CommunityUseCases>
   readonly config: ContentModuleConfig
 }
 
@@ -117,6 +129,8 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
   const recurrences = params.providers?.recurrenceStore ?? (params.db ? new RecurrenceRepository(params.db) : undefined)
   if (!recurrences) throw new ConfigMissingError('db')
 
+  const community = params.providers?.communityStore ?? (params.db ? new CommunityRepository(params.db) : undefined)
+
   const dependencies: ContentDependencies = {
     posts,
     recurrences,
@@ -125,6 +139,8 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
     ...(params.hooks ? { hooks: params.hooks } : {}),
     ...(params.providers?.imageStorage ? { imageStorage: params.providers.imageStorage } : {}),
     ...(params.providers?.logger ? { logger: params.providers.logger } : {}),
+    ...(params.providers?.communityAuthor ? { communityAuthor: params.providers.communityAuthor } : {}),
+    ...(community ? { community } : {}),
   }
 
   return {
@@ -154,6 +170,7 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
             uploadImage: new UploadImageUseCase(dependencies),
           }
         : {}),
+      ...buildCommunityUseCases(dependencies),
       ...(config.feed
         ? {
             buildFeed: new BuildFeedUseCase(dependencies, config.feed),

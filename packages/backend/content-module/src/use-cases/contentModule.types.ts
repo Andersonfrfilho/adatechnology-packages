@@ -7,14 +7,18 @@ import type {
   ContentHooks,
   ContentImageStoragePort,
   ContentModuleConfig,
+  ContentSettings,
   LoggerPort,
+  CommunityAuthorPort,
   PostCounts,
+  PostOriginFilter,
   PostSortField,
   PostStatus,
+  ReportStatus,
   TagCount,
 } from '@adatechnology/content-contracts'
 
-import type { NewPostRow, PostRow, NewRecurrenceRow, RecurrenceRow } from '../schema/schema'
+import type { NewPostRow, PostReportRow, PostRow, NewRecurrenceRow, RecurrenceRow } from '../schema/schema'
 
 export type PostPage = { readonly rows: readonly PostRow[]; readonly total: number }
 
@@ -27,6 +31,8 @@ export type PostAdminListQuery = {
   readonly tags?: readonly string[]
   readonly search?: string
   readonly isTemplate?: boolean
+  /** Ausente = `staff`. */
+  readonly origin?: PostOriginFilter
   readonly sort?: PostSortField
   readonly order?: 'asc' | 'desc'
   readonly now: Date
@@ -38,6 +44,8 @@ export type PostPublicListQuery = {
   readonly page: number
   readonly pageSize: number
   readonly tag?: string
+  /** Ausente = `staff` (feed e sitemap dependem disso). */
+  readonly origin?: PostOriginFilter
 }
 
 /**
@@ -58,6 +66,12 @@ export interface PostStorePort {
   findPublicByFormerSlug(params: {
     readonly companyId: string
     readonly slug: string
+    readonly now: Date
+  }): Promise<PostRow | undefined>
+  /** Mesma condição pública dos outros `findPublic*`: rascunho, em análise e recusado respondem `undefined`. */
+  findPublicById(params: {
+    readonly companyId: string
+    readonly id: string
     readonly now: Date
   }): Promise<PostRow | undefined>
   recordFormerSlug(params: {
@@ -110,6 +124,82 @@ export interface RecurrenceStorePort {
   }): Promise<number>
 }
 
+export type CommunityCreateOutcome =
+  { readonly isLimited: false; readonly row: PostRow } | { readonly isLimited: true; readonly freesUpAt: Date }
+
+/**
+ * Persistência da comunidade (posts do hóspede, fotos enviadas e configuração). O limite diário e o
+ * insert acontecem na MESMA transação, sob trava por (empresa, conta): sem ela, requisições paralelas
+ * passariam todas pela contagem antes de qualquer uma gravar.
+ */
+export interface CommunityStorePort {
+  /** Conta os posts da comunidade da conta nas últimas 24 h (qualquer status, arquivados inclusive) e insere. */
+  createWithDailyLimit(params: {
+    readonly values: NewPostRow
+    readonly accountId: string
+    readonly limit: number
+    readonly now: Date
+  }): Promise<CommunityCreateOutcome>
+  /** Posts da conta, sem arquivados, o mais recentemente editado primeiro. */
+  listByAuthor(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly page: number
+    readonly pageSize: number
+  }): Promise<PostPage>
+  /** Sem linha da empresa, devolve `DEFAULT_CONTENT_SETTINGS`. */
+  getSettings(params: { readonly companyId: string }): Promise<ContentSettings>
+  /** Dentre `urls`, as que esta conta enviou nesta empresa. */
+  findOwnedImageUrls(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly urls: readonly string[]
+  }): Promise<readonly string[]>
+  recordImage(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly storageKey: string
+    readonly url: string
+    readonly createdAt: Date
+  }): Promise<void>
+  /** Instantes dos envios da conta desde `since`, do mais antigo ao mais novo. */
+  listRecentImageDates(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly since: Date
+  }): Promise<readonly Date[]>
+  upsertSettings(params: {
+    readonly companyId: string
+    readonly settings: ContentSettings
+    readonly now: Date
+  }): Promise<ContentSettings>
+  createReport(params: {
+    readonly companyId: string
+    readonly postId: string
+    readonly reason: string
+    readonly now: Date
+  }): Promise<PostReportRow>
+  /** Mais recentes primeiro. */
+  listReports(params: {
+    readonly companyId: string
+    readonly status: ReportStatus
+    readonly page: number
+    readonly pageSize: number
+  }): Promise<{ readonly rows: readonly PostReportRow[]; readonly total: number }>
+  /** Idempotente: denúncia já resolvida volta como está, sem trocar quem resolveu. `undefined` = não existe. */
+  resolveReport(params: {
+    readonly companyId: string
+    readonly id: string
+    readonly actorUserId: string
+    readonly now: Date
+  }): Promise<PostReportRow | undefined>
+  /** Denúncias abertas por post, numa consulta só; post sem denúncia não aparece no mapa. */
+  countOpenReports(params: {
+    readonly companyId: string
+    readonly postIds: readonly string[]
+  }): Promise<ReadonlyMap<string, number>>
+}
+
 export type ContentDependencies = {
   readonly posts: PostStorePort
   readonly recurrences: RecurrenceStorePort
@@ -118,4 +208,6 @@ export type ContentDependencies = {
   readonly hooks?: ContentHooks
   readonly imageStorage?: ContentImageStoragePort
   readonly logger?: LoggerPort
+  readonly communityAuthor?: CommunityAuthorPort
+  readonly community?: CommunityStorePort
 }

@@ -10,6 +10,7 @@ import { formatPostDate } from '../lib/format'
 import type { ContentMessages } from '../locales'
 import { useContentText } from '../providers/ContentProvider'
 import { CheckBox } from './CheckBox'
+import { CommunityRowMeta } from './CommunityRowMeta'
 import { StatusChip } from './StatusChip'
 
 const SORTABLE_COLUMNS: readonly { readonly field: PostSortField; readonly label: keyof ContentMessages }[] = [
@@ -31,6 +32,8 @@ export type PostTableProps = {
   readonly hasActions: boolean
   readonly renderActions: (post: PostSummary) => ReactNode
   readonly isBusy: boolean
+  /** Moderação ligada: origem, autor e denúncias sob o título. */
+  readonly showOrigin?: boolean
 }
 
 export function PostTable(props: PostTableProps): ReactNode {
@@ -84,6 +87,7 @@ export function PostTable(props: PostTableProps): ReactNode {
                   {post.title}
                 </button>
                 <span className="adc-muted adc-slug">/{post.slug}</span>
+                {props.showOrigin && <CommunityRowMeta post={post} />}
               </td>
               <td>
                 <StatusChip status={post.status} isTemplate={post.isTemplate} />

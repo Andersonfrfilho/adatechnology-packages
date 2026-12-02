@@ -55,6 +55,7 @@ export class ListPublishedPostsUseCase {
       now: this.dependencies.clock.now(),
       page: query.page,
       pageSize: query.pageSize,
+      origin: query.origin,
       ...(tag ? { tag } : {}),
     })
     return {

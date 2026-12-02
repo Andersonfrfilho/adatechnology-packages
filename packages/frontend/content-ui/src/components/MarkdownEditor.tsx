@@ -47,6 +47,8 @@ export type MarkdownEditorProps = {
   /** Ausente: o botão de imagem só aceita URL, sem envio de arquivo. */
   readonly onUploadImage?: (file: File) => Promise<UploadImageResult>
   readonly isUploading?: boolean
+  /** Teto de fotos do diálogo de fotos (padrão do diálogo: 12). */
+  readonly maxImages?: number
 }
 
 type Panel = 'link' | 'image' | 'emoji'
@@ -98,6 +100,7 @@ export function MarkdownEditor({
   showToolbar = true,
   onUploadImage,
   isUploading = false,
+  maxImages,
 }: MarkdownEditorProps) {
   const { messages } = useContentText()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -199,6 +202,7 @@ export function MarkdownEditor({
       {panel === 'image' && onUploadImage && (
         <PhotoInsertDialog
           onUpload={onUploadImage}
+          {...(maxImages === undefined ? {} : { maxImages })}
           onClose={closePanel}
           onInsert={(photos) => apply(insertPhotosBlock(saved, photos))}
         />

@@ -8,12 +8,14 @@
 
 import {
   buildTagLabels,
+  CommunityPostReadOnlyError,
   createPostSchema,
   DuplicateSlugError,
   estimateReadingTimeMinutes,
   listPostsQuerySchema,
   normalizeTags,
   POST_EVENT,
+  POST_ORIGIN,
   POST_STATUS,
   PostNotFoundError,
   TemplateNotPublishableError,
@@ -54,6 +56,24 @@ export abstract class PostUseCaseBase {
     const row = await this.dependencies.posts.findById(reference)
     if (!row) throw new PostNotFoundError(reference.id)
     return row
+  }
+
+  /** Ações de edição da equipe: a equipe modera post da comunidade, não o reescreve (design §4). */
+  protected async findEditableOrFail(reference: PostReference): Promise<PostRow> {
+    const row = await this.findOrFail(reference)
+    if (row.origin === POST_ORIGIN.COMMUNITY) throw new CommunityPostReadOnlyError(reference.id)
+    return row
+  }
+
+  /** Denúncias abertas por post numa consulta só; sem o módulo de comunidade, ninguém tem denúncia. */
+  protected async openReportCounts(params: {
+    readonly companyId: string
+    readonly rows: readonly PostRow[]
+  }): Promise<ReadonlyMap<string, number>> {
+    const { community } = this.dependencies
+    const postIds = params.rows.filter((row) => row.origin === POST_ORIGIN.COMMUNITY).map((row) => row.id)
+    if (!community || postIds.length === 0) return new Map()
+    return community.countOpenReports({ companyId: params.companyId, postIds })
   }
 
   protected async save(reference: PostReference, values: Partial<NewPostRow>, event: PostEventType): Promise<Post> {
@@ -148,7 +168,7 @@ export class UpdatePostUseCase extends PostUseCaseBase {
   /** Trocar o título não muda o slug: o endereço já pode ter sido compartilhado. */
   async execute(params: PostReference & { readonly input: UpdatePostInput }): Promise<Post> {
     const input = updatePostSchema.parse(params.input)
-    const existing = await this.findOrFail(params)
+    const existing = await this.findEditableOrFail(params)
 
     const values: Partial<NewPostRow> = optionalFields(input)
     if (input.title !== undefined) values.title = input.title
@@ -183,7 +203,7 @@ export class PublishPostUseCase extends PostUseCaseBase {
   /** Sem data: publica agora. Data futura: agenda. Data passada: publica com a data informada. */
   async execute(params: PostReference & { readonly input?: PublishPostInput }): Promise<Post> {
     const input = publishPostSchema.parse(params.input ?? {})
-    const existing = await this.findOrFail(params)
+    const existing = await this.findEditableOrFail(params)
     if (existing.isTemplate) throw new TemplateNotPublishableError(params.id)
     const now = this.now()
     const publishedAt = input.publishedAt ? new Date(input.publishedAt) : now
@@ -195,7 +215,7 @@ export class PublishPostUseCase extends PostUseCaseBase {
 export class UnpublishPostUseCase extends PostUseCaseBase {
   /** Volta a rascunho e tira do ar na hora, inclusive cancelando um agendamento. */
   async execute(params: PostReference): Promise<Post> {
-    await this.findOrFail(params)
+    await this.findEditableOrFail(params)
     return this.save(params, { status: POST_STATUS.DRAFT, publishedAt: null }, POST_EVENT.UNPUBLISHED)
   }
 }
@@ -210,7 +230,9 @@ export class ArchivePostUseCase extends PostUseCaseBase {
 
 export class GetPostUseCase extends PostUseCaseBase {
   async execute(params: PostReference): Promise<Post> {
-    return toPost(await this.findOrFail(params), this.now())
+    const row = await this.findOrFail(params)
+    const counts = await this.openReportCounts({ companyId: params.companyId, rows: [row] })
+    return toPost(row, this.now(), counts.get(row.id) ?? 0)
   }
 }
 
@@ -228,8 +250,9 @@ export class ListPostsUseCase extends PostUseCaseBase {
       now,
       ...(tags.length > 0 ? { tags } : {}),
     })
+    const counts = await this.openReportCounts({ companyId, rows: page.rows })
     return {
-      data: page.rows.map((row) => toPostSummary(row, now)),
+      data: page.rows.map((row) => toPostSummary(row, now, counts.get(row.id) ?? 0)),
       pagination: toPagination({ total: page.total, page: query.page, pageSize: query.pageSize }),
     }
   }

@@ -3,16 +3,23 @@
  */
 
 import {
+  communityRevisionSchema,
+  POST_ORIGIN,
   POST_STATUS,
+  type CommunityPost,
+  type CommunityPostStatus,
+  type CommunityRevision,
   type Pagination,
   type Post,
+  type PostOrigin,
+  type PostReport,
   type PostStatus,
   type PostSummary,
   type PublicPost,
   type PublicPostSummary,
 } from '@adatechnology/content-contracts'
 
-import type { PostRow } from '../schema/schema'
+import type { PostReportRow, PostRow } from '../schema/schema'
 
 /** Agendado cuja hora já passou é publicado: o painel mostra o estado que o leitor vê. */
 export function effectiveStatus(row: PostRow, now: Date): PostStatus {
@@ -20,7 +27,14 @@ export function effectiveStatus(row: PostRow, now: Date): PostStatus {
   return row.status as PostStatus
 }
 
-export function toPostSummary(row: PostRow, now: Date): PostSummary {
+// A coluna é jsonb livre: forma inválida vira ausência em vez de derrubar a listagem inteira.
+export function readPendingRevision(row: PostRow): CommunityRevision | null {
+  if (row.pendingRevision === null || row.pendingRevision === undefined) return null
+  const parsed = communityRevisionSchema.safeParse(row.pendingRevision)
+  return parsed.success ? parsed.data : null
+}
+
+export function toPostSummary(row: PostRow, now: Date, openReportCount = 0): PostSummary {
   return {
     id: row.id,
     companyId: row.companyId,
@@ -42,11 +56,25 @@ export function toPostSummary(row: PostRow, now: Date): PostSummary {
     readingTimeMinutes: row.readingTimeMinutes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    origin: row.origin as PostOrigin,
+    authorAccountId: row.authorAccountId,
+    authorDisplayName: row.authorDisplayName,
+    authorReferenceMonth: row.authorReferenceMonth,
+    reviewNote: row.reviewNote,
+    termsAcceptedAt: row.termsAcceptedAt?.toISOString() ?? null,
+    submittedAt: row.submittedAt?.toISOString() ?? null,
+    pendingRevision: readPendingRevision(row),
+    openReportCount,
   }
 }
 
-export function toPost(row: PostRow, now: Date): Post {
-  return { ...toPostSummary(row, now), body: row.body }
+export function toPost(row: PostRow, now: Date, openReportCount = 0): Post {
+  return { ...toPostSummary(row, now, openReportCount), body: row.body }
+}
+
+function toCommunityAuthor(row: PostRow): PublicPostSummary['communityAuthor'] {
+  if (row.origin !== POST_ORIGIN.COMMUNITY) return null
+  return { displayName: row.authorDisplayName ?? '', referenceMonth: row.authorReferenceMonth }
 }
 
 /** Só chamado sobre linha que passou pela condição pública — `publishedAt` existe. */
@@ -68,6 +96,8 @@ export function toPublicPostSummary(row: PostRow): PublicPostSummary {
     seoDescription: row.seoDescription,
     canonicalUrl: row.canonicalUrl,
     readingTimeMinutes: row.readingTimeMinutes,
+    origin: row.origin as PostOrigin,
+    communityAuthor: toCommunityAuthor(row),
   }
 }
 
@@ -77,4 +107,35 @@ export function toPublicPost(row: PostRow): PublicPost {
 
 export function toPagination(params: { total: number; page: number; pageSize: number }): Pagination {
   return { ...params, totalPages: Math.max(1, Math.ceil(params.total / params.pageSize)) }
+}
+
+/** Visão do próprio autor: sem `archived` (nunca chega aqui) nem campos de operação. */
+export function toCommunityPost(row: PostRow): CommunityPost {
+  return {
+    id: row.id,
+    shortId: row.shortId,
+    slug: row.slug,
+    title: row.title,
+    excerpt: row.excerpt,
+    body: row.body,
+    coverImageUrl: row.coverImageUrl,
+    status: row.status as CommunityPostStatus,
+    displayName: row.authorDisplayName ?? '',
+    reviewNote: row.reviewNote,
+    pendingRevision: readPendingRevision(row),
+    publishedAt: row.publishedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+export function toPostReport(row: PostReportRow): PostReport {
+  return {
+    id: row.id,
+    postId: row.postId,
+    reason: row.reason,
+    createdAt: row.createdAt.toISOString(),
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    resolvedBy: row.resolvedBy,
+  }
 }

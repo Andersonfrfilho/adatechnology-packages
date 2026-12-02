@@ -7,7 +7,13 @@
  */
 
 import { and, arrayContains, arrayOverlaps, eq, gt, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm'
-import { POST_STATUS, type PostStatus } from '@adatechnology/content-contracts'
+import {
+  COMMUNITY_REVISION_STATE,
+  POST_ORIGIN,
+  POST_STATUS,
+  type PostOriginFilter,
+  type PostStatus,
+} from '@adatechnology/content-contracts'
 
 import { posts } from '../schema/schema'
 
@@ -19,8 +25,15 @@ export function postSlugCondition(params: { companyId: string; slug: string }): 
   return and(eq(posts.companyId, params.companyId), eq(posts.slug, params.slug)) as SQL
 }
 
+/** Ausente = `staff`: quem não conhece a comunidade continua vendo só o que já via. */
+export function postOriginCondition(origin: PostOriginFilter | undefined): SQL | undefined {
+  const filter = origin ?? POST_ORIGIN.STAFF
+  return filter === 'all' ? undefined : eq(posts.origin, filter)
+}
+
 export function postAdminListCondition(params: {
   companyId: string
+  origin?: PostOriginFilter
   status?: PostStatus
   tags?: readonly string[]
   search?: string
@@ -29,6 +42,8 @@ export function postAdminListCondition(params: {
   now: Date
 }): SQL {
   const conditions: SQL[] = [eq(posts.companyId, params.companyId), templateCondition(params.isTemplate)]
+  const origin = postOriginCondition(params.origin)
+  if (origin) conditions.push(origin)
   if (params.status) conditions.push(statusCondition(params.status, params.now))
   if (params.tags?.length) conditions.push(arrayOverlaps(posts.tags, [...params.tags]))
   if (params.search) {
@@ -36,6 +51,22 @@ export function postAdminListCondition(params: {
     conditions.push(sql`(${posts.title} ilike ${pattern} or ${posts.slug} ilike ${pattern})`)
   }
   return and(...conditions) as SQL
+}
+
+/** O driver bun-sql grava o jsonb como string JSON (escalar): `->>` direto devolveria null, então desembrulha antes. */
+export function revisionStateExpression(): SQL {
+  return sql`(case when jsonb_typeof(${posts.pendingRevision}) = 'string' then (${posts.pendingRevision} #>> '{}')::jsonb else ${posts.pendingRevision} end) ->> 'state'`
+}
+
+/** Fila de moderação: post da comunidade em análise ou com edição pendente (a mesma regra da contagem). */
+export function pendingReviewCondition(): SQL {
+  return and(
+    eq(posts.origin, POST_ORIGIN.COMMUNITY),
+    or(
+      eq(posts.status, POST_STATUS.PENDING_REVIEW),
+      sql`${revisionStateExpression()} = ${COMMUNITY_REVISION_STATE.PENDING}`,
+    ),
+  ) as SQL
 }
 
 function templateCondition(isTemplate: boolean | undefined): SQL {
@@ -48,6 +79,7 @@ function templateCondition(isTemplate: boolean | undefined): SQL {
  * o filtro "publicados" o inclui e o filtro "agendados" o exclui.
  */
 function statusCondition(status: PostStatus, now: Date): SQL {
+  if (status === POST_STATUS.PENDING_REVIEW) return pendingReviewCondition()
   if (status === POST_STATUS.PUBLISHED) {
     return or(
       eq(posts.status, POST_STATUS.PUBLISHED),
@@ -74,6 +106,16 @@ export function postPublicCondition(params: { companyId: string; now: Date; tag?
   return and(...conditions) as SQL
 }
 
+/** Lista pública: a condição de "no ar" (intocada) mais o filtro de origem. Por slug/id curto as duas origens abrem. */
+export function postPublicListCondition(params: {
+  companyId: string
+  now: Date
+  tag?: string
+  origin?: PostOriginFilter
+}): SQL {
+  return and(postPublicCondition(params), postOriginCondition(params.origin)) as SQL
+}
+
 export function postPublicSlugCondition(params: { companyId: string; slug: string; now: Date }): SQL {
   return and(postPublicCondition(params), eq(posts.slug, params.slug)) as SQL
 }
@@ -92,6 +134,10 @@ export function postDueCondition(params: { now: Date }): SQL {
 
 export function postShortIdCondition(params: { companyId: string; shortId: string }): SQL {
   return and(eq(posts.companyId, params.companyId), eq(posts.shortId, params.shortId)) as SQL
+}
+
+export function postPublicIdCondition(params: { companyId: string; id: string; now: Date }): SQL {
+  return and(postPublicCondition(params), eq(posts.id, params.id)) as SQL
 }
 
 export function postPublicShortIdCondition(params: { companyId: string; shortId: string; now: Date }): SQL {

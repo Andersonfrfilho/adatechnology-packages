@@ -6,12 +6,21 @@
  */
 
 import type {
+  BulkModerationAction,
+  BulkModerationResult,
+  CommunityPost,
+  ContentSettings,
+  CreateCommunityPostInput,
   CreateFromTemplateInput,
   CreatePostInput,
   CreateRecurrenceInput,
   Paginated,
   Post,
   PostCounts,
+  PostOrigin,
+  PostOriginFilter,
+  PostReport,
+  ReportStatus,
   PostSortField,
   PostStatus,
   PostSummary,
@@ -22,6 +31,7 @@ import type {
   RepublishPostInput,
   SaveAsTemplateInput,
   TagCount,
+  UpdateCommunityPostInput,
   UpdatePostInput,
   UpdateRecurrenceInput,
 } from '@adatechnology/content-contracts'
@@ -38,6 +48,21 @@ export type ListPostsParams = {
   readonly order?: 'asc' | 'desc'
   /** `true`: só modelos. */
   readonly isTemplate?: boolean
+  /** Só com a moderação injetada; ausente, o servidor devolve só posts da equipe. */
+  readonly origin?: PostOriginFilter
+}
+
+export type RejectPostParams = { readonly id: string; readonly note: string }
+export type UnpublishCommunityPostParams = { readonly id: string; readonly note?: string }
+export type ModeratePostsParams = {
+  readonly action: BulkModerationAction
+  readonly ids: readonly string[]
+  readonly note?: string
+}
+export type ListReportsParams = {
+  readonly status: ReportStatus
+  readonly page?: number
+  readonly pageSize?: number
 }
 
 export type ContentAdminApi = {
@@ -66,12 +91,56 @@ export type ContentAdminApi = {
   uploadImage?(file: File): Promise<{ readonly url: string; readonly key: string }>
   /** Ausente: a capa é só por URL — sem alvo de upload que sempre falharia. */
   uploadCoverImage?(file: File): Promise<{ readonly url: string; readonly key: string }>
+  /**
+   * Moderação de posts dos hóspedes. Ausentes, o painel é o de sempre: sem filtro de origem, sem a
+   * aba "Aguardando aprovação", sem configurações nem denúncias.
+   */
+  approvePost?(id: string): Promise<Post>
+  rejectPost?(params: RejectPostParams): Promise<Post>
+  unpublishCommunityPost?(params: UnpublishCommunityPostParams): Promise<Post>
+  moderatePosts?(params: ModeratePostsParams): Promise<BulkModerationResult>
+  getSettings?(): Promise<ContentSettings>
+  updateSettings?(settings: ContentSettings): Promise<ContentSettings>
+  listReports?(params: ListReportsParams): Promise<Paginated<PostReport>>
+  resolveReport?(id: string): Promise<PostReport>
+}
+
+export type CommunityLimits = {
+  readonly maxImagesPerPost: number
+  readonly dailyLimit: number
+}
+
+/**
+ * Porta do hóspede ("Minhas histórias"): o host implementa sobre `/community/posts` com a sessão do
+ * hóspede. Separada das portas do painel e do site. Rejeita com erro que traga `statusCode`/`code` e,
+ * quando houver, `publicDetails` (`ContentError`).
+ */
+export type CommunityContentProvider = {
+  listOwnPosts(params?: { readonly page?: number; readonly pageSize?: number }): Promise<Paginated<CommunityPost>>
+  getOwnPost(id: string): Promise<CommunityPost>
+  createPost(input: CreateCommunityPostInput): Promise<CommunityPost>
+  updatePost(id: string, input: UpdateCommunityPostInput): Promise<CommunityPost>
+  submitPost(params: { readonly id: string; readonly termsAccepted: boolean }): Promise<CommunityPost>
+  deletePost(id: string): Promise<void>
+  uploadImage(file: File): Promise<{ readonly url: string; readonly key?: string }>
+  /** Ausente: sem teto de fotos no diálogo (o servidor recusa o excesso). */
+  getLimits?(): Promise<CommunityLimits>
+  /** Nome sugerido no campo "como seu nome aparece" (primeiro nome + inicial). */
+  readonly defaultDisplayName?: string
 }
 
 export type ListPublishedPostsParams = {
   readonly page?: number
   readonly pageSize?: number
   readonly tag?: string
+  /** Ausente: só posts da equipe (o padrão do servidor). */
+  readonly origin?: PostOrigin
+}
+
+export type ReportPostParams = {
+  readonly postId: string
+  /** 3 a 300 caracteres, já aparado. */
+  readonly reason: string
 }
 
 export type ContentPublicApi = {
@@ -80,6 +149,16 @@ export type ContentPublicApi = {
   getPublishedPost(slug: string): Promise<PublicPost | undefined>
   /** Ausente: a página de lista não mostra o filtro de tags. */
   listTags?(): Promise<readonly TagCount[]>
+  /**
+   * `true`: a lista mostra as abas "Da casa" e "Dos hóspedes". Ausente ou `false`: a página é
+   * exatamente a de só equipe. O host liga conforme a configuração do módulo de conteúdo.
+   */
+  isCommunityEnabled?: boolean
+  /**
+   * Ausente: sem o botão "Denunciar". Rejeita com erro que traga `statusCode` e/ou `code`
+   * (`ContentError`): 429 vira "muitas denúncias", `CONTENT_POST_NOT_FOUND` vira "indisponível".
+   */
+  reportPost?(params: ReportPostParams): Promise<void>
 }
 
 export type RenderLinkProps = {
@@ -89,6 +168,9 @@ export type RenderLinkProps = {
   readonly 'aria-current'?: 'page'
   readonly 'aria-label'?: string
   readonly rel?: string
+  /** Só as abas da lista pública; o `renderLink` do host precisa repassar ao elemento. */
+  readonly role?: 'tab'
+  readonly 'aria-selected'?: boolean
 }
 
 /** Troca o `<a>` pelo `Link` do roteador do host (Next, React Router…) sem o pacote conhecê-lo. */

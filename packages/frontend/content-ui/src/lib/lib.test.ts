@@ -42,6 +42,15 @@ const post: Post = {
   seoDescription: null,
   canonicalUrl: null,
   readingTimeMinutes: 1,
+  origin: 'staff',
+  authorAccountId: null,
+  authorDisplayName: null,
+  authorReferenceMonth: null,
+  reviewNote: null,
+  termsAcceptedAt: null,
+  submittedAt: null,
+  pendingRevision: null,
+  openReportCount: 0,
   createdAt: '2026-11-20T11:00:00.000Z',
   updatedAt: '2026-11-20T12:00:00.000Z',
 }
@@ -157,6 +166,8 @@ describe('SEO', () => {
       seoDescription: post.seoDescription,
       canonicalUrl: post.canonicalUrl,
       readingTimeMinutes: post.readingTimeMinutes,
+      origin: 'staff',
+      communityAuthor: null,
     }
     const meta = buildPostMeta(publicPost, { url: 'https://example.com/blog/ola', siteName: 'Loja' })
     expect(meta.title).toBe('Olá | Loja')

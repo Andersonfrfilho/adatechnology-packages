@@ -86,6 +86,7 @@ describe('schemas', () => {
       page: 2,
       pageSize: 20,
       sort: 'updatedAt',
+      origin: 'staff',
       order: 'desc',
     })
     expect(listPostsQuerySchema.safeParse({ pageSize: '500' }).success).toBe(false)
