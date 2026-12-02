@@ -8,21 +8,16 @@
 import { ImageUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-type FilePickerBaseProps = {
-  readonly buttonLabel: string
-  readonly emptyLabel: string
+export type FilePickerProps = {
+  readonly labels: { readonly button: string; readonly empty: string }
   readonly accept: string
   readonly isBusy?: boolean
+  /** Com vários, o `onPick` recebe todos de uma vez e o campo mantém o texto vazio (dica). */
+  readonly isMultiple?: boolean
+  readonly onPick: (files: readonly File[]) => void
 }
 
-/** `onPickMany` liga a escolha de vários arquivos e entrega todos de uma vez. */
-export type FilePickerProps = FilePickerBaseProps &
-  (
-    | { readonly onPick: (file: File) => void; readonly onPickMany?: undefined }
-    | { readonly onPickMany: (files: readonly File[]) => void; readonly onPick?: undefined }
-  )
-
-export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, onPick, onPickMany }: FilePickerProps) {
+export function FilePicker({ labels, accept, isBusy = false, isMultiple = false, onPick }: FilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
 
@@ -30,25 +25,24 @@ export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, on
     <div className="adc-file-picker">
       <button type="button" className="adc-button" disabled={isBusy} onClick={() => inputRef.current?.click()}>
         <ImageUp aria-hidden="true" className="adc-icon" />
-        {buttonLabel}
+        {labels.button}
       </button>
       <span className="adc-file-name" aria-live="polite">
-        {fileName || emptyLabel}
+        {fileName || labels.empty}
       </span>
       <input
         ref={inputRef}
         hidden
         type="file"
         accept={accept}
-        multiple={Boolean(onPickMany)}
+        multiple={isMultiple}
         onChange={(event) => {
           const files = Array.from(event.target.files ?? [])
           event.target.value = ''
           const [file] = files
           if (!file) return
-          if (onPickMany) return onPickMany(files)
-          setFileName(file.name)
-          onPick?.(file)
+          if (!isMultiple) setFileName(file.name)
+          onPick(files)
         }}
       />
     </div>

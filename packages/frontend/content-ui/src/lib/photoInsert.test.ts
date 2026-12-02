@@ -9,6 +9,8 @@ import { buildPhotosMarkdown, escapeImageAlt, formatImageTitle, insertPhotosBloc
 import {
   buildReducedFileName,
   computeTargetSize,
+  didEncodeAs,
+  extensionForMime,
   REDUCTION_ATTEMPTS,
   ReduceImageError,
   reduceWithLadder,
@@ -42,22 +44,51 @@ describe('reduceWithLadder', () => {
 
   it('para na primeira tentativa que cabe', async () => {
     const tried: number[] = []
-    const blob = await reduceWithLadder(async ({ quality }) => {
+    const { blob, mime } = await reduceWithLadder(async ({ quality }, requested) => {
       tried.push(quality)
-      return new Blob([new Uint8Array(quality > 0.65 ? 200 : 50)])
+      return new Blob([new Uint8Array(quality > 0.65 ? 200 : 50)], { type: requested })
     }, 100)
     expect(tried).toEqual([0.82, 0.7, 0.6])
     expect(blob.size).toBe(50)
+    expect(mime).toBe('image/webp')
+  })
+
+  it('cai para JPEG quando o navegador devolve PNG no lugar do webp', async () => {
+    const requests: string[] = []
+    const { mime } = await reduceWithLadder(async (_attempt, requested) => {
+      requests.push(requested)
+      return new Blob([new Uint8Array(10)], { type: requested === 'image/webp' ? 'image/png' : requested })
+    })
+    expect(requests).toEqual(['image/webp', 'image/jpeg'])
+    expect(mime).toBe('image/jpeg')
+  })
+
+  it('tenta JPEG também quando o webp não cabe', async () => {
+    const { mime } = await reduceWithLadder(
+      async (_attempt, requested) =>
+        new Blob([new Uint8Array(requested === 'image/webp' ? 200 : 50)], { type: requested }),
+      100,
+    )
+    expect(mime).toBe('image/jpeg')
   })
 
   it('falha com tooLarge quando nada cabe', async () => {
-    const attempt = reduceWithLadder(async () => new Blob([new Uint8Array(200)]), 100)
+    const attempt = reduceWithLadder(async (_a, requested) => new Blob([new Uint8Array(200)], { type: requested }), 100)
     await expect(attempt).rejects.toMatchObject({ code: 'tooLarge' })
     await expect(attempt).rejects.toBeInstanceOf(ReduceImageError)
   })
 
-  it('nomeia o arquivo sem o nome original', () => {
+  it('falha com unsupported quando o navegador não codifica nenhum dos dois', async () => {
+    const attempt = reduceWithLadder(async () => new Blob([new Uint8Array(10)], { type: 'image/png' }))
+    await expect(attempt).rejects.toMatchObject({ code: 'unsupported' })
+  })
+
+  it('decide tipo e extensão do arquivo sem o nome original', () => {
     expect(buildReducedFileName('abc')).toBe('abc.webp')
+    expect(buildReducedFileName('abc', 'image/jpeg')).toBe('abc.jpg')
+    expect(extensionForMime('image/jpeg')).toBe('jpg')
+    expect(didEncodeAs(new Blob([], { type: 'image/png' }), 'image/webp')).toBe(false)
+    expect(didEncodeAs(new Blob([], { type: 'image/webp' }), 'image/webp')).toBe(true)
   })
 })
 

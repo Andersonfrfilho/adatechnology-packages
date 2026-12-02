@@ -103,11 +103,11 @@ export function PhotoInsertDialog({
       onDrop={handleDrop}
     >
       <FilePicker
-        buttonLabel={messages.photoPickButton}
-        emptyLabel={messages.photoDropHint}
+        labels={{ button: messages.photoPickButton, empty: messages.photoDropHint }}
         accept="image/*"
         isBusy={isRunning}
-        onPickMany={receive}
+        isMultiple
+        onPick={receive}
       />
       <p className="adc-hint">{interpolate(messages.photoCount, { count: items.length, max: maxImages })}</p>
       <p className="adc-error" role="alert" hidden={!notice}>

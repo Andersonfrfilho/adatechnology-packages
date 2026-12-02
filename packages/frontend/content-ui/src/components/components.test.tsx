@@ -124,8 +124,7 @@ describe('editor de corpo', () => {
     const html = renderToStaticMarkup(
       <ContentProvider>
         <FilePicker
-          buttonLabel="Enviar imagem"
-          emptyLabel="Nenhum arquivo escolhido"
+          labels={{ button: 'Enviar imagem', empty: 'Nenhum arquivo escolhido' }}
           accept="image/*"
           onPick={() => undefined}
         />

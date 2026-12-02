@@ -297,11 +297,16 @@ export function PostEditor({
             )}
             {editor.canUploadCover && (
               <FilePicker
-                buttonLabel={editor.isUploading ? messages.coverUploading : messages.coverUpload}
-                emptyLabel={messages.fileNoneChosen}
+                labels={{
+                  button: editor.isUploading ? messages.coverUploading : messages.coverUpload,
+                  empty: messages.fileNoneChosen,
+                }}
                 accept="image/jpeg,image/png,image/webp"
                 isBusy={editor.isUploading}
-                onPick={(file) => void editor.uploadCover(file)}
+                onPick={(files) => {
+                  const [file] = files
+                  if (file) void editor.uploadCover(file)
+                }}
               />
             )}
             <TextField

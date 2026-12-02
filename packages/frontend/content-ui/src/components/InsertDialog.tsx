@@ -71,11 +71,16 @@ export function InsertDialog(props: InsertDialogProps) {
     >
       {isImage && props.onUpload && (
         <FilePicker
-          buttonLabel={props.isUploading ? messages.coverUploading : messages.imageUploadFromDevice}
-          emptyLabel={messages.fileNoneChosen}
+          labels={{
+            button: props.isUploading ? messages.coverUploading : messages.imageUploadFromDevice,
+            empty: messages.fileNoneChosen,
+          }}
           accept="image/*"
           isBusy={props.isUploading}
-          onPick={(file) => void handlePick(file)}
+          onPick={(files) => {
+            const [file] = files
+            if (file) void handlePick(file)
+          }}
         />
       )}
       <div className="adc-field">
