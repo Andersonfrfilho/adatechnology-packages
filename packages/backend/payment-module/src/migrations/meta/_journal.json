@@ -15,6 +15,13 @@
       "when": 1794560400000,
       "tag": "0001_payment_transaction_index",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794646800000,
+      "tag": "0002_payment_charges",
+      "breakpoints": true
     }
   ]
 }
