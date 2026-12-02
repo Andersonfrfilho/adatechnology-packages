@@ -7,6 +7,8 @@
  * do que travar em silêncio.
  */
 
+import { ChargeLockTimeoutError } from './charge.errors'
+
 export type KeyedLimiterOptions = {
   readonly maxConcurrent: number
   readonly acquireTimeoutMs: number
@@ -32,7 +34,7 @@ export function createKeyedLimiter(options: KeyedLimiterOptions) {
         },
         timer: setTimeout(() => {
           waiting.splice(waiting.indexOf(waiter), 1)
-          reject(new Error(`payment-module: sem vaga para a tranca "${key}" em ${options.acquireTimeoutMs} ms`))
+          reject(new ChargeLockTimeoutError(key))
         }, options.acquireTimeoutMs),
       }
       waiting.push(waiter)

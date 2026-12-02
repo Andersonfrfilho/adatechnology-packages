@@ -11,7 +11,7 @@ describe('createKeyedLimiter', () => {
     const run = createKeyedLimiter({ maxConcurrent: 1, acquireTimeoutMs: 50 })
     let release: () => void = () => undefined
     const holder = run('a', () => new Promise<void>((resolve) => (release = resolve)))
-    await expect(run('b', async () => 'nunca')).rejects.toThrow('sem vaga')
+    await expect(run('b', async () => 'nunca')).rejects.toMatchObject({ code: 'PAYMENT_LOCK_TIMEOUT' })
     release()
     await holder
     expect(await run('c', async () => 'ok')).toBe('ok')

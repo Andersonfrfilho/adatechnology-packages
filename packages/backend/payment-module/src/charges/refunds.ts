@@ -61,9 +61,10 @@ export function createRefundOperations(
 ) {
   const { store } = deps
 
-  async function requireRefund(id: string): Promise<StoredRefund> {
+  /** Com `tenantKey`, estorno de outra empresa é "não encontrado". */
+  async function requireRefund(id: string, tenantKey?: string): Promise<StoredRefund> {
     const refund = await store.findRefundById(id)
-    if (!refund) throw new RefundNotFoundError(id)
+    if (!refund || (tenantKey !== undefined && refund.tenantKey !== tenantKey)) throw new RefundNotFoundError(id)
     return refund
   }
 
@@ -157,12 +158,13 @@ export function createRefundOperations(
    * de trancar e relê dentro da tranca.
    */
   async function underChargeLock<T>(
-    refundId: string,
+    params: { readonly refundId: string; readonly tenantKey?: string | undefined },
     work: (refund: StoredRefund, defer: DeferHook) => Promise<T>,
   ): Promise<T> {
-    const first = await requireRefund(refundId)
+    const { refundId, tenantKey } = params
+    const first = await requireRefund(refundId, tenantKey)
     return serializeThenFireHooks(deps, `refund-charge:${first.chargeId}`, async (defer) =>
-      work(await requireRefund(refundId), defer),
+      work(await requireRefund(refundId, tenantKey), defer),
     )
   }
 
@@ -205,9 +207,13 @@ export function createRefundOperations(
       })
     },
 
-    async approveRefund(params: { readonly refundId: string; readonly approvedBy: string }): Promise<StoredRefund> {
+    async approveRefund(params: {
+      readonly refundId: string
+      readonly approvedBy: string
+      readonly tenantKey?: string
+    }): Promise<StoredRefund> {
       assertNonEmpty(params.approvedBy, 'approvedBy')
-      const refund = await requireRefund(params.refundId)
+      const refund = await requireRefund(params.refundId, params.tenantKey)
       if (refund.proposedBy === params.approvedBy) throw new RefundSameActorError()
       if (refund.status === REFUND_RECORD_STATUS.APPROVED && refund.approvedBy === params.approvedBy) return refund
       const saved = await store.transitionRefund({
@@ -222,8 +228,8 @@ export function createRefundOperations(
     },
 
     /** Envia ao provedor um estorno aprovado. Duas chamadas ao mesmo tempo: só uma envia. */
-    async sendRefund(params: { readonly refundId: string }): Promise<RefundResult> {
-      return underChargeLock(params.refundId, async (refund, defer) => {
+    async sendRefund(params: { readonly refundId: string; readonly tenantKey?: string }): Promise<RefundResult> {
+      return underChargeLock(params, async (refund, defer) => {
         if (refund.status === REFUND_RECORD_STATUS.SENT) {
           return { refund, charge: await charges.requireCharge(refund.chargeId) }
         }
@@ -235,8 +241,8 @@ export function createRefundOperations(
     },
 
     /** Estorno que o provedor recusou: confere o teto de novo, volta a aprovado e tenta, com a mesma chave. */
-    async retryRefund(params: { readonly refundId: string }): Promise<RefundResult> {
-      return underChargeLock(params.refundId, async (refund, defer) => {
+    async retryRefund(params: { readonly refundId: string; readonly tenantKey?: string }): Promise<RefundResult> {
+      return underChargeLock(params, async (refund, defer) => {
         if (refund.status !== REFUND_RECORD_STATUS.FAILED) {
           throw new RefundInvalidError(`o estorno está "${refund.status}"; só o que falhou é repetido`)
         }
@@ -249,8 +255,8 @@ export function createRefundOperations(
     },
 
     /** Ação da equipe sobre `outcome_unknown`: pergunta de novo ao provedor com a mesma chave. Nunca automática. */
-    async reconcileRefund(params: { readonly refundId: string }): Promise<RefundResult> {
-      return underChargeLock(params.refundId, async (refund, defer) => {
+    async reconcileRefund(params: { readonly refundId: string; readonly tenantKey?: string }): Promise<RefundResult> {
+      return underChargeLock(params, async (refund, defer) => {
         if (refund.status !== REFUND_RECORD_STATUS.OUTCOME_UNKNOWN) {
           throw new RefundInvalidError(
             `o estorno está "${refund.status}"; só o de resultado desconhecido se reconcilia`,

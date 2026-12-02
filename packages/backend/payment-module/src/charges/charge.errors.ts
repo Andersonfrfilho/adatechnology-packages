@@ -15,6 +15,7 @@ export const CHARGE_ERROR_CODE = {
   REFUND_SAME_ACTOR: 'PAYMENT_REFUND_SAME_ACTOR',
   REFUND_CONFLICT: 'PAYMENT_REFUND_CONFLICT',
   WEBHOOK_EVENT_NOT_FOUND: 'PAYMENT_WEBHOOK_EVENT_NOT_FOUND',
+  LOCK_TIMEOUT: 'PAYMENT_LOCK_TIMEOUT',
 } as const
 export type ChargeErrorCode = (typeof CHARGE_ERROR_CODE)[keyof typeof CHARGE_ERROR_CODE]
 
@@ -27,6 +28,7 @@ const STATUS_BY_CODE: Readonly<Record<ChargeErrorCode, number>> = {
   [CHARGE_ERROR_CODE.REFUND_SAME_ACTOR]: 403,
   [CHARGE_ERROR_CODE.REFUND_CONFLICT]: 409,
   [CHARGE_ERROR_CODE.WEBHOOK_EVENT_NOT_FOUND]: 404,
+  [CHARGE_ERROR_CODE.LOCK_TIMEOUT]: 503,
 }
 
 export class ChargeError extends Error {
@@ -89,5 +91,16 @@ export class WebhookEventNotFoundError extends ChargeError {
 export class RefundConflictError extends ChargeError {
   constructor() {
     super('A chave de idempotência do estorno já foi usada com outros dados.', CHARGE_ERROR_CODE.REFUND_CONFLICT)
+  }
+}
+
+/** Outra operação na mesma cobrança demorou demais: nada foi feito, o host pode repetir. */
+export class ChargeLockTimeoutError extends ChargeError {
+  constructor(key: string) {
+    super(
+      'Outra operação está em andamento nesta cobrança; tente de novo em instantes.',
+      CHARGE_ERROR_CODE.LOCK_TIMEOUT,
+      { key },
+    )
   }
 }

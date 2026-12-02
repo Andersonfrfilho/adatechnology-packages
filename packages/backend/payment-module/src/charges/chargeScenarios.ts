@@ -40,6 +40,7 @@ export type ScenarioContext = {
   readonly store: ChargeStore
   readonly provider: FakeChargeProvider
   readonly hookLog: string[]
+  readonly warnings: string[]
   readonly scheduledJobs: { readonly kind: string; readonly eventId: string; readonly idempotencyKey: string }[]
   readonly module: ReturnType<typeof createChargeModule>
   setHookFailure(hook: 'approved' | undefined): void
@@ -57,6 +58,7 @@ export function buildScenarioContext(params: {
     withPreAuthorization: params.withPreAuthorization ?? true,
   })
   const hookLog: string[] = []
+  const warnings: string[] = []
   const scheduledJobs: ScenarioContext['scheduledJobs'] = []
   let failing: 'approved' | undefined
   const log = (name: string) => (hook: { charge: { id: string; status: string }; eventId: string }) => {
@@ -70,6 +72,7 @@ export function buildScenarioContext(params: {
     resolveProvider: async ({ tenantKey }) =>
       params.noProvider || (tenantKey !== TENANT && tenantKey !== OTHER_TENANT) ? undefined : provider,
     defaultTenantKey: TENANT,
+    logger: { info: () => undefined, error: () => undefined, warn: (message) => void warnings.push(message) },
     ...(params.useQueue
       ? {
           queue: {
@@ -94,7 +97,15 @@ export function buildScenarioContext(params: {
       onChargeAuthorized: log('authorized'),
     },
   })
-  return { store: params.store, provider, hookLog, scheduledJobs, module, setHookFailure: (hook) => (failing = hook) }
+  return {
+    store: params.store,
+    provider,
+    hookLog,
+    warnings,
+    scheduledJobs,
+    module,
+    setHookFailure: (hook) => (failing = hook),
+  }
 }
 
 function webhook(body: {
@@ -889,5 +900,48 @@ export function registerHardeningScenarios(setup: ScenarioSetup): void {
       }),
     )
     expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.APPROVED)
+  })
+
+  it('operações que mudam algo respeitam o tenantKey quando informado', async () => {
+    const context = await setup()
+    const charge = await approvedChargeOf(context)
+    const { useCases } = context.module
+    const other = { tenantKey: OTHER_TENANT }
+    await expect(useCases.cancelCharge({ chargeId: charge.id, ...other })).rejects.toMatchObject({ statusCode: 404 })
+    await expect(useCases.captureCharge({ chargeId: charge.id, ...other })).rejects.toMatchObject({ statusCode: 404 })
+    await expect(
+      useCases.proposeRefund({ chargeId: charge.id, reason: 'x', proposedBy: 'ana', ...other }),
+    ).rejects.toMatchObject({ statusCode: 404 })
+    const proposal = await useCases.proposeRefund({
+      chargeId: charge.id,
+      reason: 'x',
+      proposedBy: 'ana',
+      tenantKey: TENANT,
+    })
+    for (const call of [
+      () => useCases.approveRefund({ refundId: proposal.id, approvedBy: 'bia', ...other }),
+      () => useCases.sendRefund({ refundId: proposal.id, ...other }),
+      () => useCases.retryRefund({ refundId: proposal.id, ...other }),
+      () => useCases.reconcileRefund({ refundId: proposal.id, ...other }),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ code: 'PAYMENT_REFUND_NOT_FOUND' })
+    }
+    expect((await context.store.findRefundById(proposal.id))?.status).toBe('proposed')
+    await useCases.approveRefund({ refundId: proposal.id, approvedBy: 'bia', tenantKey: TENANT })
+    expect((await useCases.sendRefund({ refundId: proposal.id, tenantKey: TENANT })).refund.status).toBe('sent')
+  })
+
+  it('avisa em log quando o valor pago passa do da cobrança, e só então', async () => {
+    const context = await setup()
+    const { charge } = await context.module.useCases.createCharge(baseCharge())
+    const send = (eventId: string, amountCents: number, type: PaymentEventType) =>
+      context.module.useCases.ingestWebhook(
+        webhook({ eventId, type, providerChargeId: charge.providerChargeId!, amountCents }),
+      )
+    await send('exact', 10000, PAYMENT_EVENT_TYPE.PAYMENT_AUTHORIZED)
+    expect(context.warnings).toEqual([])
+    await send('over', 10400, PAYMENT_EVENT_TYPE.PAYMENT_APPROVED)
+    expect(context.warnings).toHaveLength(1)
+    expect(context.warnings[0]).toContain('acima')
   })
 }

@@ -99,7 +99,10 @@ suite('ChargeModule (Postgres)', () => {
     try {
       await holder.query('begin')
       await holder.query("select pg_advisory_xact_lock(hashtextextended('contested', 0))")
-      await expect(impatient.serialize('contested', async () => 'nunca')).rejects.toThrow()
+      await expect(impatient.serialize('contested', async () => 'nunca')).rejects.toMatchObject({
+        code: 'PAYMENT_LOCK_TIMEOUT',
+        statusCode: 503,
+      })
     } finally {
       await holder.query('rollback')
       holder.release()

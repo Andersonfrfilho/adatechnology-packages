@@ -93,6 +93,12 @@ pendente, e um "falhou" atrasado não derruba um pagamento que já caiu. Um paga
 
 **Ganchos** rodam depois do commit e **fora da tranca** (o gancho pode chamar o módulo de volta, com a mesma chave ou outra, sem travar), uma vez por mudança de status. O aviso é gravado como `applied` na mesma transação da mudança; se o host lançar erro, o aviso guarda o erro, fica sem `hooked_at` e o job (ou o reenvio do provedor, ou `recoverPendingWebhookEvents`) chama o gancho de novo: **at-least-once, o host dedupa por `eventId`** (`local:<operação>:<id>` quando a mudança nasceu de uma chamada daqui, como capturar ou estornar). Um gancho em andamento (sem erro, há menos de 60 s) não é duplicado por reenvios concorrentes.
 
+**Ganchos de operações locais** (cancelar, capturar, balcão, estorno que devolve tudo) não têm aviso gravado para recuperar: se o gancho do host lançar erro DEPOIS do commit, a mudança fica gravada e o erro volta para quem chamou, mas o módulo **não** refaz o gancho (no máximo uma vez). O host trata o erro como "mudança feita, efeito pendente": torna o gancho idempotente (pelo `eventId`, `local:<operação>:<id>`) e faz a própria repetição, por exemplo um job que relê `getCharge` e reaplica o efeito. Ganchos que vêm de webhook não têm essa limitação (acima).
+
+**Empresa nas operações que mudam algo**: `cancelCharge`, `captureCharge`, `proposeRefund`, `approveRefund`, `sendRefund`, `retryRefund` e `reconcileRefund` aceitam `tenantKey` opcional; informado, o recurso de outra empresa é 404. Sem ele o módulo não confere dono: o host precisa verificar que a cobrança é da empresa da sessão (BOLA) ou passar `tenantKey`.
+
+**Tranca ocupada**: esperar demais pela vaga no processo ou pelo `lock_timeout` do banco falha com `PAYMENT_LOCK_TIMEOUT` (503, `ChargeLockTimeoutError`): nada foi feito e o host pode repetir. Valor pago acima do da cobrança gera um log `warn` (multa ou juros) e é aceito.
+
 **Valor do aviso**: aprovado ou autorizado com moeda diferente, ou valor **menor** que o da cobrança, não baixa nada: o aviso fica `failed` com `valor divergente: ...` (log de erro; no job, falha permanente que aparece na lista de falhas da fila, para alertar). Valor maior (multa e juros de boleto) é aceito.
 da mudança; se o host lançar erro, o aviso fica sem `hooked_at` e o job (ou o reenvio do provedor) chama o gancho de
 novo: **at-least-once, o host dedupa por `eventId`** (`local:<operação>:<id>` quando a mudança nasceu de uma chamada

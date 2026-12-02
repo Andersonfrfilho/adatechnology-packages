@@ -17,6 +17,7 @@ import { REFUND_RECORD_STATUS, REFUND_STATUS_HOLDING_AMOUNT, WEBHOOK_EVENT_STATU
 import type { ManualChargeMethod, RefundRecordStatus, WebhookEventStatus } from './charge.constant'
 import type { StoredCharge, StoredRefund, StoredWebhookEvent } from './charge.types'
 import type { ChargeStore } from './ChargeStore'
+import { ChargeLockTimeoutError } from './charge.errors'
 import { canAdvanceChargeStatus } from './chargeStatus'
 import { createKeyedLimiter } from './keyedLimiter'
 
@@ -67,6 +68,12 @@ function toStoredWebhookEvent(row: PaymentWebhookEventRow): StoredWebhookEvent {
   }
 }
 
+/** 55P03 = lock_not_available (estourou o `lock_timeout`); o drizzle pode embrulhar o erro do driver. */
+function isLockNotAvailable(error: unknown): boolean {
+  const code = (candidate: unknown) => (candidate as { code?: unknown } | null | undefined)?.code
+  return code(error) === '55P03' || code((error as { cause?: unknown } | null)?.cause) === '55P03'
+}
+
 const DEFAULT_MAX_CONCURRENT_LOCKS = 4
 const DEFAULT_LOCK_TIMEOUT_MS = 30_000
 const WEBHOOK_LANE_PREFIX = 'webhook-event:'
@@ -113,13 +120,17 @@ export class DrizzleChargeStore implements ChargeStore {
    */
   async serialize<T>(key: string, work: () => Promise<T>): Promise<T> {
     const lane = key.startsWith(WEBHOOK_LANE_PREFIX) ? this.webhookLane : this.providerLane
-    return lane(key, () =>
-      this.db.transaction(async (transaction) => {
-        await transaction.execute(sql`select set_config('lock_timeout', ${`${this.lockTimeoutMs}ms`}, true)`)
-        await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
-        return work()
-      }),
-    )
+    try {
+      return await lane(key, () =>
+        this.db.transaction(async (transaction) => {
+          await transaction.execute(sql`select set_config('lock_timeout', ${`${this.lockTimeoutMs}ms`}, true)`)
+          await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
+          return work()
+        }),
+      )
+    } catch (error) {
+      throw isLockNotAvailable(error) ? new ChargeLockTimeoutError(key) : error
+    }
   }
 
   async findChargeById(id: string) {

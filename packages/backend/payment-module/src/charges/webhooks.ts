@@ -102,6 +102,14 @@ export function createWebhookOperations(
     if (event.amountCents < charge.amountCents) {
       return `valor ${event.amountCents} é menor que o da cobrança (${charge.amountCents})`
     }
+    if (event.amountCents > charge.amountCents) {
+      deps.logger?.warn('payment: aviso com valor acima da cobrança (multa ou juros?)', {
+        eventId: event.id,
+        chargeId: charge.id,
+        paidCents: event.amountCents,
+        chargeCents: charge.amountCents,
+      })
+    }
     return undefined
   }
 

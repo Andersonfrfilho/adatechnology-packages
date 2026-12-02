@@ -193,9 +193,9 @@ export function createChargeOperations(deps: ChargeDeps) {
     },
 
     /** Cancela cobrança que ainda não foi paga. Vira `failed` com motivo `cancelled`. */
-    async cancelCharge(params: { readonly chargeId: string }): Promise<StoredCharge> {
+    async cancelCharge(params: { readonly chargeId: string; readonly tenantKey?: string }): Promise<StoredCharge> {
       return serializeThenFireHooks(deps, `charge:${params.chargeId}`, async (defer) => {
-        const charge = await requireCharge(params.chargeId)
+        const charge = await requireCharge(params.chargeId, params.tenantKey)
         if (charge.status === CHARGE_STATUS.FAILED && charge.statusReason === 'cancelled') return charge
         const open: ChargeStatus[] = [CHARGE_STATUS.PENDING, CHARGE_STATUS.AUTHORIZED]
         if (!open.includes(charge.status) || charge.provider === CHARGE_PROVIDER_MANUAL) {
@@ -297,10 +297,11 @@ export function createChargeOperations(deps: ChargeDeps) {
     /** Captura a caução (o valor inteiro, se o provedor não faz parcial). Já aprovada: devolve como está. */
     async captureCharge(params: {
       readonly chargeId: string
+      readonly tenantKey?: string
       readonly amount?: Money | undefined
     }): Promise<StoredCharge> {
       return serializeThenFireHooks(deps, `charge:${params.chargeId}`, async (defer) => {
-        const charge = await requireCharge(params.chargeId)
+        const charge = await requireCharge(params.chargeId, params.tenantKey)
         if (charge.status === CHARGE_STATUS.APPROVED) return charge
         if (charge.status !== CHARGE_STATUS.AUTHORIZED) {
           throw new ChargeInvalidStateError({ id: charge.id, status: charge.status, operation: 'capturar' })
