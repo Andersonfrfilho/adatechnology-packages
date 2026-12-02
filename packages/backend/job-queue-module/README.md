@@ -43,7 +43,7 @@ const jobQueue = createJobQueueModule({
   db,
   logger,
   handlers: {
-    [HOLD_EXPIRY]: async (job) => {
+    [HOLD_EXPIRY]: async ({ job, signal }) => {
       const reservation = await reservations.findById(job.reference.id)
       if (!reservation) throw new PermanentJobError('Reserva não existe mais')
       if (reservation.status !== 'on_hold') return // cancelada ou confirmada no meio: nada a fazer
@@ -53,7 +53,7 @@ const jobQueue = createJobQueueModule({
   hooks: {
     onExhausted: (job) => alertTeam(`Timer ${job.kind} falhou`, { jobId: job.id }), // sino/e-mail da equipe
   },
-  worker: { pollIntervalMs: 1_000, batchSize: 10, leaseSeconds: 60, backoff: { baseSeconds: 5 } },
+  worker: { pollIntervalMs: 1_000, batchSize: 10, leaseSeconds: 60, handlerTimeoutMs: 300_000, backoff: { baseSeconds: 5 } },
 })
 
 // no processo de worker do host
@@ -92,18 +92,27 @@ await jobQueue.queue.reschedule({ idempotencyKey: `reservation:${id}:hold-expiry
 | `cancelByReference({ reference, kinds? }, { transaction? })` | cancela só `pending`; devolve quantos. Job em execução continua: o handler confere o estado |
 | `reschedule({ idempotencyKey, runAt }, { transaction? })` | só `pending`; `undefined` se não existe ou já não está pendente |
 | `listByReference(reference)` | todos os jobs da referência |
-| `listFailed({ ownerRef?, limit, cursor? })` | falhas para a tela de status, mais recente primeiro, paginação por cursor |
-| `retry({ jobId, actor })` | reprocesso manual de `failed`: volta a `pending` agora, zera tentativas e grava `retriedBy`/`retriedAt` |
+| `listFailed({ ownerRef?, limit, cursor? })` | falhas para a tela de status, mais recente primeiro, paginação por cursor; `limit` inteiro de 1 a 500 |
+| `retry({ jobId, actor })` | reprocesso manual de `failed`: volta a `pending` agora, zera `attempts` (não o token de claim) e grava `retriedBy`/`retriedAt` |
 
 | `worker` | |
 |---|---|
-| `start()` / `stop()` | `stop` espera handlers em andamento (`stopTimeoutMs`, padrão 10 s); o que não terminar volta pelo lease |
+| `start()` / `stop()` | `start` é ignorado enquanto o laço anterior vive; `stop` espera handlers em andamento (`stopTimeoutMs`, padrão 10 s); o que não terminar volta pelo lease |
 | `runOnce()` | um tick (retoma abandonados, reivindica, executa); útil em cron ou teste |
-| `purgeFinished({ olderThanDays? })` | apaga `done`/`cancelled` antigos (retenção `retentionDays`, padrão 30; roda de hora em hora com o worker ligado). `failed` nunca é apagado sozinho |
+| `purgeFinished({ olderThanDays? })` | apaga em lotes de 1000 `done`/`cancelled` antigos (retenção `retentionDays`, padrão 30; roda de hora em hora com o worker ligado). `failed` nunca é apagado sozinho |
 
-Opções do worker: `pollIntervalMs` (1000), `batchSize` (10), `leaseSeconds` (60, renovado enquanto o
-handler roda), `backoff` (`baseSeconds` 5, `maxSeconds` 3600, `jitterRatio` 0.2), `stopTimeoutMs`,
-`retentionDays`. `maxAttempts` por job (padrão 5, a primeira execução conta).
+Opções do worker: `pollIntervalMs` (1000), `batchSize` (10, **máximo de jobs em execução ao mesmo tempo**: um pool que
+reivindica conforme os slots liberam, então um handler lento não trava os outros), `leaseSeconds` (60, renovado por
+heartbeat enquanto o handler roda), `handlerTimeoutMs` (`leaseSeconds × 5`; estourou = erro repetível e o `signal` do
+handler é abortado), `backoff` (`baseSeconds` 5, `maxSeconds` 3600, `jitterRatio` 0.2), `stopTimeoutMs`,
+`retentionDays`. `maxAttempts` por job (padrão 5, a primeira execução conta). O teto do backoff vale depois do jitter.
+
+### Handler: `({ job, signal })`
+
+O handler recebe `{ job, signal }`. `signal` é abortado no timeout (`handlerTimeoutMs`); handlers longos devem
+respeitá-lo (`fetch(url, { signal })`). Um handler que ignora o `signal` continua rodando em segundo plano, mas já
+sem heartbeat e o job é repetido: por isso **a entrega é pelo menos uma vez e o handler precisa ser idempotente**
+(timeout, lease vencido e falha ao gravar a conclusão podem rodar o mesmo job de novo).
 
 ### Como o erro é tratado
 
@@ -113,14 +122,16 @@ handler roda), `backoff` (`baseSeconds` 5, `maxSeconds` 3600, `jitterRatio` 0.2)
   `onExhausted` (uma vez por job).
 - Processo que morreu no meio: o lease vence e outro worker retoma; se era a última tentativa, o job vira
   `failed` (motivo "Lease expirado...") em vez de rodar uma a mais.
-- Hook que lança não derruba o worker; é logado.
+- Hook que lança não derruba o worker; é logado. Hooks rodam **depois** de o estado ser gravado e **no máximo uma vez**: se o processo morrer entre o commit e o hook, ele se perde. Para alerta confiável, reconcilie por `listFailed`.
+- Falha ao gravar a conclusão (banco fora) é logada como `job-queue.job_finalize_failed` (`jobId`, `kind`, nome do erro); o lease vence e o job volta.
+- Conclusão, falha e heartbeat usam um **token de claim** (`claim_count`, nunca zera): worker que perdeu o lease (zumbi) nunca sobrescreve o que outro fez, nem depois de um `retry` manual (que zera só `attempts`).
 
 ## Fluxo crítico (regras da casa)
 
 | Regra | Como o módulo cumpre |
 |---|---|
 | Fila persistente | tabela `job_queue.jobs`; restart/deploy não perde timer |
-| Idempotente | índice único em `idempotency_key`; conclusão/falha só vale para a tentativa que a reivindicou |
+| Idempotente | índice único em `idempotency_key`; conclusão/falha só vale para a reivindicação (`claim_count`) que a obteve |
 | Retry com backoff | exponencial com jitter, limite `maxAttempts`, classificação por `PermanentJobError` |
 | Status visível | `listFailed` e `listByReference` alimentam a tela da área; `lastError`, `attempts`, `nextRunAt` |
 | Reprocesso manual auditado | `retry({ jobId, actor })` grava quem e quando; o host expõe o botão (e o em massa, chamando em lote) |
@@ -146,6 +157,7 @@ a transação do host, que ela ignora: "rollback não deixa job" só se prova co
 
 - O worker reivindica **qualquer** `kind`. Com vários serviços, todo worker precisa registrar todos os
   handlers, senão o tipo sem handler vira `failed`. Tipos de serviços diferentes: use um banco/schema por serviço.
-- O relógio é o do processo (`ClockPort`), não o do banco: relógios muito dessincronizados entre instâncias
-  antecipam ou atrasam o lease.
-- Retenção e backoff medem tempo por `ClockPort`; use o relógio falso só em teste.
+- **Dois relógios, de propósito.** Lease, heartbeat e retomada de abandonados usam o `now()` do Postgres (um relógio
+  só para todas as instâncias). O `ClockPort` (padrão: relógio do processo) só calcula `runAt`/backoff, o vencimento do
+  timer (`next_run_at`), `finished_at` e a retenção; é ele que o relógio falso substitui nos testes. Para testar lease
+  expirado contra Postgres, vença o lease por SQL (`lease_until = now() - interval '1 second'`) em vez de avançar o relógio.

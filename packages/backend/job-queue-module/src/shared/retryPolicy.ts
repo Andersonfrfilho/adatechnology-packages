@@ -7,7 +7,7 @@ import { isPermanentJobError } from '@adatechnology/job-queue-contracts'
 export type BackoffOptions = {
   /** Espera após a 1ª falha; dobra a cada tentativa. Padrão 5 s. */
   readonly baseSeconds?: number
-  /** Teto da espera. Padrão 1 h. */
+  /** Teto da espera (vale depois do jitter). Padrão 1 h. */
   readonly maxSeconds?: number
   /** Fração de variação aleatória (0.2 = ±20%). Padrão 0.2. */
   readonly jitterRatio?: number
@@ -29,9 +29,9 @@ export function computeBackoffSeconds(params: {
   const max = params.backoff?.maxSeconds ?? DEFAULT_MAX_SECONDS
   const jitterRatio = params.backoff?.jitterRatio ?? DEFAULT_JITTER_RATIO
   const random = params.backoff?.random ?? Math.random
-  const exponential = Math.min(max, base * 2 ** Math.max(0, params.attempts - 1))
+  const exponential = base * 2 ** Math.max(0, params.attempts - 1)
   const jitter = 1 + (random() * 2 - 1) * jitterRatio
-  return Math.max(0, exponential * jitter)
+  return Math.min(max, Math.max(0, exponential * jitter))
 }
 
 export function toError(error: unknown): Error {

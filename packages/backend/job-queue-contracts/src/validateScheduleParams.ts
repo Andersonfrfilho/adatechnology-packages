@@ -31,3 +31,11 @@ export function validateScheduleParams(params: ScheduleJobParams): void {
     if (!isPrimitive) throw new InvalidJobParamsError(`payload.${key} deve ser string, número finito ou boolean`)
   }
 }
+
+export const MAX_PAGE_LIMIT = 500
+
+export function validatePageLimit(limit: number): void {
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) {
+    throw new InvalidJobParamsError(`limit deve ser um inteiro entre 1 e ${MAX_PAGE_LIMIT}`)
+  }
+}

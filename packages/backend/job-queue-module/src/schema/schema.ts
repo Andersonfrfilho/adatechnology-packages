@@ -18,7 +18,10 @@ export const jobs = jobQueueSchema.table(
     runAt: timestamp('run_at', { withTimezone: true }).notNull(),
     nextRunAt: timestamp('next_run_at', { withTimezone: true }).notNull(),
     leaseUntil: timestamp('lease_until', { withTimezone: true }),
+    // Tentativas do ciclo atual (zera no `retry` manual); decide quando esgotar.
     attempts: integer('attempts').notNull().default(0),
+    // Token de fencing: +1 a cada reivindicação, nunca zera. Conclusão/falha/heartbeat só valem com o token que reivindicou.
+    claimCount: integer('claim_count').notNull().default(0),
     maxAttempts: integer('max_attempts').notNull().default(5),
     referenceType: varchar('reference_type', { length: 64 }).notNull(),
     referenceId: varchar('reference_id', { length: 128 }).notNull(),
@@ -45,6 +48,7 @@ export const jobs = jobQueueSchema.table(
     // Tela de falhas e limpeza por retenção.
     index('idx_jobs_finished').on(table.status, table.finishedAt),
     check('jobs_status_check', sql`${table.status} IN ('pending', 'running', 'done', 'failed', 'cancelled')`),
+    check('jobs_running_lease_check', sql`${table.status} <> 'running' OR ${table.leaseUntil} IS NOT NULL`),
     check('jobs_attempts_check', sql`${table.attempts} >= 0`),
     check('jobs_max_attempts_check', sql`${table.maxAttempts} >= 1`),
   ],

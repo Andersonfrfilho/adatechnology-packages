@@ -24,11 +24,15 @@ export type JobRow = {
   readonly created_at: Date | string
   readonly updated_at: Date | string
   readonly finished_at: Date | string | null
+  readonly claim_count?: number | string
 }
 
-export const JOB_COLUMNS = sql.raw(
-  'id, kind, status, run_at, next_run_at, attempts, max_attempts, reference_type, reference_id, owner_ref, payload, idempotency_key, last_error, retried_by, retried_at, created_at, updated_at, finished_at',
-)
+const JOB_COLUMNS_TEXT =
+  'id, kind, status, run_at, next_run_at, attempts, max_attempts, reference_type, reference_id, owner_ref, payload, idempotency_key, last_error, retried_by, retried_at, created_at, updated_at, finished_at'
+
+export const JOB_COLUMNS = sql.raw(JOB_COLUMNS_TEXT)
+
+export const CLAIM_COLUMNS = sql.raw(`${JOB_COLUMNS_TEXT}, claim_count`)
 
 // node-postgres devolve `{ rows }`; postgres.js e Bun SQL devolvem o array direto.
 export function rowsOf<TRow>(result: unknown): TRow[] {

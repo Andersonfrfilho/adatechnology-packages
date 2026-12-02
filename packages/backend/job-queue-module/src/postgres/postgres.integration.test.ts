@@ -30,6 +30,7 @@ import postgres from 'postgres'
 import type { JobQueueDatabase } from '../database.types'
 import { createJobQueueModule, type JobQueueModule } from '../JobQueueModule'
 import { runJobQueueMigrations } from '../runMigrations'
+import { claimDueJobs } from './claim'
 import { createFakeClock, type FakeClock } from '../testing'
 import type { JobWorkerOptions } from './JobWorker'
 
@@ -79,6 +80,25 @@ function job(overrides: Partial<ScheduleJobParams> = {}): ScheduleJobParams {
 
 async function rows(where = 'TRUE'): Promise<Row[]> {
   return bunClient.unsafe(`SELECT * FROM job_queue.jobs WHERE ${where} ORDER BY created_at, id`)
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+async function expireLeases(): Promise<void> {
+  await bunClient.unsafe("UPDATE job_queue.jobs SET lease_until = now() - interval '1 second' WHERE status = 'running'")
+}
+
+// Estado que um worker morto no meio do handler deixa para trás.
+async function simulateCrash(params: { readonly attempts: number; readonly claimCount: number }): Promise<void> {
+  await bunClient.unsafe(
+    `UPDATE job_queue.jobs SET status = 'running', attempts = ${params.attempts}, claim_count = ${params.claimCount}, lease_until = now() - interval '1 second'`,
+  )
 }
 
 async function waitFor(condition: () => boolean | Promise<boolean>, timeoutMs = 5_000): Promise<void> {
@@ -228,7 +248,7 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
   describe('worker', () => {
     it('executa o job vencido uma vez e marca done; não executa o que ainda não venceu', async () => {
       const calls: JobRecord[] = []
-      const { queue, worker } = build({ handlers: { [KIND]: async (record) => void calls.push(record) } })
+      const { queue, worker } = build({ handlers: { [KIND]: async ({ job: record }) => void calls.push(record) } })
       await queue.schedule(job({ idempotencyKey: 'due', payload: { reservationId: 'r-1' } }))
       await queue.schedule(job({ idempotencyKey: 'later', runAt: new Date(clock.now().getTime() + HOUR_MS) }))
 
@@ -246,7 +266,7 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
       const workersSeen = new Set<string>()
       const handlerFor =
         (name: string): JobHandler =>
-        async (record) => {
+        async ({ job: record }) => {
           executions.set(record.id, (executions.get(record.id) ?? 0) + 1)
           workersSeen.add(name)
           await Bun.sleep(15)
@@ -265,55 +285,140 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
       expect([...workersSeen].sort()).toEqual(['A', 'B'])
     })
 
-    it('lease vencido de worker que morreu é reivindicado por outro; a conclusão tardia do antigo é ignorada', async () => {
-      let releaseHungHandler: () => void = () => undefined
-      const hung = new Promise<void>((resolve) => {
-        releaseHungHandler = resolve
-      })
+    it('lease vencido é reivindicado por outro worker; a conclusão tardia do antigo é ignorada', async () => {
+      const gate = deferred()
       const warnings: string[] = []
       const logger: LoggerPort = { debug() {}, info() {}, error() {}, warn: (message) => void warnings.push(message) }
-      const crashed = build({ handlers: { [KIND]: () => hung }, worker: { leaseSeconds: 60 }, logger })
-      const survivor: JobHandler = async () => undefined
-      const recovery = build({ db: postgresJsDb, handlers: { [KIND]: survivor }, worker: { leaseSeconds: 60 } })
-      await crashed.queue.schedule(job({ idempotencyKey: 'lease' }))
+      const first = build({ handlers: { [KIND]: () => gate.promise }, worker: { leaseSeconds: 60 }, logger })
+      const recovery = build({ db: postgresJsDb, handlers: { [KIND]: async () => undefined } })
+      await first.queue.schedule(job({ idempotencyKey: 'lease' }))
 
-      const inFlight = crashed.worker.runOnce()
+      const inFlight = first.worker.runOnce()
       await waitFor(async () => (await rows("status = 'running'")).length === 1)
       expect(await recovery.worker.runOnce()).toBe(0)
 
-      clock.advanceMilliseconds(61_000)
+      await expireLeases()
       expect(await recovery.worker.runOnce()).toBe(1)
-      expect((await rows())[0]).toMatchObject({ status: 'done', attempts: 2 })
+      expect((await rows())[0]).toMatchObject({ status: 'done', attempts: 2, claim_count: 2 })
 
-      releaseHungHandler()
+      gate.resolve()
       await inFlight
-      expect((await rows())[0]).toMatchObject({ status: 'done', attempts: 2 })
+      expect((await rows())[0]).toMatchObject({ status: 'done', claim_count: 2 })
       expect(warnings).toContain('job-queue.completion_ignored')
     })
 
     it('processo morto na última tentativa: vira failed (sem rodar uma a mais) e chama onExhausted', async () => {
       const exhausted: JobRecord[] = []
-      let neverResolves: Promise<void> = new Promise(() => undefined)
-      const crashed = build({ handlers: { [KIND]: () => neverResolves }, worker: { leaseSeconds: 30 } })
       const executed: string[] = []
       const recovery = build({
-        db: postgresJsDb,
-        handlers: { [KIND]: async (record) => void executed.push(record.id) },
+        handlers: { [KIND]: async ({ job: record }) => void executed.push(record.id) },
         hooks: { onExhausted: (record) => void exhausted.push(record) },
-        worker: { leaseSeconds: 30 },
       })
-      await crashed.queue.schedule(job({ idempotencyKey: 'abandoned', maxAttempts: 1 }))
-      void crashed.worker.runOnce()
-      await waitFor(async () => (await rows("status = 'running'")).length === 1)
+      await recovery.queue.schedule(job({ idempotencyKey: 'abandoned', maxAttempts: 2 }))
+      await simulateCrash({ attempts: 2, claimCount: 2 })
 
-      clock.advanceMilliseconds(31_000)
       await recovery.worker.runOnce()
 
       expect(executed).toHaveLength(0)
       expect(exhausted).toHaveLength(1)
-      expect((await rows())[0]).toMatchObject({ status: 'failed', attempts: 1 })
+      expect((await rows())[0]).toMatchObject({ status: 'failed', attempts: 2 })
       expect(String((await rows())[0]?.last_error)).toContain('Lease expirado')
-      neverResolves = Promise.resolve()
+    })
+
+    it('claim não reivindica job running de lease vencido que já gastou todas as tentativas (brecha entre failAbandoned e claim)', async () => {
+      const { queue } = build({})
+      await queue.schedule(job({ idempotencyKey: 'gap', maxAttempts: 3 }))
+      await simulateCrash({ attempts: 3, claimCount: 3 })
+      const claim = { db: bunDb, clock, leaseSeconds: 60, limit: 5 }
+
+      expect(await claimDueJobs(claim)).toEqual([])
+
+      await bunClient.unsafe('UPDATE job_queue.jobs SET attempts = 2')
+      const reclaimed = await claimDueJobs(claim)
+      expect(reclaimed).toHaveLength(1)
+      expect(reclaimed[0]).toMatchObject({ claimCount: 4, job: { attempts: 3 } })
+    })
+
+    it('fencing sobrevive ao retry manual: worker zumbi não conclui o ciclo novo', async () => {
+      const zombieGate = deferred()
+      const secondCycleGate = deferred()
+      const warnings: string[] = []
+      const logger: LoggerPort = { debug() {}, info() {}, error() {}, warn: (message) => void warnings.push(message) }
+      const zombie = build({ handlers: { [KIND]: () => zombieGate.promise }, worker: { leaseSeconds: 60 }, logger })
+      const failing = build({
+        db: postgresJsDb,
+        handlers: {
+          [KIND]: async () => {
+            throw new PermanentJobError('definitivo')
+          },
+        },
+      })
+      const secondCycle = build({ db: postgresJsDb, handlers: { [KIND]: () => secondCycleGate.promise } })
+      const scheduled = await zombie.queue.schedule(job({ idempotencyKey: 'fence' }))
+
+      const zombieRun = zombie.worker.runOnce()
+      await waitFor(async () => (await rows("status = 'running'")).length === 1)
+      await expireLeases()
+      await failing.worker.runOnce()
+      expect((await rows())[0]).toMatchObject({ status: 'failed', attempts: 2, claim_count: 2 })
+
+      await failing.queue.retry({ jobId: scheduled.id, actor: 'user-1' })
+      const secondRun = secondCycle.worker.runOnce()
+      await waitFor(async () => (await rows("status = 'running'")).length === 1)
+      // `attempts` voltou a 1, igual ao do zumbi; só o token de claim os distingue.
+      expect((await rows())[0]).toMatchObject({ attempts: 1, claim_count: 3 })
+
+      zombieGate.resolve()
+      await zombieRun
+      expect((await rows())[0]).toMatchObject({ status: 'running', claim_count: 3 })
+      expect(warnings).toContain('job-queue.completion_ignored')
+
+      secondCycleGate.resolve()
+      await secondRun
+      expect((await rows())[0]).toMatchObject({ status: 'done', claim_count: 3 })
+    })
+
+    it('handler pendurado estoura o timeout, é repetido e os outros jobs seguem fluindo', async () => {
+      let hungCalls = 0
+      let wasAborted = false
+      const finished: string[] = []
+      const module = build({
+        handlers: {
+          [KIND]: async ({ job: record, signal }) => {
+            if (record.idempotencyKey === 'hung' && ++hungCalls === 1) {
+              signal.addEventListener('abort', () => void (wasAborted = true))
+              await new Promise<never>(() => undefined) // nunca volta, nem ao abortar
+            }
+            finished.push(record.idempotencyKey)
+          },
+        },
+        worker: { batchSize: 2, handlerTimeoutMs: 500, leaseSeconds: 60 },
+      })
+      started.push(module)
+      await module.queue.schedule(job({ idempotencyKey: 'hung' }))
+      for (let index = 0; index < 6; index += 1) await module.queue.schedule(job({ idempotencyKey: `quick-${index}` }))
+
+      module.worker.start()
+      await waitFor(() => finished.length === 6)
+      expect((await rows("idempotency_key = 'hung'"))[0]?.status).toBe('running')
+
+      await waitFor(async () => (await rows("idempotency_key = 'hung'"))[0]?.status === 'pending')
+      expect(wasAborted).toBe(true)
+      expect(String((await rows("idempotency_key = 'hung'"))[0]?.last_error)).toContain('JobHandlerTimeoutError')
+
+      clock.advanceMilliseconds(10_000)
+      module.worker.wake()
+      await waitFor(async () => (await rows("idempotency_key = 'hung'"))[0]?.status === 'done')
+      expect((await rows("idempotency_key = 'hung'"))[0]).toMatchObject({ attempts: 2 })
+    })
+
+    it('o banco recusa job running sem lease', async () => {
+      const { queue } = build({})
+      await queue.schedule(job({ idempotencyKey: 'check' }))
+
+      await expect(
+        bunClient.unsafe("UPDATE job_queue.jobs SET status = 'running', lease_until = NULL"),
+      ).rejects.toThrow()
     })
 
     it('heartbeat renova o lease enquanto o handler roda: outro worker não rouba job lento', async () => {
@@ -480,7 +585,7 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
         releaseRunning = resolve
       })
       const { queue, worker } = build({
-        handlers: { [KIND]: (record) => (record.idempotencyKey === 'running' ? gate : Promise.resolve()) },
+        handlers: { [KIND]: ({ job: record }) => (record.idempotencyKey === 'running' ? gate : Promise.resolve()) },
       })
       await queue.schedule(job({ idempotencyKey: 'done' }))
       await worker.runOnce()
@@ -560,6 +665,11 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
       expect(third.nextCursor).toBeUndefined()
       expect((await queue.listFailed({ limit: 10, ownerRef: 'tenant-b' })).items).toHaveLength(2)
       await expect(queue.listFailed({ limit: 2, cursor: 'lixo' })).rejects.toBeInstanceOf(InvalidJobParamsError)
+      const forged = Buffer.from(`${Date.now()}:not-a-uuid`).toString('base64url')
+      await expect(queue.listFailed({ limit: 2, cursor: forged })).rejects.toBeInstanceOf(InvalidJobParamsError)
+      for (const limit of [0, 501, 1.5, Number.NaN]) {
+        await expect(queue.listFailed({ limit })).rejects.toBeInstanceOf(InvalidJobParamsError)
+      }
     })
 
     it('retry manual reabre o job failed, grava quem pediu e quando, e ele roda de novo', async () => {
@@ -567,7 +677,7 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
       const calls: string[] = []
       const { queue, worker } = build({
         handlers: {
-          [KIND]: async (record) => {
+          [KIND]: async ({ job: record }) => {
             calls.push(record.id)
             if (!isHealthy) throw new PermanentJobError('destino inválido')
           },
@@ -611,7 +721,7 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
     it('purgeFinished apaga done/cancelled antigos e preserva recentes e failed', async () => {
       const { queue, worker } = build({
         handlers: {
-          [KIND]: async (record) => {
+          [KIND]: async ({ job: record }) => {
             if (record.idempotencyKey.startsWith('fail')) throw new PermanentJobError('x')
           },
         },

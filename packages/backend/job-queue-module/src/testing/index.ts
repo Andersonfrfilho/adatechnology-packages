@@ -16,6 +16,7 @@ import {
   JobNotRetryableError,
   JobStatus,
   PermanentJobError,
+  validatePageLimit,
   validateScheduleParams,
 } from '@adatechnology/job-queue-contracts'
 import type { ClockPort, JobHandler, JobQueueHooks, JobQueuePort, JobRecord } from '@adatechnology/job-queue-contracts'
@@ -101,7 +102,7 @@ export function createInMemoryJobQueue(params: InMemoryJobQueueParams = {}): InM
       return
     }
     try {
-      await handler(snapshot(job))
+      await handler({ job: snapshot(job), signal: new AbortController().signal })
     } catch (error) {
       await finishFailure(job, toError(error))
       return
@@ -180,7 +181,8 @@ export function createInMemoryJobQueue(params: InMemoryJobQueueParams = {}): InM
         .filter((job) => job.status === JobStatus.FAILED && (ownerRef === undefined || job.ownerRef === ownerRef))
         .sort((a, b) => (b.finishedAt?.getTime() ?? 0) - (a.finishedAt?.getTime() ?? 0) || b.id.localeCompare(a.id))
       const start = cursor === undefined ? 0 : failed.findIndex((job) => job.id === cursor) + 1
-      const page = failed.slice(start, start + Math.max(1, limit))
+      validatePageLimit(limit)
+      const page = failed.slice(start, start + limit)
       const last = page[page.length - 1]
       const hasMore = start + page.length < failed.length
       return { items: page.map(snapshot), nextCursor: hasMore && last ? last.id : undefined }

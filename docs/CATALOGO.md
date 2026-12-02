@@ -572,7 +572,7 @@ minuto nem tabela de agendamento à mão.
 - **O que você ganha:**
   - `JobQueuePort`: `schedule` (idempotente por `idempotencyKey`), `cancelByReference`, `reschedule`, `listByReference`, `listFailed`, `retry({ jobId, actor })`
   - `JobStatus` (`pending`, `running`, `done`, `failed`, `cancelled`), `ScheduleJobParams`, `JobRecord`
-  - `JobHandler`; `PermanentJobError` (não repete) contra qualquer outro erro (repete com backoff)
+  - `JobHandler` (`({ job, signal })`, entrega pelo menos uma vez); `PermanentJobError` (não repete) contra qualquer outro erro (repete com backoff)
   - `JobQueueHooks` (`onExhausted`, `onRetried`), `ClockPort`, `LoggerPort`, `validateScheduleParams`
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
@@ -585,7 +585,7 @@ minuto nem tabela de agendamento à mão.
 - **O que você ganha:**
   - `createJobQueueModule({ db, handlers, hooks?, logger?, clock?, worker? })` → `{ queue, worker }`; `runJobQueueMigrations({ db, layout? })`
   - **`schedule` dentro da transação do host** (`{ transaction }`): a reserva e o timer nascem juntos; rollback não deixa timer órfão. Idem `cancelByReference` e `reschedule`
-  - Worker com `FOR UPDATE SKIP LOCKED` + lease (renovado por heartbeat), backoff exponencial com jitter até `maxAttempts`, retomada de worker que morreu, parada graciosa, retenção de `done`/`cancelled`
+  - Worker com pool de concorrência, `FOR UPDATE SKIP LOCKED` + lease (renovado por heartbeat, relógio do banco), timeout de handler (`handlerTimeoutMs`, `AbortSignal`), fencing por token de claim, backoff exponencial com jitter até `maxAttempts`, retomada de worker que morreu, parada graciosa, retenção de `done`/`cancelled`
   - **Fluxo crítico da casa:** persistente, idempotente, retry, status visível (`listFailed`), reprocesso manual auditado (`retry` grava quem e quando), `onExhausted` para alertar a equipe
   - `./testing`: `createInMemoryJobQueue` e `createFakeClock` para o teste do host
 - **Entradas:** `createJobQueueModule` em `src/JobQueueModule.ts`; `runJobQueueMigrations`

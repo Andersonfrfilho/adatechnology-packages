@@ -15,7 +15,7 @@ export type {
   ListFailedJobsResult,
   RetryJobParams,
 } from './jobQueue.types'
-export type { JobQueuePort, JobHandler, JobQueueHooks, ClockPort, LoggerPort, LogMeta } from './ports'
+export type { JobQueuePort, JobHandler, JobExecution, JobQueueHooks, ClockPort, LoggerPort, LogMeta } from './ports'
 export {
   JOB_QUEUE_ERROR_CODE,
   JobQueueError,
@@ -26,4 +26,4 @@ export {
   isPermanentJobError,
 } from './errors'
 export type { JobQueueErrorCode } from './errors'
-export { validateScheduleParams } from './validateScheduleParams'
+export { validateScheduleParams, validatePageLimit, MAX_PAGE_LIMIT } from './validateScheduleParams'

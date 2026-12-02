@@ -63,7 +63,7 @@ describe('in-memory job queue', () => {
 
   it('só roda quando vence, segundo o relógio', async () => {
     const calls: JobRecord[] = []
-    const queue = createInMemoryJobQueue({ clock, handlers: { [KIND]: async (job) => void calls.push(job) } })
+    const queue = createInMemoryJobQueue({ clock, handlers: { [KIND]: async ({ job }) => void calls.push(job) } })
     await queue.schedule(inTwoHours())
 
     expect(await queue.runDue()).toBe(0)

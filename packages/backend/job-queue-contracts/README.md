@@ -16,14 +16,14 @@ bun add @adatechnology/job-queue-contracts
 |---|---|
 | `ScheduleJobParams`, `JobRecord`, `JobStatus` (`pending`, `running`, `done`, `failed`, `cancelled`) | o job e o pedido de agendamento |
 | `JobQueuePort` | `schedule`, `cancelByReference`, `reschedule`, `listByReference`, `listFailed`, `retry` |
-| `JobHandler`, `PermanentJobError`, `isPermanentJobError` | o que roda e como classificar o erro |
+| `JobHandler` (`({ job, signal }) => Promise<void>`), `PermanentJobError`, `isPermanentJobError` | o que roda e como classificar o erro |
 | `JobQueueHooks` (`onExhausted`, `onRetried`), `ClockPort`, `LoggerPort` | observação e testabilidade |
 | `validateScheduleParams`, `InvalidJobParamsError`, `JobNotFoundError`, `JobNotRetryableError` | fronteira e erros |
 
 ```ts
 import { PermanentJobError, type JobHandler } from '@adatechnology/job-queue-contracts'
 
-const expireHold: JobHandler = async (job) => {
+const expireHold: JobHandler = async ({ job, signal }) => {
   const reservation = await reservations.findById(job.reference.id)
   if (!reservation) throw new PermanentJobError('Reserva não existe mais') // não repete
   if (reservation.status !== 'on_hold') return                              // obsoleto: nada a fazer
@@ -38,7 +38,7 @@ const expireHold: JobHandler = async (job) => {
   (ex.: `reservation:${id}:hold-expiry:v2`).
 - **`payload` só leva ids e flags**, nunca dado pessoal (nome, telefone, e-mail, CPF, corpo de mensagem).
   O handler lê o dado atual pela `reference` no momento de rodar. Valores aninhados são recusados.
-- **O handler é idempotente e relê o estado.** `cancelByReference` só cancela `pending`; um job já em
+- **Entrega pelo menos uma vez: o handler é idempotente e relê o estado.** `cancelByReference` só cancela `pending`; um job já em
   execução não é interrompido, então o handler confere se o timer ainda faz sentido.
 - **`lastError` é texto para a equipe**: a mensagem do erro do handler não pode carregar dado pessoal.
 - **`transaction` é `unknown` de propósito** (o contrato não conhece ORM); o módulo Postgres valida.

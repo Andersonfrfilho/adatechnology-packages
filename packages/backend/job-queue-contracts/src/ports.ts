@@ -38,12 +38,20 @@ export interface JobQueuePort {
   retry(params: RetryJobParams): Promise<JobRecord>
 }
 
-/**
- * Executa o timer. Deve ser idempotente e reler o estado do domínio ao rodar (o job pode ter
- * ficado obsoleto). Lançar `PermanentJobError` = não repetir; qualquer outro erro = repetir.
- */
-export type JobHandler = (job: JobRecord) => Promise<void>
+export type JobExecution = {
+  readonly job: JobRecord
+  /** Abortado quando o handler estoura `handlerTimeoutMs`; handlers longos devem respeitá-lo. */
+  readonly signal: AbortSignal
+}
 
+/**
+ * Executa o timer. A entrega é **pelo menos uma vez**: o handler deve ser idempotente e reler o
+ * estado do domínio ao rodar (o job pode ter ficado obsoleto ou rodar de novo após lease vencido ou
+ * timeout). Lançar `PermanentJobError` = não repetir; qualquer outro erro = repetir.
+ */
+export type JobHandler = (execution: JobExecution) => Promise<void>
+
+/** Hooks rodam DEPOIS de o estado ser gravado, no máximo uma vez: se o processo morrer entre o commit e o hook, ele se perde. Alerta confiável = reconciliar por `listFailed`. */
 export interface JobQueueHooks {
   /** Job foi para `failed` (tentativas esgotadas, erro permanente ou tipo sem handler): hora de alertar a equipe. */
   onExhausted?(job: JobRecord, error: Error): void | Promise<void>

@@ -9,6 +9,7 @@ import {
   JobStatus,
   PermanentJobError,
   isPermanentJobError,
+  validatePageLimit,
   validateScheduleParams,
   type ScheduleJobParams,
 } from './index'
@@ -40,6 +41,16 @@ describe('validateScheduleParams', () => {
     ['payload com NaN', { payload: { n: Number.NaN } }],
   ] as const)('rejeita %s', (_label, override) => {
     expect(() => validateScheduleParams({ ...valid, ...override } as ScheduleJobParams)).toThrow(InvalidJobParamsError)
+  })
+})
+
+describe('validatePageLimit', () => {
+  it('aceita 1..500 e recusa o resto', () => {
+    expect(() => validatePageLimit(1)).not.toThrow()
+    expect(() => validatePageLimit(500)).not.toThrow()
+    for (const bad of [0, 501, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => validatePageLimit(bad)).toThrow(InvalidJobParamsError)
+    }
   })
 })
 

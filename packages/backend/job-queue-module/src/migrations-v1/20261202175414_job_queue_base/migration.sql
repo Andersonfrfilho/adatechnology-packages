@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS "job_queue"."jobs" (
 	"next_run_at" timestamp with time zone NOT NULL,
 	"lease_until" timestamp with time zone,
 	"attempts" integer DEFAULT 0 NOT NULL,
+	"claim_count" integer DEFAULT 0 NOT NULL,
 	"max_attempts" integer DEFAULT 5 NOT NULL,
 	"reference_type" varchar(64) NOT NULL,
 	"reference_id" varchar(128) NOT NULL,
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "job_queue"."jobs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "jobs_status_check" CHECK ("job_queue"."jobs"."status" IN ('pending', 'running', 'done', 'failed', 'cancelled')),
+	CONSTRAINT "jobs_running_lease_check" CHECK ("job_queue"."jobs"."status" <> 'running' OR "job_queue"."jobs"."lease_until" IS NOT NULL),
 	CONSTRAINT "jobs_attempts_check" CHECK ("job_queue"."jobs"."attempts" >= 0),
 	CONSTRAINT "jobs_max_attempts_check" CHECK ("job_queue"."jobs"."max_attempts" >= 1)
 );

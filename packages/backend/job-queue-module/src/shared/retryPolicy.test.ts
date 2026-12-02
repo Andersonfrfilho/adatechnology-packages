@@ -17,6 +17,12 @@ describe('computeBackoffSeconds', () => {
     ])
   })
 
+  it('o teto vale depois do jitter', () => {
+    expect(
+      computeBackoffSeconds({ attempts: 10, backoff: { ...noJitter, jitterRatio: 0.5, random: () => 0.999999 } }),
+    ).toBe(100)
+  })
+
   it('aplica jitter dentro da faixa', () => {
     const low = computeBackoffSeconds({ attempts: 1, backoff: { ...noJitter, jitterRatio: 0.5, random: () => 0 } })
     const high = computeBackoffSeconds({

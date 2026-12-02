@@ -1,5 +1,5 @@
 {
-  "id": "898fbf53-c189-4531-a3bc-bbec508ee7e6",
+  "id": "809061f0-20bd-432d-9a54-ad1458009d57",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -48,6 +48,13 @@
         },
         "attempts": {
           "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "claim_count": {
+          "name": "claim_count",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -239,6 +246,10 @@
         "jobs_status_check": {
           "name": "jobs_status_check",
           "value": "\"job_queue\".\"jobs\".\"status\" IN ('pending', 'running', 'done', 'failed', 'cancelled')"
+        },
+        "jobs_running_lease_check": {
+          "name": "jobs_running_lease_check",
+          "value": "\"job_queue\".\"jobs\".\"status\" <> 'running' OR \"job_queue\".\"jobs\".\"lease_until\" IS NOT NULL"
         },
         "jobs_attempts_check": {
           "name": "jobs_attempts_check",

@@ -9,15 +9,16 @@ Implementação Postgres da `JobQueuePort` (contratos em `@adatechnology/job-que
 | `schema/schema.ts` | `pgSchema('job_queue')`, tabela `jobs`; varchar + CHECK, nunca ENUM |
 | `migrations/` + `migrations-v1/` | mesmo SQL em dois formatos (journal 0.x e pastas 1.x); `migrations.test.ts` cobra igualdade byte a byte |
 | `postgres/PostgresJobQueue.ts` | `schedule`/`cancel`/`reschedule`/`list`/`retry`; só `db.execute(sql)`, funciona com qualquer driver |
-| `postgres/JobWorker.ts` | claim `FOR UPDATE SKIP LOCKED` + lease, heartbeat, backoff, abandonados, purge, stop gracioso |
+| `postgres/claim.ts` | `claimDueJobs`: `FOR UPDATE SKIP LOCKED` + lease; `running` vencido só volta se `attempts < max_attempts` |
+| `postgres/JobWorker.ts` | pool de concorrência, timeout de handler com `AbortSignal`, heartbeat, backoff, abandonados, purge em lotes, stop gracioso |
 | `shared/retryPolicy.ts` | backoff e decisão de falha (pura; compartilhada com a fila em memória) |
 | `testing/index.ts` | `createInMemoryJobQueue` + `createFakeClock` (subpath `./testing`) |
 
 ## Invariantes
 
-- Todo instante vem do `ClockPort`, passado como parâmetro (`::timestamptz`), nunca `now()` do banco —
-  é o que permite testar lease e backoff com relógio falso.
-- Conclusão e falha só atualizam `WHERE status = 'running' AND attempts = <tentativa reivindicada>`:
+- Lease, heartbeat e retomada usam o `now()` do banco; o `ClockPort` só calcula `runAt`/backoff, vencimento (`next_run_at`),
+  `finished_at` e retenção (passado como `::timestamptz`).
+- Conclusão, falha e heartbeat só atualizam `WHERE status = 'running' AND claim_count = <token da reivindicação>` (nunca zera; `attempts` zera no retry):
   worker que perdeu o lease não sobrescreve o que outro fez.
 - `schedule`/`cancelByReference`/`reschedule` aceitam `{ transaction }` (o `tx` do Drizzle do host).
 - **Ao gerar migration nova com `db:generate`, crie a pasta v1 correspondente** (`<when UTC>_<nome sem índice>/migration.sql`).

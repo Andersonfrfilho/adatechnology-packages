@@ -6,16 +6,16 @@ import {
   InvalidJobParamsError,
   JobNotFoundError,
   JobNotRetryableError,
+  validatePageLimit,
   validateScheduleParams,
 } from '@adatechnology/job-queue-contracts'
-import type { ClockPort, JobQueuePort, JobRecord } from '@adatechnology/job-queue-contracts'
+import type { ClockPort, JobQueuePort, JobRecord, ScheduleJobParams } from '@adatechnology/job-queue-contracts'
 import { sql } from 'drizzle-orm'
 
 import type { JobQueueDatabase, JobQueueExecutor } from '../database.types'
 import { DEFAULT_MAX_ATTEMPTS } from '../shared/retryPolicy'
 import { JOB_COLUMNS, rowsOf, timestamp, toJobRecord, type JobRow } from './jobRows'
 
-const MAX_PAGE_SIZE = 100
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type PostgresJobQueueParams = {
@@ -40,18 +40,40 @@ function encodeCursor(job: JobRecord): string {
 function decodeCursor(cursor: string): { readonly finishedAt: Date; readonly id: string } {
   const [millis, id] = Buffer.from(cursor, 'base64url').toString('utf8').split(':')
   const finishedAt = new Date(Number(millis))
-  if (!id || Number.isNaN(finishedAt.getTime())) throw new InvalidJobParamsError('cursor inválido')
+  if (!id || !UUID_PATTERN.test(id) || Number.isNaN(finishedAt.getTime()))
+    throw new InvalidJobParamsError('cursor inválido')
   return { finishedAt, id }
 }
 
 export function createPostgresJobQueue(params: PostgresJobQueueParams): JobQueuePort {
   const { db, clock } = params
 
-  async function selectByKey(executor: JobQueueExecutor, idempotencyKey: string): Promise<JobRecord> {
+  async function selectByKey(executor: JobQueueExecutor, idempotencyKey: string): Promise<JobRecord | undefined> {
     const result = await executor.execute(
       sql`SELECT ${JOB_COLUMNS} FROM job_queue.jobs WHERE idempotency_key = ${idempotencyKey}`,
     )
-    return toJobRecord(rowsOf<JobRow>(result)[0] as JobRow)
+    const row = rowsOf<JobRow>(result)[0]
+    return row ? toJobRecord(row) : undefined
+  }
+
+  async function insertIfAbsent(
+    executor: JobQueueExecutor,
+    scheduleParams: ScheduleJobParams,
+    now: Date,
+  ): Promise<JobRecord | undefined> {
+    const result = await executor.execute(sql`
+      INSERT INTO job_queue.jobs
+        (kind, run_at, next_run_at, max_attempts, reference_type, reference_id, owner_ref, payload,
+         idempotency_key, created_at, updated_at)
+      VALUES (${scheduleParams.kind}, ${timestamp(scheduleParams.runAt)}, ${timestamp(scheduleParams.runAt)},
+              ${scheduleParams.maxAttempts ?? DEFAULT_MAX_ATTEMPTS}::int, ${scheduleParams.reference.type},
+              ${scheduleParams.reference.id}, ${scheduleParams.ownerRef ?? null},
+              ${JSON.stringify(scheduleParams.payload ?? {})}::jsonb, ${scheduleParams.idempotencyKey},
+              ${timestamp(now)}, ${timestamp(now)})
+      ON CONFLICT (idempotency_key) DO NOTHING
+      RETURNING ${JOB_COLUMNS}`)
+    const inserted = rowsOf<JobRow>(result)[0]
+    return inserted ? toJobRecord(inserted) : undefined
   }
 
   return {
@@ -59,21 +81,17 @@ export function createPostgresJobQueue(params: PostgresJobQueueParams): JobQueue
       validateScheduleParams(scheduleParams)
       const executor = resolveExecutor(db, options?.transaction)
       const now = clock.now()
-      const result = await executor.execute(sql`
-        INSERT INTO job_queue.jobs
-          (kind, run_at, next_run_at, max_attempts, reference_type, reference_id, owner_ref, payload,
-           idempotency_key, created_at, updated_at)
-        VALUES (${scheduleParams.kind}, ${timestamp(scheduleParams.runAt)}, ${timestamp(scheduleParams.runAt)},
-                ${scheduleParams.maxAttempts ?? DEFAULT_MAX_ATTEMPTS}::int, ${scheduleParams.reference.type},
-                ${scheduleParams.reference.id}, ${scheduleParams.ownerRef ?? null},
-                ${JSON.stringify(scheduleParams.payload ?? {})}::jsonb, ${scheduleParams.idempotencyKey},
-                ${timestamp(now)}, ${timestamp(now)})
-        ON CONFLICT (idempotency_key) DO NOTHING
-        RETURNING ${JOB_COLUMNS}`)
-      const inserted = rowsOf<JobRow>(result)[0]
-      if (!inserted) return selectByKey(executor, scheduleParams.idempotencyKey)
-      if (options?.transaction === undefined && scheduleParams.runAt <= now) params.onDueJobScheduled?.()
-      return toJobRecord(inserted)
+      const inserted = await insertIfAbsent(executor, scheduleParams, now)
+      if (inserted) {
+        if (options?.transaction === undefined && scheduleParams.runAt <= now) params.onDueJobScheduled?.()
+        return inserted
+      }
+      // Conflito: devolve o existente. Se a limpeza de retenção o apagou entre o INSERT e o SELECT, tenta de novo uma vez.
+      const existing = await selectByKey(executor, scheduleParams.idempotencyKey)
+      if (existing) return existing
+      const retried = await insertIfAbsent(executor, scheduleParams, now)
+      if (retried) return retried
+      throw new JobNotFoundError(scheduleParams.idempotencyKey)
     },
 
     async cancelByReference({ reference, kinds }, options) {
@@ -106,7 +124,9 @@ export function createPostgresJobQueue(params: PostgresJobQueueParams): JobQueue
         WHERE idempotency_key = ${idempotencyKey} AND status = 'pending'
         RETURNING ${JOB_COLUMNS}`)
       const row = rowsOf<JobRow>(result)[0]
-      return row ? toJobRecord(row) : undefined
+      if (!row) return undefined
+      if (options?.transaction === undefined && runAt <= clock.now()) params.onDueJobScheduled?.()
+      return toJobRecord(row)
     },
 
     async listByReference(reference) {
@@ -118,7 +138,8 @@ export function createPostgresJobQueue(params: PostgresJobQueueParams): JobQueue
     },
 
     async listFailed({ ownerRef, limit, cursor }) {
-      const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(limit)))
+      validatePageLimit(limit)
+      const pageSize = limit
       const ownerFilter = ownerRef === undefined ? sql`` : sql`AND owner_ref = ${ownerRef}`
       let cursorFilter = sql``
       if (cursor !== undefined) {
