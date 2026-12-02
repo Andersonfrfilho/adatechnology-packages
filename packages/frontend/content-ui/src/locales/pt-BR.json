@@ -169,5 +169,11 @@
   "emojiNature": "Natureza",
   "emojiTravel": "Lugares",
   "emojiObjects": "Objetos",
-  "emojiSymbols": "Símbolos"
+  "emojiSymbols": "Símbolos",
+  "imageOpen": "Ampliar foto {n} de {total}",
+  "imageViewer": "Visualizador de fotos",
+  "imagePosition": "Foto {n} de {total}",
+  "imageCounter": "{n} / {total}",
+  "imagePrevious": "Foto anterior",
+  "imageNext": "Próxima foto"
 }

@@ -93,6 +93,17 @@ export function useContentText(): ContentText {
   )
 }
 
+/** Para peças de leitura que também funcionam fora do provider: cai no idioma padrão. */
+export function useOptionalContentText(): ContentText {
+  const value = useContext(ContentContext)
+  const locale = value?.locale ?? DEFAULT_CONTENT_LOCALE
+  const messages = value?.messages ?? resolveContentMessages(locale)
+  return useMemo(
+    () => ({ messages, locale, format: (key, values) => interpolate(messages[key], values) }),
+    [messages, locale],
+  )
+}
+
 export function useRenderLink(): RenderLink {
   return useContentContext().renderLink
 }

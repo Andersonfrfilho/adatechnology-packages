@@ -200,3 +200,30 @@ describe('PostEditor: pontos de customização', () => {
     expect(html).toContain('Markdown:')
   })
 })
+
+describe('MarkdownContent com fotos', () => {
+  const markdown = [
+    '![a](https://x.com/a.jpg "Legenda A")',
+    '![b](https://x.com/b.jpg) ![c](https://x.com/c.jpg)',
+  ].join('\n\n')
+
+  it('desenha figura e galeria com botões numerados na mesma sequência', () => {
+    const html = renderToStaticMarkup(<MarkdownContent markdown={markdown} />)
+    expect(html).toContain('class="adc-figure"')
+    expect(html).toContain('class="adc-gallery" data-count="2"')
+    expect(html).toContain('type="button"')
+    expect(html).toContain('Ampliar foto 1 de 3: a')
+    expect(html).toContain('Ampliar foto 3 de 3: c')
+    expect(html).toContain('loading="lazy"')
+    expect(html).not.toContain('role="dialog"')
+  })
+
+  it('usa o idioma do provider no rótulo do botão', () => {
+    const html = renderToStaticMarkup(
+      <ContentProvider locale="en">
+        <MarkdownContent markdown={markdown} />
+      </ContentProvider>,
+    )
+    expect(html).toContain('Enlarge photo 1 of 3: a')
+  })
+})
