@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/holidays",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Brazilian national holidays and business-day arithmetic (isomorphic, zero dependencies, pure functions)",
   "license": "MIT",
   "publishConfig": {

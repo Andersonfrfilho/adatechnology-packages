@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/job-queue-module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Durable job timers on PostgreSQL — idempotent by key, atomic with the host transaction, SKIP LOCKED + lease worker, backoff, manual retry",
   "publishConfig": {

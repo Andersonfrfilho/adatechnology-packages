@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/job-queue-contracts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Types, ports and typed errors for durable job timers (contracts only — no runtime behavior beyond parameter validation)",
   "license": "MIT",
   "publishConfig": {
