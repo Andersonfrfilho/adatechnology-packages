@@ -2,9 +2,30 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-export { POST_STATUS, POST_STATUSES, isPostStatus, RECURRENCE_FREQUENCY, RECURRENCE_FREQUENCIES } from './content.types'
+export {
+  POST_STATUS,
+  POST_STATUSES,
+  isPostStatus,
+  POST_ORIGIN,
+  POST_ORIGINS,
+  COMMUNITY_MODERATION,
+  COMMUNITY_MODERATIONS,
+  COMMUNITY_REVISION_STATE,
+  DEFAULT_CONTENT_SETTINGS,
+  RECURRENCE_FREQUENCY,
+  RECURRENCE_FREQUENCIES,
+} from './content.types'
 export type {
   PostStatus,
+  PostOrigin,
+  CommunityModeration,
+  CommunityRevision,
+  CommunityRevisionState,
+  CommunityPost,
+  CommunityPostStatus,
+  ContentSettings,
+  BulkModerationResult,
+  PostReport,
   Post,
   PostSummary,
   PublicPost,
@@ -31,6 +52,15 @@ export {
   PostNotPublishedError,
   RepublishDateInFutureError,
   RecurrenceNotFoundError,
+  CommunityUnauthenticatedError,
+  CommunityAuthorNotEligibleError,
+  CommunityDailyLimitError,
+  CommunityTermsRequiredError,
+  CommunityTooManyImagesError,
+  CommunityImageNotAllowedError,
+  InvalidPostTransitionError,
+  CommunityPostReadOnlyError,
+  ReportNotFoundError,
 } from './errors'
 export type { ContentErrorCode, InvalidImageReason } from './errors'
 
@@ -50,6 +80,18 @@ export {
   republishPostSchema,
   createRecurrenceSchema,
   updateRecurrenceSchema,
+  POST_ORIGIN_FILTERS,
+  BULK_MODERATION_ACTIONS,
+  communityDisplayNameSchema,
+  createCommunityPostSchema,
+  updateCommunityPostSchema,
+  submitCommunityPostSchema,
+  rejectPostSchema,
+  unpublishCommunityPostSchema,
+  bulkModerationSchema,
+  contentSettingsSchema,
+  createPostReportSchema,
+  communityRevisionSchema,
 } from './schemas'
 export type {
   PostSortField,
@@ -63,6 +105,16 @@ export type {
   RepublishPostInput,
   CreateRecurrenceInput,
   UpdateRecurrenceInput,
+  PostOriginFilter,
+  BulkModerationAction,
+  CreateCommunityPostInput,
+  UpdateCommunityPostInput,
+  SubmitCommunityPostInput,
+  RejectPostInput,
+  UnpublishCommunityPostInput,
+  BulkModerationInput,
+  ContentSettingsInput,
+  CreatePostReportInput,
 } from './schemas'
 
 export { POST_EVENT, DEFAULT_ADMIN_SCOPES, DEFAULT_PUBLIC_CACHE_CONTROL } from './providers'
@@ -74,6 +126,15 @@ export type {
   PostEventType,
   PostChangedEvent,
   ContentHooks,
+  CommunityAuthorPort,
+  CommunityAuthorIdentity,
+  CommunityEligibility,
+  CommunitySubmissionKind,
+  CommunityPostSubmittedEvent,
+  CommunityReviewDecision,
+  CommunityReviewTarget,
+  CommunityPostReviewedEvent,
+  PostReportedEvent,
   ContentFeedConfig,
   ContentModuleConfig,
 } from './providers'
@@ -114,6 +175,7 @@ export {
 export type { MarkdownRenderOptions } from './markdown/renderHtml'
 export { markdownToPlainText, documentToPlainText, inlineToPlainText } from './markdown/plainText'
 export { sanitizeLinkUrl, sanitizeImageUrl, isAbsoluteHttpUrl } from './markdown/sanitizeUrl'
+export { collectImageSources } from './markdown/collectImageSources'
 export { createHeadingIdGenerator } from './markdown/headingIds'
 export type {
   MarkdownBlock,

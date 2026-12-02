@@ -3,9 +3,13 @@
  */
 
 import {
+  communityRevisionSchema,
+  POST_ORIGIN,
   POST_STATUS,
+  type CommunityRevision,
   type Pagination,
   type Post,
+  type PostOrigin,
   type PostStatus,
   type PostSummary,
   type PublicPost,
@@ -20,7 +24,14 @@ export function effectiveStatus(row: PostRow, now: Date): PostStatus {
   return row.status as PostStatus
 }
 
-export function toPostSummary(row: PostRow, now: Date): PostSummary {
+// A coluna é jsonb livre: forma inválida vira ausência em vez de derrubar a listagem inteira.
+export function readPendingRevision(row: PostRow): CommunityRevision | null {
+  if (row.pendingRevision === null || row.pendingRevision === undefined) return null
+  const parsed = communityRevisionSchema.safeParse(row.pendingRevision)
+  return parsed.success ? parsed.data : null
+}
+
+export function toPostSummary(row: PostRow, now: Date, openReportCount = 0): PostSummary {
   return {
     id: row.id,
     companyId: row.companyId,
@@ -42,11 +53,25 @@ export function toPostSummary(row: PostRow, now: Date): PostSummary {
     readingTimeMinutes: row.readingTimeMinutes,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    origin: row.origin as PostOrigin,
+    authorAccountId: row.authorAccountId,
+    authorDisplayName: row.authorDisplayName,
+    authorReferenceMonth: row.authorReferenceMonth,
+    reviewNote: row.reviewNote,
+    termsAcceptedAt: row.termsAcceptedAt?.toISOString() ?? null,
+    submittedAt: row.submittedAt?.toISOString() ?? null,
+    pendingRevision: readPendingRevision(row),
+    openReportCount,
   }
 }
 
-export function toPost(row: PostRow, now: Date): Post {
-  return { ...toPostSummary(row, now), body: row.body }
+export function toPost(row: PostRow, now: Date, openReportCount = 0): Post {
+  return { ...toPostSummary(row, now, openReportCount), body: row.body }
+}
+
+function toCommunityAuthor(row: PostRow): PublicPostSummary['communityAuthor'] {
+  if (row.origin !== POST_ORIGIN.COMMUNITY) return null
+  return { displayName: row.authorDisplayName ?? '', referenceMonth: row.authorReferenceMonth }
 }
 
 /** Só chamado sobre linha que passou pela condição pública — `publishedAt` existe. */
@@ -68,6 +93,8 @@ export function toPublicPostSummary(row: PostRow): PublicPostSummary {
     seoDescription: row.seoDescription,
     canonicalUrl: row.canonicalUrl,
     readingTimeMinutes: row.readingTimeMinutes,
+    origin: row.origin as PostOrigin,
+    communityAuthor: toCommunityAuthor(row),
   }
 }
 

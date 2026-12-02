@@ -11,6 +11,8 @@ export class ContentError extends Error {
     public readonly statusCode: number,
     public readonly code: string,
     public readonly details?: Record<string, unknown>,
+    /** Vai na resposta HTTP (`details` não vai): só valores que o cliente pode ver, nunca ids de conta. */
+    public readonly publicDetails?: Record<string, unknown>,
   ) {
     super(message)
     this.name = 'ContentError'
@@ -29,6 +31,15 @@ export const CONTENT_ERROR_CODES = {
   NOT_PUBLISHED: 'CONTENT_NOT_PUBLISHED',
   REPUBLISH_DATE_IN_FUTURE: 'CONTENT_REPUBLISH_DATE_IN_FUTURE',
   RECURRENCE_NOT_FOUND: 'CONTENT_RECURRENCE_NOT_FOUND',
+  COMMUNITY_UNAUTHENTICATED: 'CONTENT_COMMUNITY_UNAUTHENTICATED',
+  COMMUNITY_AUTHOR_NOT_ELIGIBLE: 'CONTENT_COMMUNITY_AUTHOR_NOT_ELIGIBLE',
+  COMMUNITY_DAILY_LIMIT: 'CONTENT_COMMUNITY_DAILY_LIMIT',
+  COMMUNITY_TERMS_REQUIRED: 'CONTENT_COMMUNITY_TERMS_REQUIRED',
+  COMMUNITY_TOO_MANY_IMAGES: 'CONTENT_COMMUNITY_TOO_MANY_IMAGES',
+  COMMUNITY_IMAGE_NOT_ALLOWED: 'CONTENT_COMMUNITY_IMAGE_NOT_ALLOWED',
+  INVALID_TRANSITION: 'CONTENT_INVALID_TRANSITION',
+  COMMUNITY_POST_READ_ONLY: 'CONTENT_COMMUNITY_POST_READ_ONLY',
+  REPORT_NOT_FOUND: 'CONTENT_REPORT_NOT_FOUND',
 } as const
 export type ContentErrorCode = (typeof CONTENT_ERROR_CODES)[keyof typeof CONTENT_ERROR_CODES]
 
@@ -114,5 +125,77 @@ export class RepublishDateInFutureError extends ContentError {
 export class RecurrenceNotFoundError extends ContentError {
   constructor(public readonly reference: string) {
     super('Recorrência não encontrada.', 404, CONTENT_ERROR_CODES.RECURRENCE_NOT_FOUND, { reference })
+  }
+}
+
+export class CommunityUnauthenticatedError extends ContentError {
+  constructor() {
+    super('Entre na sua conta para continuar.', 401, CONTENT_ERROR_CODES.COMMUNITY_UNAUTHENTICATED)
+  }
+}
+
+export class CommunityAuthorNotEligibleError extends ContentError {
+  constructor() {
+    super('Sua conta ainda não pode publicar na comunidade.', 403, CONTENT_ERROR_CODES.COMMUNITY_AUTHOR_NOT_ELIGIBLE)
+  }
+}
+
+export class CommunityDailyLimitError extends ContentError {
+  constructor(
+    public readonly limit: number,
+    public readonly retryAfterSeconds: number,
+  ) {
+    super('Limite de posts nas últimas 24 horas atingido.', 429, CONTENT_ERROR_CODES.COMMUNITY_DAILY_LIMIT, undefined, {
+      limit,
+      retryAfterSeconds,
+    })
+  }
+}
+
+export class CommunityTermsRequiredError extends ContentError {
+  constructor() {
+    super('Aceite os termos para enviar o post.', 422, CONTENT_ERROR_CODES.COMMUNITY_TERMS_REQUIRED)
+  }
+}
+
+export class CommunityTooManyImagesError extends ContentError {
+  constructor(public readonly max: number) {
+    super('O post tem mais fotos do que o permitido.', 422, CONTENT_ERROR_CODES.COMMUNITY_TOO_MANY_IMAGES, undefined, {
+      max,
+    })
+  }
+}
+
+/** Só foto enviada pela própria conta, pelo módulo, entra no corpo: URL externa seria rastreador ou conteúdo sem moderação. */
+export class CommunityImageNotAllowedError extends ContentError {
+  constructor() {
+    super('Use apenas fotos enviadas por você neste site.', 422, CONTENT_ERROR_CODES.COMMUNITY_IMAGE_NOT_ALLOWED)
+  }
+}
+
+export class InvalidPostTransitionError extends ContentError {
+  constructor(
+    public readonly from: string,
+    public readonly action: string,
+  ) {
+    super('Esta ação não é possível no estado atual do post.', 409, CONTENT_ERROR_CODES.INVALID_TRANSITION, undefined, {
+      from,
+      action,
+    })
+  }
+}
+
+/** A equipe modera post da comunidade, não o reescreve: editar, agendar ou virar modelo é recusado. */
+export class CommunityPostReadOnlyError extends ContentError {
+  constructor(public readonly postId: string) {
+    super('Post da comunidade só pode ser moderado, não editado.', 409, CONTENT_ERROR_CODES.COMMUNITY_POST_READ_ONLY, {
+      postId,
+    })
+  }
+}
+
+export class ReportNotFoundError extends ContentError {
+  constructor(public readonly reference: string) {
+    super('Denúncia não encontrada.', 404, CONTENT_ERROR_CODES.REPORT_NOT_FOUND, { reference })
   }
 }

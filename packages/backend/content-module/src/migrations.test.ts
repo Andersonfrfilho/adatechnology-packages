@@ -27,4 +27,11 @@ describe('migrations', () => {
       .join('\n')
     for (const match of sql.matchAll(/(?:TABLE|INDEX "[^"]+" ON) ("[^"]+")\./g)) expect(match[1]).toBe('"content"')
   })
+
+  it('0002 é aditiva: alarga status por SET DATA TYPE e nunca derruba nem recria coluna ou tabela', () => {
+    const sql = readFileSync(join(folder, '0002_community.sql'), 'utf8')
+    expect(sql).toContain('ALTER COLUMN "status" SET DATA TYPE varchar(16)')
+    expect(sql).not.toMatch(/DROP\s+(TABLE|COLUMN|INDEX)/i)
+    expect(sql).not.toMatch(/\bCHECK\b|CREATE TYPE/i)
+  })
 })

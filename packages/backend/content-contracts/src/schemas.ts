@@ -7,7 +7,15 @@
 
 import { z } from 'zod'
 
-import { POST_STATUSES, RECURRENCE_FREQUENCIES, type PostStatus, type RecurrenceFrequency } from './content.types'
+import {
+  COMMUNITY_MODERATIONS,
+  COMMUNITY_REVISION_STATE,
+  POST_STATUSES,
+  RECURRENCE_FREQUENCIES,
+  type CommunityModeration,
+  type PostStatus,
+  type RecurrenceFrequency,
+} from './content.types'
 import { isValidSlug, SLUG_MAX_LENGTH } from './slugify'
 import { TAG_MAX_LENGTH, TAGS_MAX_COUNT } from './tags'
 
@@ -23,7 +31,19 @@ export const POST_LIMITS = {
   SEARCH: 120,
   ADMIN_PAGE_SIZE: 100,
   PUBLIC_PAGE_SIZE: 50,
+  DISPLAY_NAME_MIN: 2,
+  DISPLAY_NAME_MAX: 40,
+  REVIEW_NOTE: 500,
+  REPORT_REASON_MIN: 3,
+  REPORT_REASON_MAX: 300,
+  BULK_IDS: 100,
 } as const
+
+export const POST_ORIGIN_FILTERS = ['staff', 'community', 'all'] as const
+export type PostOriginFilter = (typeof POST_ORIGIN_FILTERS)[number]
+
+/** Padrão `staff`: quem já consome a lista continua vendo exatamente o que via antes da comunidade. */
+const originFilterSchema = z.enum(POST_ORIGIN_FILTERS).default('staff')
 
 export const slugSchema = z
   .string()
@@ -96,6 +116,7 @@ export const listPostsQuerySchema = z.object({
     .union([z.boolean(), z.enum(['true', 'false'])])
     .transform((value) => value === true || value === 'true')
     .optional(),
+  origin: originFilterSchema,
 })
 export type ListPostsQuery = z.output<typeof listPostsQuerySchema>
 
@@ -103,6 +124,7 @@ export const listPublishedPostsQuerySchema = z.object({
   page: pageSchema,
   pageSize: z.coerce.number().int().min(1).max(POST_LIMITS.PUBLIC_PAGE_SIZE).default(10),
   tag: z.string().trim().min(1).max(TAG_MAX_LENGTH).optional(),
+  origin: originFilterSchema,
 })
 export type ListPublishedPostsQuery = z.output<typeof listPublishedPostsQuerySchema>
 
@@ -137,3 +159,73 @@ export const updateRecurrenceSchema = z
   .object({ isActive: z.boolean().optional(), nextRunAt: isoInstant.optional() })
   .strict()
 export type UpdateRecurrenceInput = z.input<typeof updateRecurrenceSchema>
+
+/** Nome exibido no post: sem contato nem link, que expõem o hóspede e viram spam. */
+export const communityDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(POST_LIMITS.DISPLAY_NAME_MIN)
+  .max(POST_LIMITS.DISPLAY_NAME_MAX)
+  .refine((value) => !value.includes('@') && !/\d{5,}/.test(value) && !/http/i.test(value), {
+    message: 'O nome não pode ter e-mail, telefone ou endereço de site.',
+  })
+
+const communityFieldsSchema = z.object({
+  title: z.string().trim().min(1).max(POST_LIMITS.TITLE),
+  body: z.string().max(POST_LIMITS.BODY),
+  excerpt: optionalText(POST_LIMITS.EXCERPT),
+  displayName: communityDisplayNameSchema.optional(),
+})
+
+/** Sem capa, slug, tags nem status: a capa é a 1ª imagem do corpo e o resto é decisão da equipe. */
+export const createCommunityPostSchema = communityFieldsSchema.strict()
+export type CreateCommunityPostInput = z.input<typeof createCommunityPostSchema>
+
+export const updateCommunityPostSchema = communityFieldsSchema.partial().strict()
+export type UpdateCommunityPostInput = z.input<typeof updateCommunityPostSchema>
+
+export const submitCommunityPostSchema = z.object({ termsAccepted: z.boolean() }).strict()
+export type SubmitCommunityPostInput = z.input<typeof submitCommunityPostSchema>
+
+export const rejectPostSchema = z.object({ note: z.string().trim().min(1).max(POST_LIMITS.REVIEW_NOTE) }).strict()
+export type RejectPostInput = z.input<typeof rejectPostSchema>
+
+export const unpublishCommunityPostSchema = z
+  .object({ note: z.string().trim().min(1).max(POST_LIMITS.REVIEW_NOTE).optional() })
+  .strict()
+export type UnpublishCommunityPostInput = z.input<typeof unpublishCommunityPostSchema>
+
+export const BULK_MODERATION_ACTIONS = ['approve', 'reject', 'unpublish', 'archive'] as const
+export type BulkModerationAction = (typeof BULK_MODERATION_ACTIONS)[number]
+
+export const bulkModerationSchema = z
+  .object({
+    action: z.enum(BULK_MODERATION_ACTIONS),
+    ids: z.array(z.string().uuid()).min(1).max(POST_LIMITS.BULK_IDS),
+    note: z.string().trim().min(1).max(POST_LIMITS.REVIEW_NOTE).optional(),
+  })
+  .strict()
+export type BulkModerationInput = z.input<typeof bulkModerationSchema>
+
+export const contentSettingsSchema = z
+  .object({
+    communityModeration: z.enum(COMMUNITY_MODERATIONS as [CommunityModeration, ...CommunityModeration[]]),
+    communityDailyLimit: z.number().int().min(1).max(50),
+    maxImagesPerPost: z.number().int().min(1).max(30),
+  })
+  .strict()
+export type ContentSettingsInput = z.input<typeof contentSettingsSchema>
+
+export const createPostReportSchema = z
+  .object({ reason: z.string().trim().min(POST_LIMITS.REPORT_REASON_MIN).max(POST_LIMITS.REPORT_REASON_MAX) })
+  .strict()
+export type CreatePostReportInput = z.input<typeof createPostReportSchema>
+
+/** Lida do jsonb `pending_revision`: valida na leitura porque a coluna não tem forma garantida pelo banco. */
+export const communityRevisionSchema = z.object({
+  title: z.string(),
+  excerpt: z.string().nullable(),
+  body: z.string(),
+  state: z.enum([COMMUNITY_REVISION_STATE.PENDING, COMMUNITY_REVISION_STATE.REJECTED]),
+  submittedAt: z.string().datetime({ offset: true }),
+})

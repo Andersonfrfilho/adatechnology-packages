@@ -15,6 +15,10 @@ export const POST_STATUS = {
   SCHEDULED: 'scheduled',
   PUBLISHED: 'published',
   ARCHIVED: 'archived',
+  /** Post da comunidade enviado e aguardando a equipe (moderação `before`). */
+  PENDING_REVIEW: 'pending_review',
+  /** Post da comunidade recusado ou despublicado pela equipe; o autor pode editar e reenviar. */
+  REJECTED: 'rejected',
 } as const
 export type PostStatus = (typeof POST_STATUS)[keyof typeof POST_STATUS]
 
@@ -22,6 +26,29 @@ export const POST_STATUSES: readonly PostStatus[] = Object.values(POST_STATUS)
 
 export function isPostStatus(value: unknown): value is PostStatus {
   return typeof value === 'string' && (POST_STATUSES as readonly string[]).includes(value)
+}
+
+/** Quem escreveu: a equipe (painel) ou um hóspede/cliente (comunidade). */
+export const POST_ORIGIN = { STAFF: 'staff', COMMUNITY: 'community' } as const
+export type PostOrigin = (typeof POST_ORIGIN)[keyof typeof POST_ORIGIN]
+export const POST_ORIGINS: readonly PostOrigin[] = Object.values(POST_ORIGIN)
+
+/** `before`: o post só vai ao ar depois de aprovado. `after`: vai ao ar no envio e a equipe modera depois. */
+export const COMMUNITY_MODERATION = { BEFORE: 'before', AFTER: 'after' } as const
+export type CommunityModeration = (typeof COMMUNITY_MODERATION)[keyof typeof COMMUNITY_MODERATION]
+export const COMMUNITY_MODERATIONS: readonly CommunityModeration[] = Object.values(COMMUNITY_MODERATION)
+
+export const COMMUNITY_REVISION_STATE = { PENDING: 'pending', REJECTED: 'rejected' } as const
+export type CommunityRevisionState = (typeof COMMUNITY_REVISION_STATE)[keyof typeof COMMUNITY_REVISION_STATE]
+
+/** Edição de um post da comunidade já publicado: fica à parte até a aprovação e o texto no ar continua o anterior. */
+export type CommunityRevision = {
+  readonly title: string
+  readonly excerpt: string | null
+  readonly body: string
+  readonly state: CommunityRevisionState
+  /** ISO 8601. */
+  readonly submittedAt: string
 }
 
 /** Visão do painel: tudo, inclusive rascunho e campos de operação. */
@@ -52,6 +79,17 @@ export type Post = {
   readonly readingTimeMinutes: number
   readonly createdAt: string
   readonly updatedAt: string
+  readonly origin: PostOrigin
+  /** Só post da comunidade; `null` na equipe. Identificador opaco da conta do autor no host. */
+  readonly authorAccountId: string | null
+  readonly authorDisplayName: string | null
+  /** `YYYY-MM`: mês da estadia/compra que habilitou o autor, no primeiro envio. */
+  readonly authorReferenceMonth: string | null
+  readonly reviewNote: string | null
+  readonly termsAcceptedAt: string | null
+  readonly submittedAt: string | null
+  readonly pendingRevision: CommunityRevision | null
+  readonly openReportCount: number
 }
 
 /** Item de listagem do painel: sem o corpo, que pode ter dezenas de KB por post. */
@@ -81,6 +119,9 @@ export type PublicPost = {
   readonly seoDescription: string | null
   readonly canonicalUrl: string | null
   readonly readingTimeMinutes: number
+  readonly origin: PostOrigin
+  /** Só post da comunidade. Nunca expõe a conta do autor, a nota da equipe nem revisão pendente. */
+  readonly communityAuthor: { readonly displayName: string; readonly referenceMonth: string | null } | null
 }
 
 export type PublicPostSummary = Omit<PublicPost, 'body'>
@@ -109,6 +150,59 @@ export type PostCounts = {
   readonly draft: number
   readonly archived: number
   readonly templates: number
+  /** Post da comunidade esperando moderação, mais as revisões abertas de posts já publicados. */
+  readonly pendingReview: number
+  readonly rejected: number
+}
+
+/** Visão do próprio autor sobre o seu post da comunidade. Nunca inclui `archived` nem dados de operação. */
+export type CommunityPostStatus = 'draft' | 'pending_review' | 'published' | 'rejected'
+
+export type CommunityPost = {
+  readonly id: string
+  readonly shortId: string
+  readonly slug: string
+  readonly title: string
+  readonly excerpt: string | null
+  readonly body: string
+  readonly coverImageUrl: string | null
+  readonly status: CommunityPostStatus
+  readonly displayName: string
+  readonly reviewNote: string | null
+  readonly pendingRevision: CommunityRevision | null
+  readonly publishedAt: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+export type ContentSettings = {
+  readonly communityModeration: CommunityModeration
+  /** Posts novos por conta numa janela móvel de 24 h. */
+  readonly communityDailyLimit: number
+  /** Fotos por post da comunidade. */
+  readonly maxImagesPerPost: number
+}
+
+/** Sem linha em `content_settings`, a empresa usa este padrão. */
+export const DEFAULT_CONTENT_SETTINGS: ContentSettings = {
+  communityModeration: COMMUNITY_MODERATION.BEFORE,
+  communityDailyLimit: 3,
+  maxImagesPerPost: 12,
+}
+
+export type BulkModerationResult = {
+  readonly succeeded: readonly string[]
+  readonly failed: readonly { readonly id: string; readonly code: string; readonly message: string }[]
+}
+
+/** Denúncia de leitor: sem IP e sem identidade de quem denunciou, de propósito. */
+export type PostReport = {
+  readonly id: string
+  readonly postId: string
+  readonly reason: string
+  readonly createdAt: string
+  readonly resolvedAt: string | null
+  readonly resolvedBy: string | null
 }
 
 export const RECURRENCE_FREQUENCY = { WEEKLY: 'weekly', MONTHLY: 'monthly' } as const

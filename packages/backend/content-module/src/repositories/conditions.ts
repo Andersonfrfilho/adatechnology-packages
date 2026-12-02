@@ -7,7 +7,7 @@
  */
 
 import { and, arrayContains, arrayOverlaps, eq, gt, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm'
-import { POST_STATUS, type PostStatus } from '@adatechnology/content-contracts'
+import { POST_ORIGIN, POST_STATUS, type PostOriginFilter, type PostStatus } from '@adatechnology/content-contracts'
 
 import { posts } from '../schema/schema'
 
@@ -19,8 +19,15 @@ export function postSlugCondition(params: { companyId: string; slug: string }): 
   return and(eq(posts.companyId, params.companyId), eq(posts.slug, params.slug)) as SQL
 }
 
+/** Ausente = `staff`: quem não conhece a comunidade continua vendo só o que já via. */
+export function postOriginCondition(origin: PostOriginFilter | undefined): SQL | undefined {
+  const filter = origin ?? POST_ORIGIN.STAFF
+  return filter === 'all' ? undefined : eq(posts.origin, filter)
+}
+
 export function postAdminListCondition(params: {
   companyId: string
+  origin?: PostOriginFilter
   status?: PostStatus
   tags?: readonly string[]
   search?: string
@@ -29,6 +36,8 @@ export function postAdminListCondition(params: {
   now: Date
 }): SQL {
   const conditions: SQL[] = [eq(posts.companyId, params.companyId), templateCondition(params.isTemplate)]
+  const origin = postOriginCondition(params.origin)
+  if (origin) conditions.push(origin)
   if (params.status) conditions.push(statusCondition(params.status, params.now))
   if (params.tags?.length) conditions.push(arrayOverlaps(posts.tags, [...params.tags]))
   if (params.search) {
@@ -72,6 +81,16 @@ export function postPublicCondition(params: { companyId: string; now: Date; tag?
   ]
   if (params.tag) conditions.push(arrayContains(posts.tags, [params.tag]))
   return and(...conditions) as SQL
+}
+
+/** Lista pública: a condição de "no ar" (intocada) mais o filtro de origem. Por slug/id curto as duas origens abrem. */
+export function postPublicListCondition(params: {
+  companyId: string
+  now: Date
+  tag?: string
+  origin?: PostOriginFilter
+}): SQL {
+  return and(postPublicCondition(params), postOriginCondition(params.origin)) as SQL
 }
 
 export function postPublicSlugCondition(params: { companyId: string; slug: string; now: Date }): SQL {

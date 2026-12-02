@@ -7,7 +7,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { POST_STATUS, type TagCount } from '@adatechnology/content-contracts'
+import { COMMUNITY_REVISION_STATE, POST_ORIGIN, POST_STATUS, type TagCount } from '@adatechnology/content-contracts'
 
 import type { NewPostRow, PostRow } from '../schema/schema'
 import { effectiveStatus } from '../shared/toContract'
@@ -17,6 +17,9 @@ function isPublic(row: PostRow, now: Date): boolean {
   const live = row.status === POST_STATUS.PUBLISHED || row.status === POST_STATUS.SCHEDULED
   return live && row.publishedAt !== null && row.publishedAt <= now
 }
+
+const originMatches = (row: PostRow, origin: string | undefined): boolean =>
+  (origin ?? POST_ORIGIN.STAFF) === 'all' || row.origin === (origin ?? POST_ORIGIN.STAFF)
 
 function adminComparator(query: PostAdminListQuery) {
   const sign = query.order === 'asc' ? 1 : -1
@@ -97,6 +100,14 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
         seoDescription: null,
         canonicalUrl: null,
         readingTimeMinutes: 1,
+        origin: POST_ORIGIN.STAFF,
+        authorAccountId: null,
+        authorDisplayName: null,
+        authorReferenceMonth: null,
+        reviewNote: null,
+        termsAcceptedAt: null,
+        submittedAt: null,
+        pendingRevision: null,
         createdAt: now,
         updatedAt: now,
         ...values,
@@ -133,7 +144,7 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
     async listForAdmin(query: PostAdminListQuery) {
       const search = query.search?.toLowerCase()
       const matched = rows
-        .filter((row) => row.companyId === query.companyId)
+        .filter((row) => row.companyId === query.companyId && originMatches(row, query.origin))
         .filter((row) => (query.isTemplate ? row.isTemplate && row.status !== POST_STATUS.ARCHIVED : !row.isTemplate))
         .filter((row) => !query.status || effectiveStatus(row, query.now) === query.status)
         .filter((row) => !query.tags?.length || query.tags.some((tag) => row.tags.includes(tag)))
@@ -143,9 +154,13 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
     },
 
     async countByStatus({ companyId, now }) {
-      const counts = { published: 0, scheduled: 0, draft: 0, archived: 0, templates: 0 }
+      const counts = { published: 0, scheduled: 0, draft: 0, archived: 0, templates: 0, pendingReview: 0, rejected: 0 }
       for (const row of rows) {
         if (row.companyId !== companyId) continue
+        if (row.status === POST_STATUS.PENDING_REVIEW) counts.pendingReview += 1
+        else if (row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING) counts.pendingReview += 1
+        if (row.status === POST_STATUS.REJECTED) counts.rejected += 1
+        if (row.origin !== POST_ORIGIN.STAFF) continue
         if (row.isTemplate) {
           if (row.status !== POST_STATUS.ARCHIVED) counts.templates += 1
           continue
@@ -169,6 +184,7 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
     async listPublic(query: PostPublicListQuery) {
       const matched = rows
         .filter((row) => row.companyId === query.companyId && isPublic(row, query.now))
+        .filter((row) => originMatches(row, query.origin))
         .filter((row) => !query.tag || row.tags.includes(query.tag))
         .sort((left, right) => (right.publishedAt?.getTime() ?? 0) - (left.publishedAt?.getTime() ?? 0))
       return paginate(matched, query.page, query.pageSize)

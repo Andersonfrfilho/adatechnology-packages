@@ -3,7 +3,16 @@
  */
 
 import { POST_STATUS, type PostStatus } from '@adatechnology/content-contracts'
-import { Archive, CalendarClock, CircleCheck, Copy, PencilLine, type LucideIcon } from 'lucide-react'
+import {
+  Archive,
+  CalendarClock,
+  CircleCheck,
+  CircleX,
+  Copy,
+  Hourglass,
+  PencilLine,
+  type LucideIcon,
+} from 'lucide-react'
 
 import type { ContentMessages } from '../locales'
 import { useContentText } from '../providers/ContentProvider'
@@ -14,6 +23,8 @@ const STATUS_VIEW: Record<PostStatus, { readonly icon: LucideIcon; readonly labe
   [POST_STATUS.SCHEDULED]: { icon: CalendarClock, label: 'statusScheduled' },
   [POST_STATUS.PUBLISHED]: { icon: CircleCheck, label: 'statusPublished' },
   [POST_STATUS.ARCHIVED]: { icon: Archive, label: 'statusArchived' },
+  [POST_STATUS.PENDING_REVIEW]: { icon: Hourglass, label: 'statusPendingReview' },
+  [POST_STATUS.REJECTED]: { icon: CircleX, label: 'statusRejected' },
 }
 
 export type StatusChipProps = {

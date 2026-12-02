@@ -8,7 +8,9 @@ import type {
   ContentImageStoragePort,
   ContentModuleConfig,
   LoggerPort,
+  CommunityAuthorPort,
   PostCounts,
+  PostOriginFilter,
   PostSortField,
   PostStatus,
   TagCount,
@@ -27,6 +29,8 @@ export type PostAdminListQuery = {
   readonly tags?: readonly string[]
   readonly search?: string
   readonly isTemplate?: boolean
+  /** Ausente = `staff`. */
+  readonly origin?: PostOriginFilter
   readonly sort?: PostSortField
   readonly order?: 'asc' | 'desc'
   readonly now: Date
@@ -38,6 +42,8 @@ export type PostPublicListQuery = {
   readonly page: number
   readonly pageSize: number
   readonly tag?: string
+  /** Ausente = `staff` (feed e sitemap dependem disso). */
+  readonly origin?: PostOriginFilter
 }
 
 /**
@@ -118,4 +124,5 @@ export type ContentDependencies = {
   readonly hooks?: ContentHooks
   readonly imageStorage?: ContentImageStoragePort
   readonly logger?: LoggerPort
+  readonly communityAuthor?: CommunityAuthorPort
 }

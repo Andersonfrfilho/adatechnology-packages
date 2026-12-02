@@ -5,7 +5,12 @@
  * use-case e de rota. Não é exportado pelo pacote.
  */
 
-import type { ContentHooks, ContentImageStoragePort, ContentModuleConfig } from '@adatechnology/content-contracts'
+import type {
+  CommunityAuthorPort,
+  ContentHooks,
+  ContentImageStoragePort,
+  ContentModuleConfig,
+} from '@adatechnology/content-contracts'
 
 import { createContentModule, type ContentModule } from '../ContentModule'
 import { createInMemoryPostStore } from './inMemoryPostStore'
@@ -31,6 +36,7 @@ export function buildTestModule(
     config?: ContentModuleConfig
     hooks?: ContentHooks
     imageStorage?: ContentImageStoragePort
+    communityAuthor?: CommunityAuthorPort
   } = {},
 ): {
   module: ContentModule
@@ -49,6 +55,7 @@ export function buildTestModule(
       recurrenceStore,
       clock,
       ...(params.imageStorage ? { imageStorage: params.imageStorage } : {}),
+      ...(params.communityAuthor ? { communityAuthor: params.communityAuthor } : {}),
     },
   })
   return { module, store, recurrenceStore, clock }

@@ -61,6 +61,8 @@ const summary: PublicPostSummary = {
   seoDescription: null,
   canonicalUrl: null,
   readingTimeMinutes: 4,
+  origin: 'staff',
+  communityAuthor: null,
 }
 
 describe('PostCard e ShareButtons', () => {

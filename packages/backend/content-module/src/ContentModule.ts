@@ -8,6 +8,7 @@
 import { ConfigMissingError } from '@adatechnology/content-contracts'
 import type {
   ClockPort,
+  CommunityAuthorPort,
   ContentHooks,
   ContentImageStoragePort,
   ContentModuleConfig,
@@ -53,6 +54,8 @@ export type ContentModuleProviders = {
   /** Troca a persistência (ex.: dublê em memória num teste do host). Padrão: Drizzle sobre `db`. */
   readonly postStore?: PostStorePort
   readonly recurrenceStore?: RecurrenceStorePort
+  /** Sem a porta, nada de comunidade existe: nem use case, nem rota. */
+  readonly communityAuthor?: CommunityAuthorPort
 }
 
 export type CreateContentModuleParams = {
@@ -125,6 +128,7 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
     ...(params.hooks ? { hooks: params.hooks } : {}),
     ...(params.providers?.imageStorage ? { imageStorage: params.providers.imageStorage } : {}),
     ...(params.providers?.logger ? { logger: params.providers.logger } : {}),
+    ...(params.providers?.communityAuthor ? { communityAuthor: params.providers.communityAuthor } : {}),
   }
 
   return {

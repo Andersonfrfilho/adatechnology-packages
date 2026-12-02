@@ -47,6 +47,8 @@ describe('abas e contagens', () => {
       draft: 1,
       archived: 1,
       templates: 1,
+      pendingReview: 0,
+      rejected: 0,
     })
     expect(await countPosts.execute({ companyId: COMPANY_B })).toEqual({
       published: 0,
@@ -54,6 +56,8 @@ describe('abas e contagens', () => {
       draft: 0,
       archived: 0,
       templates: 0,
+      pendingReview: 0,
+      rejected: 0,
     })
     const posts = await listPosts.execute({ companyId: COMPANY_A, pageSize: 50 })
     expect(posts.data.some((post) => post.isTemplate)).toBe(false)

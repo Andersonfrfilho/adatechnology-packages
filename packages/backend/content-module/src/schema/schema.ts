@@ -16,11 +16,13 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core'
+import type { CommunityRevision } from '@adatechnology/content-contracts'
 
 // Schema Postgres dedicado — o módulo nunca escreve no `public` do host.
 export const contentSchema = pgSchema('content')
 
-// `status` em varchar e não ENUM nativo; os valores espelham `POST_STATUS` do contracts.
+// `status` em varchar e não ENUM nativo; os valores espelham `POST_STATUS` do contracts. Tamanho 16
+// por causa de `pending_review` (14 caracteres).
 export const posts = contentSchema.table(
   'posts',
   {
@@ -35,7 +37,7 @@ export const posts = contentSchema.table(
     coverImageAlt: varchar('cover_image_alt', { length: 300 }),
     tags: text('tags').array().notNull().default([]),
     tagLabels: jsonb('tag_labels').$type<Record<string, string>>().notNull().default({}),
-    status: varchar('status', { length: 12 }).notNull().default('draft'),
+    status: varchar('status', { length: 16 }).notNull().default('draft'),
     isTemplate: boolean('is_template').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     authorName: varchar('author_name', { length: 120 }),
@@ -45,6 +47,18 @@ export const posts = contentSchema.table(
     readingTimeMinutes: integer('reading_time_minutes').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    // Comunidade: linhas antigas leem `staff`. Valores de `origin` espelham `POST_ORIGIN`.
+    origin: varchar('origin', { length: 12 }).notNull().default('staff'),
+    authorAccountId: varchar('author_account_id', { length: 64 }),
+    authorDisplayName: varchar('author_display_name', { length: 80 }),
+    // `YYYY-MM`, retrato da porta no primeiro envio.
+    authorReferenceMonth: varchar('author_reference_month', { length: 7 }),
+    reviewNote: varchar('review_note', { length: 500 }),
+    termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+    // Ordem da fila de moderação.
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    // Edição de post publicado, à parte até a aprovação; forma validada por `communityRevisionSchema`.
+    pendingRevision: jsonb('pending_revision').$type<CommunityRevision>(),
   },
   (table) => [
     // Sem `where deleted_at`: excluir é arquivar, e o slug arquivado continua reservado — reusá-lo
@@ -53,6 +67,19 @@ export const posts = contentSchema.table(
     uniqueIndex('idx_posts_company_short_id').on(table.companyId, table.shortId),
     // Serve a listagem pública: empresa + status + ordem por data.
     index('idx_posts_company_status_published').on(table.companyId, table.status, table.publishedAt),
+    index('idx_posts_company_origin_status_published').on(
+      table.companyId,
+      table.origin,
+      table.status,
+      table.publishedAt,
+    ),
+    // Serve o limite diário: posts do autor na janela de 24 h.
+    index('idx_posts_community_author_created')
+      .on(table.companyId, table.authorAccountId, table.createdAt)
+      .where(sql`"origin" = 'community'`),
+    index('idx_posts_moderation_queue')
+      .on(table.companyId, table.submittedAt)
+      .where(sql`"status" = 'pending_review' OR "pending_revision" IS NOT NULL`),
     index('idx_posts_tags').using('gin', table.tags),
     // Serve o `publishDue`: só linha agendada entra, então o índice fica minúsculo.
     index('idx_posts_due')
@@ -107,3 +134,56 @@ export const postFormerSlugs = contentSchema.table(
   },
   (table) => [primaryKey({ columns: [table.companyId, table.slug] })],
 )
+
+// Sem linha = `DEFAULT_CONTENT_SETTINGS`. Os padrões aqui repetem os do contracts para o SQL puro.
+export const contentSettings = contentSchema.table('content_settings', {
+  companyId: uuid('company_id').primaryKey(),
+  communityModeration: varchar('community_moderation', { length: 8 }).notNull().default('before'),
+  communityDailyLimit: integer('community_daily_limit').notNull().default(3),
+  maxImagesPerPost: integer('max_images_per_post').notNull().default(12),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export type ContentSettingsRow = typeof contentSettings.$inferSelect
+
+// Sem IP e sem identidade de quem denunciou, de propósito.
+export const postReports = contentSchema.table(
+  'post_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull(),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => posts.id),
+    reason: varchar('reason', { length: 300 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: varchar('resolved_by', { length: 64 }),
+  },
+  (table) => [
+    index('idx_post_reports_open')
+      .on(table.companyId, table.createdAt)
+      .where(sql`"resolved_at" IS NULL`),
+  ],
+)
+
+export type PostReportRow = typeof postReports.$inferSelect
+
+// Foto enviada pelo hóspede: só URL registrada aqui pode entrar no corpo de post da comunidade.
+export const communityImages = contentSchema.table(
+  'community_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull(),
+    accountId: varchar('account_id', { length: 64 }).notNull(),
+    storageKey: varchar('storage_key', { length: 512 }).notNull(),
+    url: varchar('url', { length: 2048 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('idx_community_images_company_url').on(table.companyId, table.url),
+    index('idx_community_images_account').on(table.companyId, table.accountId, table.createdAt),
+  ],
+)
+
+export type CommunityImageRow = typeof communityImages.$inferSelect

@@ -3,6 +3,8 @@
   "statusScheduled": "Scheduled",
   "statusPublished": "Published",
   "statusArchived": "Archived",
+  "statusPendingReview": "Pending review",
+  "statusRejected": "Rejected",
   "listTitle": "Posts",
   "newPost": "New post",
   "searchLabel": "Search",

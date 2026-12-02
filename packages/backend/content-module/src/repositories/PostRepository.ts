@@ -3,7 +3,13 @@
  */
 
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
-import { POST_STATUS, type PostCounts, type TagCount } from '@adatechnology/content-contracts'
+import {
+  COMMUNITY_REVISION_STATE,
+  POST_ORIGIN,
+  POST_STATUS,
+  type PostCounts,
+  type TagCount,
+} from '@adatechnology/content-contracts'
 
 import type { ContentDatabase } from '../database.types'
 import { postFormerSlugs, posts, type NewPostRow, type PostRow } from '../schema/schema'
@@ -13,6 +19,7 @@ import {
   postDueCondition,
   postOwnedByCondition,
   postPublicCondition,
+  postPublicListCondition,
   postPublicShortIdCondition,
   postShortIdCondition,
   postPublicSlugCondition,
@@ -121,7 +128,7 @@ export class PostRepository implements PostStorePort {
   }
 
   async listPublic(query: PostPublicListQuery): Promise<PostPage> {
-    const where = postPublicCondition(query)
+    const where = postPublicListCondition(query)
     const [rows, [counted]] = await Promise.all([
       this.db
         .select()
@@ -142,20 +149,26 @@ export class PostRepository implements PostStorePort {
     // Instante como texto com cast: o driver não serializa `Date` solto dentro de `sql` cru.
     const now = sql`${params.now.toISOString()}::timestamptz`
     const counted = (condition: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${condition})::int`
+    // As abas existentes são da equipe: post da comunidade tem as suas (`pendingReview`, `rejected`).
+    const staff = sql`${posts.origin} = ${POST_ORIGIN.STAFF}`
     const livePublished = sql`(${posts.status} = ${POST_STATUS.PUBLISHED} or (${posts.status} = ${POST_STATUS.SCHEDULED} and ${posts.publishedAt} <= ${now}))`
     const [row] = await this.db
       .select({
-        published: counted(sql`not ${posts.isTemplate} and ${livePublished}`),
+        published: counted(sql`${staff} and not ${posts.isTemplate} and ${livePublished}`),
         scheduled: counted(
-          sql`not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.SCHEDULED} and ${posts.publishedAt} > ${now}`,
+          sql`${staff} and not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.SCHEDULED} and ${posts.publishedAt} > ${now}`,
         ),
-        draft: counted(sql`not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.DRAFT}`),
-        archived: counted(sql`not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.ARCHIVED}`),
+        draft: counted(sql`${staff} and not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.DRAFT}`),
+        archived: counted(sql`${staff} and not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.ARCHIVED}`),
         templates: counted(sql`${posts.isTemplate} and ${posts.status} <> ${POST_STATUS.ARCHIVED}`),
+        pendingReview: counted(
+          sql`${posts.status} = ${POST_STATUS.PENDING_REVIEW} or ${posts.pendingRevision} ->> 'state' = ${COMMUNITY_REVISION_STATE.PENDING}`,
+        ),
+        rejected: counted(sql`${posts.status} = ${POST_STATUS.REJECTED}`),
       })
       .from(posts)
       .where(eq(posts.companyId, params.companyId))
-    return row ?? { published: 0, scheduled: 0, draft: 0, archived: 0, templates: 0 }
+    return row ?? { published: 0, scheduled: 0, draft: 0, archived: 0, templates: 0, pendingReview: 0, rejected: 0 }
   }
 
   async claimDueScheduled(params: { now: Date; limit: number }): Promise<readonly PostRow[]> {

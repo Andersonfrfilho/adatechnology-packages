@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'bun:test'
-import { buildPostPath, type PublicPostSummary } from '@adatechnology/content-contracts'
+import { buildPostPath, type PostSummary, type PublicPostSummary } from '@adatechnology/content-contracts'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { parseListUrlState, serializeListUrlState } from '../lib/listUrlState'
@@ -23,7 +23,7 @@ import { Tooltip } from './Tooltip'
 const wrap = (node: React.ReactNode) => renderToStaticMarkup(<ContentProvider>{node}</ContentProvider>)
 
 describe('abas por situação', () => {
-  const counts = { published: 12, scheduled: 3, draft: 5, archived: 1, templates: 2 }
+  const counts = { published: 12, scheduled: 3, draft: 5, archived: 1, templates: 2, pendingReview: 0, rejected: 0 }
 
   it('quatro abas com ícone, palavra e número; só a ativa é selecionada', () => {
     const html = wrap(<PostListTabs active="scheduled" counts={counts} onChange={() => undefined} />)
@@ -118,6 +118,8 @@ describe('rótulo das tags', () => {
     seoDescription: null,
     canonicalUrl: null,
     readingTimeMinutes: 1,
+    origin: 'staff',
+    communityAuthor: null,
   }
 
   it('usa o rótulo guardado e, sem ele, capitaliza e troca hífen por espaço', () => {
@@ -150,6 +152,8 @@ describe('endereço canônico no <head>', () => {
         seoDescription: null,
         canonicalUrl: null,
         readingTimeMinutes: 1,
+        origin: 'staff',
+        communityAuthor: null,
       },
       { url: `https://example.com${path}` },
     )
@@ -158,7 +162,7 @@ describe('endereço canônico no <head>', () => {
 })
 
 describe('lista: URL, tabela ordenável, seleção', () => {
-  const row = {
+  const row: PostSummary = {
     id: 'p1',
     companyId: 'c',
     slug: 'a',
@@ -177,6 +181,15 @@ describe('lista: URL, tabela ordenável, seleção', () => {
     seoDescription: null,
     canonicalUrl: null,
     readingTimeMinutes: 1,
+    origin: 'staff',
+    authorAccountId: null,
+    authorDisplayName: null,
+    authorReferenceMonth: null,
+    reviewNote: null,
+    termsAcceptedAt: null,
+    submittedAt: null,
+    pendingRevision: null,
+    openReportCount: 0,
     createdAt: '2026-11-20T12:00:00.000Z',
     updatedAt: '2026-11-20T12:00:00.000Z',
   }

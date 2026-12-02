@@ -15,6 +15,13 @@
       "when": 1795729369460,
       "tag": "0001_scheduling",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796235445206,
+      "tag": "0002_community",
+      "breakpoints": true
     }
   ]
 }

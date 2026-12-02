@@ -297,6 +297,7 @@
 }
 
 .adc-chip--scheduled,
+.adc-chip--pending_review,
 .adc-badge {
   background: color-mix(in srgb, var(--adc-color-warning) 14%, var(--adc-color-surface));
   color: var(--adc-color-warning);
@@ -305,6 +306,11 @@
 .adc-chip--published {
   background: color-mix(in srgb, var(--adc-color-success) 14%, var(--adc-color-surface));
   color: var(--adc-color-success);
+}
+
+.adc-chip--rejected {
+  background: color-mix(in srgb, var(--adc-color-danger) 14%, var(--adc-color-surface));
+  color: var(--adc-color-danger);
 }
 
 .adc-chip--archived {
