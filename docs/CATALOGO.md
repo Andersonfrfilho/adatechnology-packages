@@ -353,7 +353,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 
 | Pacote | O que resolve | Entrada |
 |---|---|---|
-| [`payment-module`](#adatechnologypayment-module) | assinatura, checkout, webhook idempotente | `createPaymentModule` |
+| [`payment-module`](#adatechnologypayment-module) | assinatura, checkout, webhook idempotente; **cobrança avulsa** por referência do host (Pix, link, boleto, balcão, caução), webhook na fila, estorno com aprovação | `createPaymentModule`, `createChargeModule` |
 | [`mercadopago-payment-provider`](#adatechnologymercadopago-payment-provider) | Pix, link de cartão e estorno | `createMercadoPagoPaymentProvider` |
 | [`asaas-payment-provider`](#adatechnologyasaas-payment-provider) | Pix, boleto, link de cartão com parcelas, estorno e caução | `createAsaasPaymentProvider` |
 | [`hotmart-payment-provider`](#adatechnologyhotmart-payment-provider) | Hotmart (hottok) | `createHotmartPaymentProvider` |
@@ -1146,8 +1146,9 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
   - `createPaymentModule` com planos e ofertas; `createPaymentRoutes`
   - Webhook idempotente e entitlements
   - Provedores plugáveis (README mostra Hotmart; `mercadopago-payment-provider` segue o mesmo contrato)
-- **Entradas:** `createPaymentModule` em `src/PaymentModule.ts`; `runPaymentMigrations`; `./schema`, `./testing`
-- **Precisa de:** PostgreSQL (Drizzle); provedor de pagamento injetado. Peers: `drizzle-orm`.
+  - **Cobranças avulsas** (`createChargeModule`): criação idempotente e serializada por chave, registro de balcão, caução, estorno proposta → aprovada → enviada (com `outcome_unknown` e reconciliação), webhook idempotente processado na `job-queue-module`, status que só avança e ganchos `onChargeApproved/Failed/Refunded/Authorized`; credencial por empresa via `resolveProvider`
+- **Entradas:** `createPaymentModule` em `src/PaymentModule.ts`; `createChargeModule` em `src/charges/ChargeModule.ts`; `createChargeRoutes`; `runPaymentMigrations`; `./schema`, `./testing`
+- **Precisa de:** PostgreSQL (Drizzle); provedor de pagamento injetado (cobrança avulsa: `ChargeProviderPort`, ex.: `asaas-payment-provider`); opcional `job-queue-module` para o webhook. Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `payment`.
 - **Usado por:** nenhum app do workspace declara a dependência
 
