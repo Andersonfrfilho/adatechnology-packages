@@ -6,7 +6,13 @@ import { PaymentConfigInvalidError } from '@adatechnology/payment-contracts'
 import type { ClockPort } from '@adatechnology/payment-contracts'
 import { z } from 'zod'
 
-import { ASAAS_API_KEY_PREFIX, ASAAS_API_URL, ASAAS_DEFAULT_USER_AGENT, ASAAS_ENVIRONMENT } from './asaasConstants'
+import {
+  ASAAS_API_KEY_PREFIX,
+  ASAAS_API_URL,
+  ASAAS_DEFAULT_USER_AGENT,
+  ASAAS_ENVIRONMENT,
+  ASAAS_WEBHOOK_TOKEN_MIN_LENGTH,
+} from './asaasConstants'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -36,7 +42,12 @@ const configSchema = z
   .object({
     apiKey: z.string().trim().min(1, 'apiKey vazia'),
     environment: z.enum([ASAAS_ENVIRONMENT.SANDBOX, ASAAS_ENVIRONMENT.PRODUCTION]),
-    webhookToken: z.string().trim(),
+    webhookToken: z
+      .string()
+      .trim()
+      .refine((token) => token.length === 0 || token.length >= ASAAS_WEBHOOK_TOKEN_MIN_LENGTH, {
+        message: `webhookToken precisa ter ao menos ${ASAAS_WEBHOOK_TOKEN_MIN_LENGTH} caracteres (ou ficar vazio para desligar)`,
+      }),
     userAgent: z.string().trim().min(1).optional(),
     fetch: z.custom<FetchLike>((value) => typeof value === 'function').optional(),
     clock: z.custom<ClockPort>((value) => typeof (value as ClockPort | undefined)?.now === 'function').optional(),

@@ -7,9 +7,11 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  PaymentChargeConflictError,
   PaymentConfigInvalidError,
   PaymentWebhookInvalidError,
   PaymentWebhookUnauthorizedError,
+  isTemporaryPaymentError,
   supportsCharges,
   supportsPreAuthorization,
   supportsRefunds,
@@ -18,13 +20,20 @@ import type { CreateChargeParams } from '@adatechnology/payment-contracts'
 
 import { createAsaasPaymentProvider } from './AsaasPaymentProvider'
 import type { FetchLike } from './asaasConfig'
-import { AsaasPermanentError, AsaasTemporaryError } from './asaasErrors'
+import { AsaasOutcomeUnknownError, AsaasPermanentError, AsaasTemporaryError } from './asaasErrors'
+import { chargeStatusOf } from './asaasMappers'
 
 const API_KEY = '$aact_hmlg_000000000000000000000000000000'
 const WEBHOOK_TOKEN = 'token-do-webhook-com-mais-de-32-caracteres'
 const NOW = new Date('2026-12-02T15:00:00Z')
 
-type Call = { url: URL; method: string; headers: Record<string, string>; body: unknown }
+type Call = {
+  url: URL
+  method: string
+  headers: Record<string, string>
+  body: unknown
+  signal?: AbortSignal | null | undefined
+}
 type Handler = (call: Call) => { status?: number; body: unknown } | undefined
 
 function fakeApi(handlers: Record<string, Handler | { status?: number; body: unknown }>) {
@@ -37,6 +46,7 @@ function fakeApi(handlers: Record<string, Handler | { status?: number; body: unk
       method,
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      signal: init?.signal,
     }
     calls.push(call)
     const handler = handlers[`${method} ${url.pathname.replace('/v3', '')}`]
@@ -233,6 +243,8 @@ describe('erros da API', () => {
         .catch((caught: unknown) => caught)
       expect(error).toBeInstanceOf(AsaasTemporaryError)
       expect((error as AsaasTemporaryError).isTemporary).toBe(true)
+      expect(isTemporaryPaymentError(error)).toBe(true)
+      expect((error as AsaasTemporaryError).code).toBe('PAYMENT_PROVIDER_UNAVAILABLE')
     }
   })
 
@@ -301,7 +313,12 @@ describe('link de cartão', () => {
   test('parcelado cria link INSTALLMENT com o máximo de parcelas', async () => {
     const api = fakeApi({ 'GET /paymentLinks': EMPTY_LIST, 'POST /paymentLinks': { body: link } })
     const charge = await build(api.fetcher).createCharge({ ...CHARGE, kind: 'payment_link', maxInstallments: 10 })
-    expect(charge).toMatchObject({ id: '291089675759', kind: 'payment_link', paymentUrl: link.url, status: 'pending' })
+    expect(charge).toMatchObject({
+      id: 'link:291089675759',
+      kind: 'payment_link',
+      paymentUrl: link.url,
+      status: 'pending',
+    })
     const creation = api.calls.find((call) => call.method === 'POST')
     expect(creation?.body).toMatchObject({
       billingType: 'CREDIT_CARD',
@@ -316,7 +333,7 @@ describe('link de cartão', () => {
   test('à vista cria link DETACHED, e repetir reaproveita o link', async () => {
     const api = fakeApi({ 'GET /paymentLinks': { body: { data: [link] } } })
     const charge = await build(api.fetcher).createCharge({ ...CHARGE, kind: 'payment_link' })
-    expect(charge.id).toBe('291089675759')
+    expect(charge.id).toBe('link:291089675759')
     expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
 
     const fresh = fakeApi({ 'GET /paymentLinks': EMPTY_LIST, 'POST /paymentLinks': { body: link } })
@@ -339,7 +356,7 @@ describe('cancelar e estornar', () => {
     })
     const provider = build(api.fetcher)
     await provider.cancelCharge?.({ id: 'pay_1' })
-    await provider.cancelCharge?.({ id: '291089675759' })
+    await provider.cancelCharge?.({ id: 'link:291089675759' })
     expect(api.calls.map((call) => `${call.method} ${call.url.pathname}`)).toEqual([
       'DELETE /v3/payments/pay_1',
       'DELETE /v3/paymentLinks/291089675759',
@@ -353,35 +370,104 @@ describe('cancelar e estornar', () => {
     expect(error).toBeInstanceOf(AsaasPermanentError)
   })
 
-  test('estorno parcial manda o valor em reais', async () => {
+  const refundRoutes = (refunds: unknown[] = [], post: { status?: number; body: unknown } = { body: PAYMENT }) => {
+    let created = false
+    return {
+      'GET /payments/pay_1/refunds': () => ({
+        body: { data: created ? [...refunds, CREATED_REFUND] : refunds },
+      }),
+      'GET /payments/pay_1': { body: { ...PAYMENT, status: 'RECEIVED' } },
+      'POST /payments/pay_1/refund': (call: Call) => {
+        created = (post.status ?? 200) < 400
+        CREATED_REFUND.value = (call.body as { value?: number }).value ?? 57.9
+        CREATED_REFUND.description = (call.body as { description: string }).description
+        return post
+      },
+    }
+  }
+  const CREATED_REFUND = { id: 'ref_1', status: 'DONE', value: 10, description: '' }
+
+  test('estorno parcial manda o valor em reais e a chave na descrição', async () => {
+    const api = fakeApi(refundRoutes())
+    const refund = await build(api.fetcher).refundCharge?.({
+      paymentId: 'pay_1',
+      amount: { cents: 1000, currency: 'BRL' },
+      idempotencyKey: 'refund-1-1',
+    })
+    const post = api.calls.find((call) => call.method === 'POST')
+    expect(post?.body).toEqual({ value: 10, description: 'refund-1-1' })
+    expect(refund).toMatchObject({
+      id: 'ref_1',
+      paymentId: 'pay_1',
+      status: 'approved',
+      amount: { cents: 1000, currency: 'BRL' },
+    })
+  })
+
+  test('estorno total manda só a descrição e devolve o saldo', async () => {
+    const api = fakeApi(refundRoutes())
+    const refund = await build(api.fetcher).refundCharge?.({ paymentId: 'pay_1', idempotencyKey: 'refund-1-2' })
+    expect(api.calls.find((call) => call.method === 'POST')?.body).toEqual({ description: 'refund-1-2' })
+    expect(refund?.amount.cents).toBe(5790)
+  })
+
+  test('repetir com a mesma chave devolve o estorno existente sem estornar de novo', async () => {
     const api = fakeApi({
-      'POST /payments/pay_1/refund': { body: { ...PAYMENT, status: 'RECEIVED', refundedValue: 10 } },
+      'GET /payments/pay_1/refunds': {
+        body: { data: [{ id: 'ref_9', status: 'DONE', value: 10, description: 'refund-1-1' }] },
+      },
     })
     const refund = await build(api.fetcher).refundCharge?.({
       paymentId: 'pay_1',
       amount: { cents: 1000, currency: 'BRL' },
       idempotencyKey: 'refund-1-1',
     })
-    expect(api.calls[0]?.body).toEqual({ value: 10 })
-    expect(refund).toMatchObject({ paymentId: 'pay_1', status: 'approved', amount: { cents: 1000, currency: 'BRL' } })
+    expect(refund?.id).toBe('ref_9')
+    expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
   })
 
-  test('estorno total manda corpo vazio e respeita "em andamento"', async () => {
-    const api = fakeApi({
-      'POST /payments/pay_1/refund': { body: { ...PAYMENT, status: 'REFUND_IN_PROGRESS', refundedValue: 57.9 } },
-    })
-    const refund = await build(api.fetcher).refundCharge?.({ paymentId: 'pay_1', idempotencyKey: 'refund-1-2' })
-    expect(api.calls[0]?.body).toEqual({})
-    expect(refund).toMatchObject({ status: 'pending', amount: { cents: 5790 } })
+  test('estorno maior que o saldo devolvível é recusado antes de escrever', async () => {
+    const api = fakeApi(refundRoutes([{ id: 'ref_0', status: 'DONE', value: 50, description: 'outra' }]))
+    await expect(
+      build(api.fetcher).refundCharge?.({
+        paymentId: 'pay_1',
+        amount: { cents: 1000, currency: 'BRL' },
+        idempotencyKey: 'k2',
+      }),
+    ).rejects.toBeInstanceOf(PaymentConfigInvalidError)
+    expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
+  })
+
+  test('escrita sem resposta confiável é resultado desconhecido, não temporário', async () => {
+    for (const status of [408, 429, 500, 503]) {
+      const api = fakeApi(refundRoutes([], { status, body: { errors: [] } }))
+      const error = await build(api.fetcher)
+        .refundCharge?.({ paymentId: 'pay_1', idempotencyKey: 'k' })
+        .catch((caught: unknown) => caught)
+      expect(error).toBeInstanceOf(AsaasOutcomeUnknownError)
+      expect((error as AsaasOutcomeUnknownError).isTemporary).toBe(false)
+      expect((error as AsaasOutcomeUnknownError).code).toBe('PAYMENT_OUTCOME_UNKNOWN')
+      expect(isTemporaryPaymentError(error)).toBe(false)
+    }
+  })
+
+  test('falha de rede numa escrita também é resultado desconhecido, e no cancelamento', async () => {
+    const fetcher: FetchLike = async () => {
+      throw new Error('socket hang up')
+    }
+    const error = await build(fetcher)
+      .cancelCharge?.({ id: 'pay_1' })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(AsaasOutcomeUnknownError)
   })
 
   test('estorno recusado pelo Asaas é erro permanente', async () => {
-    const api = fakeApi({
-      'POST /payments/pay_1/refund': {
+    const api = fakeApi(
+      refundRoutes([], {
         status: 400,
         body: { errors: [{ code: 'invalid_action', description: 'Saldo insuficiente' }] },
-      },
-    })
+      }),
+    )
     const error = await build(api.fetcher)
       .refundCharge?.({ paymentId: 'pay_1', idempotencyKey: 'k' })
       .catch((caught: unknown) => caught)
@@ -405,7 +491,7 @@ describe('pré-autorização', () => {
     value: 1000,
     billingType: 'CREDIT_CARD',
     externalReference: 'caution-1#caution-1-auth',
-    authorizeOnly: true,
+    status: 'AUTHORIZED',
   }
 
   test('reserva com token (nunca o número) e devolve authorized', async () => {
@@ -423,12 +509,38 @@ describe('pré-autorização', () => {
       reference: 'caution-1',
     })
     const body = api.calls.find((call) => call.method === 'POST' && call.url.pathname.endsWith('/payments'))?.body
+    const authorization = api.calls.find((call) => call.method === 'POST' && call.url.pathname.endsWith('/payments'))
+    expect(authorization?.signal).toBeDefined()
     expect(body).toMatchObject({
       billingType: 'CREDIT_CARD',
       authorizeOnly: true,
       creditCardToken: 'token-do-cartao',
       remoteIp: '203.0.113.9',
     })
+  })
+
+  test('captura já feita devolve o estado sem capturar de novo', async () => {
+    const api = fakeApi({ 'GET /payments/pay_2': { body: { ...authorized, status: 'CONFIRMED' } } })
+    const charge = await build(api.fetcher).captureCharge?.({ id: 'pay_2', idempotencyKey: 'cap-1' })
+    expect(charge?.status).toBe('approved')
+    expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
+  })
+
+  test('captura de pagamento que não está autorizado é recusada', async () => {
+    const api = fakeApi({ 'GET /payments/pay_2': { body: { ...authorized, status: 'PENDING' } } })
+    await expect(build(api.fetcher).captureCharge?.({ id: 'pay_2', idempotencyKey: 'c' })).rejects.toBeInstanceOf(
+      AsaasPermanentError,
+    )
+  })
+
+  test('captura sem resposta confiável é resultado desconhecido', async () => {
+    const api = fakeApi({
+      'GET /payments/pay_2': { body: authorized },
+      'POST /payments/pay_2/captureAuthorizedPayment': { status: 504, body: {} },
+    })
+    await expect(build(api.fetcher).captureCharge?.({ id: 'pay_2', idempotencyKey: 'c' })).rejects.toBeInstanceOf(
+      AsaasOutcomeUnknownError,
+    )
   })
 
   test('captura o valor inteiro', async () => {
@@ -501,7 +613,7 @@ describe('webhook', () => {
       PAYMENT_CHARGEBACK_DISPUTE: 'payment_chargeback',
       PAYMENT_DELETED: 'payment_failed',
       PAYMENT_CREDIT_CARD_CAPTURE_REFUSED: 'payment_failed',
-      PAYMENT_AUTHORIZED: 'payment_pending',
+      PAYMENT_AUTHORIZED: 'payment_authorized',
       PAYMENT_CREATED: 'payment_pending',
       PAYMENT_PARTIALLY_REFUNDED: 'ignored',
       PAYMENT_UPDATED: 'ignored',
@@ -562,5 +674,103 @@ describe('webhook', () => {
     await expect(provider().parseWebhook({ headers: {}, rawBody: 'nao-e-json' })).rejects.toBeInstanceOf(
       PaymentWebhookUnauthorizedError,
     )
+  })
+})
+
+describe('conflito, limites e mapeamentos', () => {
+  test('cobrança existente com outro valor é conflito, não é devolvida', async () => {
+    const api = fakeApi({
+      ...pixRoutes(),
+      'GET /payments': { body: { data: [{ ...PAYMENT, value: 99 }] } },
+    })
+    await expect(build(api.fetcher).createCharge(CHARGE)).rejects.toBeInstanceOf(PaymentChargeConflictError)
+    const other = fakeApi({
+      ...pixRoutes(),
+      'GET /payments': { body: { data: [{ ...PAYMENT, billingType: 'BOLETO' }] } },
+    })
+    await expect(build(other.fetcher).createCharge(CHARGE)).rejects.toBeInstanceOf(PaymentChargeConflictError)
+  })
+
+  test('link existente com outro valor também é conflito', async () => {
+    const api = fakeApi({
+      'GET /paymentLinks': { body: { data: [{ id: '1', url: 'https://x', value: 1, billingType: 'CREDIT_CARD' }] } },
+    })
+    await expect(build(api.fetcher).createCharge({ ...CHARGE, kind: 'payment_link' })).rejects.toBeInstanceOf(
+      PaymentChargeConflictError,
+    )
+  })
+
+  test('referência + chave acima de 100 caracteres é recusada', async () => {
+    const api = fakeApi(pixRoutes())
+    await expect(build(api.fetcher).createCharge({ ...CHARGE, reference: 'r'.repeat(100) })).rejects.toBeInstanceOf(
+      PaymentConfigInvalidError,
+    )
+    expect(api.calls).toHaveLength(0)
+  })
+
+  test('sem documento, cria cliente novo em vez de procurar por e-mail', async () => {
+    const api = fakeApi(pixRoutes())
+    await build(api.fetcher).createCharge({ ...CHARGE, payer: { name: 'Maria', email: 'maria@x.com' } })
+    expect(api.calls.some((call) => call.method === 'GET' && call.url.pathname.endsWith('/customers'))).toBe(false)
+    expect(
+      api.calls.find((call) => call.method === 'POST' && call.url.pathname.endsWith('/customers'))?.body,
+    ).toMatchObject({
+      email: 'maria@x.com',
+    })
+  })
+
+  test('toda chamada leva sinal de timeout', async () => {
+    const api = fakeApi(pixRoutes())
+    await build(api.fetcher).createCharge(CHARGE)
+    expect(api.calls.every((call) => call.signal !== undefined && call.signal !== null)).toBe(true)
+  })
+
+  test('token do webhook curto demais é recusado na configuração', () => {
+    expect(() =>
+      createAsaasPaymentProvider({
+        apiKey: API_KEY,
+        environment: 'sandbox',
+        webhookToken: 'curto',
+        fetch: fakeApi({}).fetcher,
+      }),
+    ).toThrow(PaymentConfigInvalidError)
+  })
+
+  test('mapa de status: vencida não é terminal, dunning e desconhecido explícitos', () => {
+    const status = (value: string) => chargeStatusOf({ status: value })
+    expect(status('AUTHORIZED')).toBe('authorized')
+    expect(status('OVERDUE')).toBe('pending')
+    expect(status('DUNNING_REQUESTED')).toBe('pending')
+    expect(status('DUNNING_RECEIVED')).toBe('approved')
+    expect(status('RECEIVED')).toBe('approved')
+    expect(status('STATUS_NOVO_DO_ASAAS')).toBe('pending')
+  })
+
+  test('falha permanente ao ler o link do webhook mantém o evento, sem referência', async () => {
+    const api = fakeApi({ 'GET /paymentLinks/291': { status: 404, body: {} } })
+    const event = await build(api.fetcher).parseWebhook({
+      headers: { 'asaas-access-token': WEBHOOK_TOKEN },
+      rawBody: JSON.stringify({
+        id: 'evt_1',
+        event: 'PAYMENT_RECEIVED',
+        payment: { id: 'pay_1', value: 10, paymentLink: '291', externalReference: null },
+      }),
+    })
+    expect(event.type).toBe('payment_approved')
+    expect(event.customerRef).toBeNull()
+  })
+
+  test('falha temporária ao ler o link do webhook relança para o Asaas reenviar', async () => {
+    const api = fakeApi({ 'GET /paymentLinks/291': { status: 503, body: {} } })
+    await expect(
+      build(api.fetcher).parseWebhook({
+        headers: { 'asaas-access-token': WEBHOOK_TOKEN },
+        rawBody: JSON.stringify({
+          id: 'evt_1',
+          event: 'PAYMENT_RECEIVED',
+          payment: { id: 'pay_1', value: 10, paymentLink: '291', externalReference: null },
+        }),
+      }),
+    ).rejects.toBeInstanceOf(AsaasTemporaryError)
   })
 })

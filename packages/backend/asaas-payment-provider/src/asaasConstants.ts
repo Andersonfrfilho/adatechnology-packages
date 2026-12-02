@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { CHARGE_STATUS, PAYMENT_EVENT_TYPE, PAYMENT_METHOD } from '@adatechnology/payment-contracts'
-import type { ChargeStatus, PaymentEventType, PaymentMethod } from '@adatechnology/payment-contracts'
+import { CHARGE_STATUS, PAYMENT_EVENT_TYPE, PAYMENT_METHOD, REFUND_STATUS } from '@adatechnology/payment-contracts'
+import type { ChargeStatus, PaymentEventType, PaymentMethod, RefundStatus } from '@adatechnology/payment-contracts'
 
 export const ASAAS_PROVIDER_NAME = 'asaas'
 export const ASAAS_WEBHOOK_TOKEN_HEADER = 'asaas-access-token'
@@ -33,19 +33,35 @@ export const ASAAS_UTC_OFFSET_HOURS = -3
 /** Separa a referência do host da chave de idempotência dentro do `externalReference`. */
 export const ASAAS_REFERENCE_SEPARATOR = '#'
 
-/** Prefixo do id de pagamento; link de pagamento tem id numérico. */
-export const ASAAS_PAYMENT_ID_PREFIX = 'pay_'
+/** `Charge.id` de link de pagamento: o prefixo diz ao `cancelCharge` qual recurso apagar. */
+export const ASAAS_LINK_ID_PREFIX = 'link:'
+
+/** Limite conservador: o Asaas não documenta o tamanho máximo do `externalReference`. */
+export const ASAAS_EXTERNAL_REFERENCE_MAX_LENGTH = 100
+
+export const ASAAS_REQUEST_TIMEOUT_MS = 30_000
+/** O Asaas pede no mínimo 60 s no POST que processa cartão, para não duplicar a tentativa. */
+export const ASAAS_CARD_REQUEST_TIMEOUT_MS = 60_000
+
+export const ASAAS_WEBHOOK_TOKEN_MIN_LENGTH = 32
+
+/** Status que o plugin não conhece ficam pendentes: nunca aprovam dinheiro por engano. */
+export const ASAAS_UNKNOWN_STATUS_FALLBACK: ChargeStatus = CHARGE_STATUS.PENDING
 
 /** `status` do pagamento no Asaas → estado da cobrança. */
 export const ASAAS_CHARGE_STATUS_MAP: Readonly<Record<string, ChargeStatus>> = {
   PENDING: CHARGE_STATUS.PENDING,
   AWAITING_RISK_ANALYSIS: CHARGE_STATUS.PENDING,
+  AUTHORIZED: CHARGE_STATUS.AUTHORIZED,
   RECEIVED: CHARGE_STATUS.APPROVED,
   CONFIRMED: CHARGE_STATUS.APPROVED,
   RECEIVED_IN_CASH: CHARGE_STATUS.APPROVED,
   REFUND_REQUESTED: CHARGE_STATUS.APPROVED,
   REFUND_IN_PROGRESS: CHARGE_STATUS.APPROVED,
-  OVERDUE: CHARGE_STATUS.FAILED,
+  // Vencida ainda pode ser paga (e o Asaas pode recebê-la depois): não é estado final.
+  OVERDUE: CHARGE_STATUS.PENDING,
+  DUNNING_REQUESTED: CHARGE_STATUS.PENDING,
+  DUNNING_RECEIVED: CHARGE_STATUS.APPROVED,
   REFUNDED: CHARGE_STATUS.REFUNDED,
   CHARGEBACK_REQUESTED: CHARGE_STATUS.CHARGEBACK,
   CHARGEBACK_DISPUTE: CHARGE_STATUS.CHARGEBACK,
@@ -57,7 +73,7 @@ export const ASAAS_EVENT_MAP: Readonly<Record<string, PaymentEventType>> = {
   PAYMENT_CREATED: PAYMENT_EVENT_TYPE.PAYMENT_PENDING,
   PAYMENT_AWAITING_RISK_ANALYSIS: PAYMENT_EVENT_TYPE.PAYMENT_PENDING,
   PAYMENT_APPROVED_BY_RISK_ANALYSIS: PAYMENT_EVENT_TYPE.PAYMENT_PENDING,
-  PAYMENT_AUTHORIZED: PAYMENT_EVENT_TYPE.PAYMENT_PENDING,
+  PAYMENT_AUTHORIZED: PAYMENT_EVENT_TYPE.PAYMENT_AUTHORIZED,
   PAYMENT_CONFIRMED: PAYMENT_EVENT_TYPE.PAYMENT_APPROVED,
   PAYMENT_RECEIVED: PAYMENT_EVENT_TYPE.PAYMENT_APPROVED,
   PAYMENT_OVERDUE: PAYMENT_EVENT_TYPE.PAYMENT_OVERDUE,
@@ -75,4 +91,10 @@ export const ASAAS_PAYMENT_METHOD_MAP: Readonly<Record<string, PaymentMethod>> =
   BOLETO: PAYMENT_METHOD.BOLETO,
   CREDIT_CARD: PAYMENT_METHOD.CREDIT_CARD,
   DEBIT_CARD: PAYMENT_METHOD.DEBIT_CARD,
+}
+
+/** `status` do estorno no Asaas (`DONE` é o único que conta como devolvido). */
+export const ASAAS_REFUND_STATUS_MAP: Readonly<Record<string, RefundStatus>> = {
+  DONE: REFUND_STATUS.APPROVED,
+  CANCELLED: REFUND_STATUS.FAILED,
 }

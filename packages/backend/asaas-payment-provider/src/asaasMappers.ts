@@ -2,11 +2,13 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { CHARGE_KIND, CHARGE_STATUS, PAYMENT_METHOD } from '@adatechnology/payment-contracts'
+import { CHARGE_KIND, PAYMENT_METHOD, PaymentConfigInvalidError } from '@adatechnology/payment-contracts'
 import type { Charge, ChargeKind, Money, PaymentMethod } from '@adatechnology/payment-contracts'
 
 import {
   ASAAS_CHARGE_STATUS_MAP,
+  ASAAS_EXTERNAL_REFERENCE_MAX_LENGTH,
+  ASAAS_UNKNOWN_STATUS_FALLBACK,
   ASAAS_PAYMENT_METHOD_MAP,
   ASAAS_REFERENCE_SEPARATOR,
   ASAAS_PROVIDER_NAME,
@@ -42,7 +44,13 @@ export function parseAsaasDate(value: string | null | undefined): Date | null {
 
 /** O Asaas só tem um campo de referência: levamos a do host e a chave de idempotência juntas. */
 export function encodeExternalReference(reference: string, idempotencyKey: string): string {
-  return `${reference}${ASAAS_REFERENCE_SEPARATOR}${idempotencyKey}`
+  const encoded = `${reference}${ASAAS_REFERENCE_SEPARATOR}${idempotencyKey}`
+  if (encoded.length > ASAAS_EXTERNAL_REFERENCE_MAX_LENGTH) {
+    throw new PaymentConfigInvalidError(
+      `reference + idempotencyKey passam de ${ASAAS_EXTERNAL_REFERENCE_MAX_LENGTH} caracteres`,
+    )
+  }
+  return encoded
 }
 
 export function decodeExternalReference(value: string | null | undefined): string | null {
@@ -56,13 +64,12 @@ export function paymentMethodOf(billingType: string | null | undefined): Payment
   return ASAAS_PAYMENT_METHOD_MAP[billingType] ?? (billingType === 'UNDEFINED' ? null : PAYMENT_METHOD.OTHER)
 }
 
-export function chargeStatusOf(payment: Pick<AsaasPayment, 'status' | 'authorizeOnly'>): Charge['status'] {
-  const mapped = ASAAS_CHARGE_STATUS_MAP[payment.status ?? ''] ?? CHARGE_STATUS.PENDING
-  return payment.authorizeOnly === true && mapped === CHARGE_STATUS.PENDING ? CHARGE_STATUS.AUTHORIZED : mapped
+export function chargeStatusOf(payment: Pick<AsaasPayment, 'status'>): Charge['status'] {
+  return ASAAS_CHARGE_STATUS_MAP[payment.status ?? ''] ?? ASAAS_UNKNOWN_STATUS_FALLBACK
 }
 
 export function chargeBase(
-  payment: AsaasPayment,
+  payment: Pick<AsaasPayment, 'id'> & Partial<AsaasPayment>,
   fallback: { kind: ChargeKind; amount: Money; reference: string },
 ): Pick<Charge, 'provider' | 'id' | 'kind' | 'status' | 'amount' | 'reference' | 'paymentMethod'> {
   return {

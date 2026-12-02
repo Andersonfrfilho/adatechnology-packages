@@ -20,8 +20,6 @@ export const paymentSchema = z.object({
   invoiceUrl: optionalText,
   bankSlipUrl: optionalText,
   dueDate: optionalText,
-  refundedValue: z.number().nullish(),
-  authorizeOnly: z.boolean().nullish(),
 })
 export type AsaasPayment = z.infer<typeof paymentSchema>
 
@@ -38,9 +36,21 @@ export const identificationFieldSchema = z.object({
   barCode: optionalText,
 })
 
+export const refundSchema = z.object({
+  id: z.string().nullish(),
+  status: optionalText,
+  value: z.number().nullish(),
+  description: optionalText,
+  dateCreated: optionalText,
+})
+export type AsaasRefund = z.infer<typeof refundSchema>
+export const refundListSchema = z.object({ data: z.array(refundSchema) })
+
 export const paymentLinkSchema = z.object({
   id: z.string(),
   url: z.string().nullish(),
+  billingType: optionalText,
+  value: z.number().nullish(),
   endDate: optionalText,
   externalReference: optionalText,
 })

@@ -18,6 +18,7 @@ import type { IncomingWebhook, PaymentEvent } from '@adatechnology/payment-contr
 
 import type { ResolvedAsaasConfig } from './asaasConfig'
 import { ASAAS_EVENT_MAP, ASAAS_PROVIDER_NAME, ASAAS_WEBHOOK_TOKEN_HEADER } from './asaasConstants'
+import { AsaasApiError } from './asaasErrors'
 import type { AsaasHttpClient } from './asaasHttpClient'
 import { decodeExternalReference, paymentMethodOf, parseAsaasDate, toMoney } from './asaasMappers'
 import { paymentLinkSchema, webhookPayloadSchema } from './asaasSchemas'
@@ -53,11 +54,17 @@ export function createAsaasWebhookParser(config: ResolvedAsaasConfig, client: As
   }) {
     const direct = decodeExternalReference(payment.externalReference)
     if (direct || !payment.paymentLink) return direct
-    const link = await client.request(
-      { method: 'GET', path: `/paymentLinks/${encodeURIComponent(payment.paymentLink)}` },
-      paymentLinkSchema,
-    )
-    return decodeExternalReference(link.externalReference)
+    try {
+      const link = await client.request(
+        { method: 'GET', path: `/paymentLinks/${encodeURIComponent(payment.paymentLink)}` },
+        paymentLinkSchema,
+      )
+      return decodeExternalReference(link.externalReference)
+    } catch (error) {
+      // Link apagado ou sem permissão: o evento continua válido, só sem a referência. Falha temporária o Asaas reenvia.
+      if (error instanceof AsaasApiError && !error.isTemporary) return null
+      throw error
+    }
   }
 
   return async function parseWebhook({ headers, rawBody }: IncomingWebhook): Promise<PaymentEvent> {
