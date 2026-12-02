@@ -1,0 +1,95 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ *
+ * Dublê em memória do `CommunityStorePort`. A atomicidade do limite diário (trava na transação) só se
+ * prova no Postgres real — ver `repositories/community.sql.test.ts`; aqui vale a regra de contagem.
+ */
+
+import {
+  DEFAULT_CONTENT_SETTINGS,
+  POST_ORIGIN,
+  POST_STATUS,
+  type ContentSettings,
+} from '@adatechnology/content-contracts'
+
+import type { PostRow } from '../schema/schema'
+import { COMMUNITY_WINDOW_MS } from '../shared/community.constant'
+import type { CommunityStorePort, PostStorePort } from '../use-cases/contentModule.types'
+
+type StoredImage = { companyId: string; accountId: string; storageKey: string; url: string; createdAt: Date }
+
+export type InMemoryCommunityStore = CommunityStorePort & {
+  readonly images: StoredImage[]
+  setSettings(companyId: string, settings: Partial<ContentSettings>): void
+}
+
+export function createInMemoryCommunityStore(
+  postStore: PostStorePort & { readonly rows: PostRow[] },
+): InMemoryCommunityStore {
+  const images: StoredImage[] = []
+  const settingsByCompany = new Map<string, ContentSettings>()
+
+  return {
+    images,
+
+    setSettings(companyId, settings) {
+      settingsByCompany.set(companyId, {
+        ...DEFAULT_CONTENT_SETTINGS,
+        ...settingsByCompany.get(companyId),
+        ...settings,
+      })
+    },
+
+    async createWithDailyLimit({ values, accountId, limit, now }) {
+      const windowStart = now.getTime() - COMMUNITY_WINDOW_MS
+      const recent = postStore.rows
+        .filter(
+          (row) =>
+            row.companyId === values.companyId &&
+            row.origin === POST_ORIGIN.COMMUNITY &&
+            row.authorAccountId === accountId &&
+            row.createdAt.getTime() > windowStart,
+        )
+        .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+      const blocking = recent[recent.length - limit]
+      if (recent.length >= limit && blocking) {
+        return { isLimited: true, freesUpAt: new Date(blocking.createdAt.getTime() + COMMUNITY_WINDOW_MS) }
+      }
+      return { isLimited: false, row: await postStore.create(values) }
+    },
+
+    async listByAuthor({ companyId, accountId, page, pageSize }) {
+      const rows = postStore.rows
+        .filter(
+          (row) =>
+            row.companyId === companyId &&
+            row.origin === POST_ORIGIN.COMMUNITY &&
+            row.authorAccountId === accountId &&
+            row.status !== POST_STATUS.ARCHIVED,
+        )
+        .sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime() || left.id.localeCompare(right.id))
+      return { rows: rows.slice((page - 1) * pageSize, page * pageSize).map((row) => ({ ...row })), total: rows.length }
+    },
+
+    async getSettings({ companyId }) {
+      return settingsByCompany.get(companyId) ?? DEFAULT_CONTENT_SETTINGS
+    },
+
+    async findOwnedImageUrls({ companyId, accountId, urls }) {
+      return images
+        .filter((image) => image.companyId === companyId && image.accountId === accountId && urls.includes(image.url))
+        .map((image) => image.url)
+    },
+
+    async recordImage(params) {
+      images.push({ ...params })
+    },
+
+    async listRecentImageDates({ companyId, accountId, since }) {
+      return images
+        .filter((image) => image.companyId === companyId && image.accountId === accountId && image.createdAt > since)
+        .map((image) => image.createdAt)
+        .sort((left, right) => left.getTime() - right.getTime())
+    },
+  }
+}

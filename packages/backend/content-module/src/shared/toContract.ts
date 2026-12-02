@@ -6,6 +6,8 @@ import {
   communityRevisionSchema,
   POST_ORIGIN,
   POST_STATUS,
+  type CommunityPost,
+  type CommunityPostStatus,
   type CommunityRevision,
   type Pagination,
   type Post,
@@ -104,4 +106,24 @@ export function toPublicPost(row: PostRow): PublicPost {
 
 export function toPagination(params: { total: number; page: number; pageSize: number }): Pagination {
   return { ...params, totalPages: Math.max(1, Math.ceil(params.total / params.pageSize)) }
+}
+
+/** Visão do próprio autor: sem `archived` (nunca chega aqui) nem campos de operação. */
+export function toCommunityPost(row: PostRow): CommunityPost {
+  return {
+    id: row.id,
+    shortId: row.shortId,
+    slug: row.slug,
+    title: row.title,
+    excerpt: row.excerpt,
+    body: row.body,
+    coverImageUrl: row.coverImageUrl,
+    status: row.status as CommunityPostStatus,
+    displayName: row.authorDisplayName ?? '',
+    reviewNote: row.reviewNote,
+    pendingRevision: readPendingRevision(row),
+    publishedAt: row.publishedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
 }

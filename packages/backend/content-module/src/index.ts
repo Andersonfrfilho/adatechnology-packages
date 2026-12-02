@@ -15,6 +15,7 @@ export type { ContentDatabase, DrizzleMigrateFunction } from './database.types'
 export { contentSchema, posts, recurrenceRules } from './schema/schema'
 export type { PostRow, NewPostRow, RecurrenceRow, NewRecurrenceRow } from './schema/schema'
 
+export { CommunityRepository } from './repositories/CommunityRepository'
 export { PostRepository } from './repositories/PostRepository'
 export { RecurrenceRepository } from './repositories/RecurrenceRepository'
 export type {
@@ -23,6 +24,8 @@ export type {
   PostAdminListQuery,
   PostPublicListQuery,
   RecurrenceStorePort,
+  CommunityStorePort,
+  CommunityCreateOutcome,
   ContentDependencies,
 } from './use-cases/contentModule.types'
 
@@ -51,6 +54,8 @@ export { BuildFeedUseCase, ListSitemapEntriesUseCase, FEED_FORMAT } from './use-
 export type { FeedFormat } from './use-cases/Feed.use-cases'
 export { CONTENT_IMAGE, COVER_IMAGE } from './shared/coverImage.constant'
 
+export type { CommunityUseCases } from './use-cases/community/buildCommunityUseCases'
+export type { CommunityAuthorContext } from './use-cases/types/community.types'
 export { createInMemoryPostStore } from './testing/inMemoryPostStore'
 
 export { SaveAsTemplateUseCase, CreateFromTemplateUseCase, CountPostsUseCase } from './use-cases/Template.use-cases'

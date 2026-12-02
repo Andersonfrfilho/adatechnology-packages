@@ -13,6 +13,7 @@ import type {
 } from '@adatechnology/content-contracts'
 
 import { createContentModule, type ContentModule } from '../ContentModule'
+import { createInMemoryCommunityStore } from './inMemoryCommunityStore'
 import { createInMemoryPostStore } from './inMemoryPostStore'
 import { createInMemoryRecurrenceStore } from './inMemoryRecurrenceStore'
 
@@ -42,10 +43,12 @@ export function buildTestModule(
   module: ContentModule
   store: ReturnType<typeof createInMemoryPostStore>
   recurrenceStore: ReturnType<typeof createInMemoryRecurrenceStore>
+  communityStore: ReturnType<typeof createInMemoryCommunityStore>
   clock: TestClock
 } {
   const store = createInMemoryPostStore()
   const recurrenceStore = createInMemoryRecurrenceStore()
+  const communityStore = createInMemoryCommunityStore(store)
   const clock = createTestClock()
   const module = createContentModule({
     ...(params.config ? { config: params.config } : {}),
@@ -53,10 +56,11 @@ export function buildTestModule(
     providers: {
       postStore: store,
       recurrenceStore,
+      communityStore,
       clock,
       ...(params.imageStorage ? { imageStorage: params.imageStorage } : {}),
       ...(params.communityAuthor ? { communityAuthor: params.communityAuthor } : {}),
     },
   })
-  return { module, store, recurrenceStore, clock }
+  return { module, store, recurrenceStore, communityStore, clock }
 }

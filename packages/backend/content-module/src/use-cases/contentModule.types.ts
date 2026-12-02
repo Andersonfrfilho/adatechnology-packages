@@ -7,6 +7,7 @@ import type {
   ContentHooks,
   ContentImageStoragePort,
   ContentModuleConfig,
+  ContentSettings,
   LoggerPort,
   CommunityAuthorPort,
   PostCounts,
@@ -116,6 +117,52 @@ export interface RecurrenceStorePort {
   }): Promise<number>
 }
 
+export type CommunityCreateOutcome =
+  { readonly isLimited: false; readonly row: PostRow } | { readonly isLimited: true; readonly freesUpAt: Date }
+
+/**
+ * Persistência da comunidade (posts do hóspede, fotos enviadas e configuração). O limite diário e o
+ * insert acontecem na MESMA transação, sob trava por (empresa, conta): sem ela, requisições paralelas
+ * passariam todas pela contagem antes de qualquer uma gravar.
+ */
+export interface CommunityStorePort {
+  /** Conta os posts da comunidade da conta nas últimas 24 h (qualquer status, arquivados inclusive) e insere. */
+  createWithDailyLimit(params: {
+    readonly values: NewPostRow
+    readonly accountId: string
+    readonly limit: number
+    readonly now: Date
+  }): Promise<CommunityCreateOutcome>
+  /** Posts da conta, sem arquivados, o mais recentemente editado primeiro. */
+  listByAuthor(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly page: number
+    readonly pageSize: number
+  }): Promise<PostPage>
+  /** Sem linha da empresa, devolve `DEFAULT_CONTENT_SETTINGS`. */
+  getSettings(params: { readonly companyId: string }): Promise<ContentSettings>
+  /** Dentre `urls`, as que esta conta enviou nesta empresa. */
+  findOwnedImageUrls(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly urls: readonly string[]
+  }): Promise<readonly string[]>
+  recordImage(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly storageKey: string
+    readonly url: string
+    readonly createdAt: Date
+  }): Promise<void>
+  /** Instantes dos envios da conta desde `since`, do mais antigo ao mais novo. */
+  listRecentImageDates(params: {
+    readonly companyId: string
+    readonly accountId: string
+    readonly since: Date
+  }): Promise<readonly Date[]>
+}
+
 export type ContentDependencies = {
   readonly posts: PostStorePort
   readonly recurrences: RecurrenceStorePort
@@ -125,4 +172,5 @@ export type ContentDependencies = {
   readonly imageStorage?: ContentImageStoragePort
   readonly logger?: LoggerPort
   readonly communityAuthor?: CommunityAuthorPort
+  readonly community?: CommunityStorePort
 }
