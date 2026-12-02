@@ -60,7 +60,7 @@ jobs:
             turbo-${{ runner.os }}-
 
       - name: Build all packages
-        run: pnpm run build:ci
+        run: ./node_modules/.bin/turbo run build --concurrency=4 --log-order=grouped --filter='!bun-app-example' --filter='!fiscal-example' --filter='!fiscal-example-frontend'
 
       - name: Version packages
         run: pnpm changeset version

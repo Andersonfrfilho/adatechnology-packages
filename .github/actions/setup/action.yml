@@ -5,9 +5,6 @@ inputs:
   save-turbo-cache:
     description: Save the turbo cache at the end of the job (only the build job does)
     default: 'false'
-  turbo-cache-sha:
-    description: Commit whose turbo cache entry to use as the exact key
-    default: ${{ github.sha }}
 
 runs:
   using: composite
@@ -40,7 +37,7 @@ runs:
       uses: actions/cache@v4
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ inputs.turbo-cache-sha }}
+        key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         restore-keys: |
           turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
           turbo-${{ runner.os }}-
@@ -50,7 +47,7 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: .turbo/cache
-        key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ inputs.turbo-cache-sha }}
+        key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         restore-keys: |
           turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
           turbo-${{ runner.os }}-
