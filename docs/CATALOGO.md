@@ -352,6 +352,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 |---|---|---|
 | [`payment-module`](#adatechnologypayment-module) | assinatura, checkout, webhook idempotente | `createPaymentModule` |
 | [`mercadopago-payment-provider`](#adatechnologymercadopago-payment-provider) | Pix, link de cartão e estorno | `createMercadoPagoPaymentProvider` |
+| [`asaas-payment-provider`](#adatechnologyasaas-payment-provider) | Pix, boleto, link de cartão com parcelas, estorno e caução | `createAsaasPaymentProvider` |
 | [`hotmart-payment-provider`](#adatechnologyhotmart-payment-provider) | Hotmart (hottok) | `createHotmartPaymentProvider` |
 
 ### Delivery (iFood, 99Food, Open Delivery)
@@ -1156,6 +1157,17 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 - **Precisa de:** Access token da conta recebedora (uma instância por conta).
 - **Compatibilidade:** Bun/Node.
 - **Usado por:** `comandada`
+
+### @adatechnology/asaas-payment-provider
+- **Versão:** `0.1.0` · `packages/backend/asaas-payment-provider`
+- **Para quê:** Plugin Asaas (API v3): Pix, boleto, link de cartão parcelado, estorno, pré-autorização e webhook com token.
+- **O que você ganha:**
+  - `createAsaasPaymentProvider`: `createCharge` (`pix`, `boleto`, `payment_link` com `maxInstallments`), `refundCharge` (parcial), `preAuthorize`/`captureCharge`, `cancelCharge`
+  - Webhook `asaas-access-token` fail-closed, evento normalizado; erros `AsaasTemporaryError`/`AsaasPermanentError`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** Chave de API da conta recebedora e token do webhook (uma instância por conta).
+- **Compatibilidade:** Bun/Node.
+- **Usado por:** `reservada` (previsto)
 
 ### @adatechnology/hotmart-payment-provider
 - **Versão:** `0.1.3` · `packages/backend/hotmart-payment-provider`
