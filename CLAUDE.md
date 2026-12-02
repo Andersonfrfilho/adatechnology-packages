@@ -4,17 +4,17 @@ Unified monorepo for backend NestJS libraries (`packages/backend/`) and frontend
 
 ## Structure Overview
 
-**Catálogo completo de capacidades: [docs/CATALOGO.md](docs/CATALOGO.md).** Antes de escrever código num app, procure lá pela necessidade (atendimento WhatsApp, robô/fluxo, simulador de conversa, painel de conversas, login e equipe, cadastro de clientes, catálogo, notificações e modelos, agenda, upload, log, nota fiscal, pagamentos, calendários, blog/novidades, cupons e promoções, ficha técnica e lista de compras, estoque de insumos, compras e pedidos a fornecedor). Simulador de conversa, motor de fluxos e editor de modelos já existem aqui; não reimplemente.
+**Catálogo completo de capacidades: [docs/CATALOGO.md](docs/CATALOGO.md).** Antes de escrever código num app, procure lá pela necessidade (atendimento WhatsApp, robô/fluxo, simulador de conversa, painel de conversas, login e equipe, cadastro de clientes, catálogo, notificações e modelos, agenda, upload, log, nota fiscal, pagamentos, calendários, blog/novidades, cupons e promoções, ficha técnica e lista de compras, estoque de insumos, compras e pedidos a fornecedor, feriados e dias úteis). Simulador de conversa, motor de fluxos e editor de modelos já existem aqui; não reimplemente.
 
 ```
 packages/
-├── backend/    67 pastas, 65 pacotes (@adatechnology/*)
+├── backend/    68 pastas, 66 pacotes (@adatechnology/*)
 │   ├── Trios contracts / module / provider+ui: conversation, meta-whatsapp, notification, user,
 │   │   customer, catalog, scheduling, recommendation, payment, expense, infra, content, coupon, recipe, stock, purchase
 │   ├── Providers (stateless): email, push, object-storage, rabbitmq, audio-transcription,
 │   │   text-moderation, product-vision, google/microsoft/caldav-calendar, mercadopago/hotmart-payment,
 │   │   ifood/food99/opendelivery-marketplace, fiscal, evolution-whatsapp, meta-graph-core/-catalog
-│   ├── Infra e utilitários: job-queue-contracts/-module (timers duráveis em Postgres), module-http, drizzle-provider, logger, http-client, cache, auth-keycloak (descontinuado),
+│   ├── Infra e utilitários: job-queue-contracts/-module (timers duráveis em Postgres), holidays (feriados e dias úteis), module-http, drizzle-provider, logger, http-client, cache, auth-keycloak (descontinuado),
 │   │   keycloak-jwt, keycloak-admin, secret-envelope, identity-reconciliation, media-processor, cargo-placement
 │   ├── nestjs-* (logger, cache, http-client, auth-keycloak (descontinuado), keycloak-admin) e shared / nestjs-package (privados)
 │   └── example/bun-app, meta-business/catalog (cópia da doc da Meta; não é pacote)
