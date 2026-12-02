@@ -100,6 +100,25 @@ export { isNfceSupported, NFCE_UNSUPPORTED_UFS } from './sefaz/SefazConstants'
 export { buildDanfce } from './danfce/DanfceBuilder'
 export { buildCupomPdf } from './danfce/CupomPdfBuilder'
 export type { BuildCupomPdfParams, CupomPdfResult } from './danfce/CupomPdfBuilder'
+export { buildDaccePdf } from './dacce/DaccePdfBuilder'
+export type { BuildDaccePdfParams, DaccePdfResult } from './dacce/DaccePdfBuilder'
+export { buildDacceSheet, DACCE_HOMOLOGATION_LEGEND } from './dacce/DacceLayout'
+export { parseCorrectionLetterXml } from './dacce/CorrectionLetterXml'
+export type { CorrectionLetterDocument, CorrectionLetterEnvironment } from './dacce/CorrectionLetterXml'
+export { drawFiscalSheet } from './fiscal-sheet/FiscalSheetPdf'
+export type {
+  DrawFiscalSheetParams,
+  FiscalSheetDocument,
+  FiscalSheetImages,
+  FiscalSheetLogo,
+} from './fiscal-sheet/FiscalSheetPdf'
+export { FISCAL_SHEET_COLUMNS } from './fiscal-sheet/FiscalSheet.types'
+export type {
+  FiscalSheet,
+  FiscalSheetField,
+  FiscalSheetRow,
+  FiscalSheetSection,
+} from './fiscal-sheet/FiscalSheet.types'
 export { buildQrCodeUrl } from './sefaz/SefazQrCode'
 export { verifyQrCode, parseQrCodeUrl, computeQrCodeHash } from './sefaz/SefazQrCodeVerifier'
 export type {
@@ -150,6 +169,7 @@ export type { CnpjInfo } from './providers/NfeDistribuicaoProvider'
 export { createFiscalProvider } from './FiscalProviderFactory'
 
 export { FiscalError, FiscalConnectionError, FiscalRejectionError, FiscalTimeoutError } from './errors/FiscalError'
+export { CORRECTION_LETTER_XML_ERROR_CODE, CorrectionLetterXmlError } from './errors/CorrectionLetterXml.error'
 export { NFE_XML_IMPORT_ERROR_CODE, NfeXmlImportError, type NfeXmlImportErrorCode } from './errors/NfeXmlImport.error'
 export {
   NFSE_NACIONAL_CONSULTA_PUBLICA_URL,
