@@ -56,6 +56,7 @@ export type NewCharge = Omit<StoredCharge, 'id' | 'refundedCents' | 'createdAt' 
 export type StoredRefund = {
   readonly id: string
   readonly chargeId: string
+  readonly tenantKey: string
   readonly amountCents: number
   readonly reason: string
   readonly status: RefundRecordStatus
@@ -68,7 +69,10 @@ export type StoredRefund = {
   readonly updatedAt: Date
 }
 
-export type NewRefund = Pick<StoredRefund, 'chargeId' | 'amountCents' | 'reason' | 'proposedBy' | 'idempotencyKey'>
+export type NewRefund = Pick<
+  StoredRefund,
+  'chargeId' | 'tenantKey' | 'amountCents' | 'reason' | 'proposedBy' | 'idempotencyKey'
+>
 
 export type StoredWebhookEvent = {
   readonly id: string

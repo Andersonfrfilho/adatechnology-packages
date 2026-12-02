@@ -69,6 +69,8 @@ export type ListWebhookEventsParams = {
   /** Só os recebidos antes disto (recuperação de aviso que ficou sem job). */
   readonly receivedBefore?: Date | undefined
   readonly tenantKey?: string | undefined
+  /** Inclui também os `applied` sem gancho concluído (o host falhou depois da mudança), pelo mesmo corte de data. */
+  readonly includeHookPending?: boolean | undefined
   readonly limit: number
 }
 
@@ -80,7 +82,10 @@ export interface ChargeStore {
   serialize<T>(key: string, work: () => Promise<T>): Promise<T>
 
   findChargeById(id: string): Promise<StoredCharge | undefined>
-  findChargeByKey(idempotencyKey: string): Promise<StoredCharge | undefined>
+  findChargeByKey(params: {
+    readonly tenantKey: string
+    readonly idempotencyKey: string
+  }): Promise<StoredCharge | undefined>
   listChargesByReference(params: {
     readonly tenantKey: string
     readonly reference: string
@@ -94,12 +99,19 @@ export interface ChargeStore {
 
   insertRefund(refund: NewRefund): Promise<Inserted<StoredRefund>>
   findRefundById(id: string): Promise<StoredRefund | undefined>
+  findRefundByKey(params: {
+    readonly tenantKey: string
+    readonly idempotencyKey: string
+  }): Promise<StoredRefund | undefined>
   listRefunds(chargeId: string): Promise<readonly StoredRefund[]>
   /** Soma dos estornos que ainda ocupam valor (proposto, aprovado, enviado, desconhecido). */
   sumHeldRefundCents(chargeId: string): Promise<number>
   /** Muda o estado só se o atual estiver em `from`; `undefined` quando outro chegou antes. */
   transitionRefund(params: TransitionRefundParams): Promise<StoredRefund | undefined>
-  /** Estorno enviado: marca `sent`, soma na cobrança e, se devolveu tudo, vira `refunded` — numa transação. */
+  /**
+   * Estorno enviado: marca `sent`, soma na cobrança e, se devolveu tudo, vira `refunded` — numa transação.
+   * Recusa (erro) o que passaria do valor da cobrança; cobrança já `refunded` por aviso não soma de novo.
+   */
   completeRefund(params: {
     readonly id: string
     readonly providerRefundId: string | null

@@ -30,3 +30,24 @@ export async function fireChargeHook(
 export function localEventId(operation: string, charge: Pick<StoredCharge, 'id'>): string {
   return `local:${operation}:${charge.id}`
 }
+
+export type DeferHook = (hook: () => Promise<void>) => void
+
+/**
+ * Roda `work` sob a tranca e só DEPOIS dela solta chama os ganchos que `work` deixou na fila. O gancho é
+ * código do host e pode chamar este módulo de volta (mesma chave, ou outra): com a tranca presa, travaria.
+ */
+export async function serializeThenFireHooks<T>(
+  deps: ChargeDeps,
+  key: string,
+  work: (defer: DeferHook) => Promise<T>,
+): Promise<T> {
+  const pending: (() => Promise<void>)[] = []
+  const result = await deps.store.serialize(key, () => work((hook) => pending.push(hook)))
+  for (const hook of pending) {
+    // Em fila, de propósito: a ordem dos ganchos é a ordem das mudanças.
+
+    await hook()
+  }
+  return result
+}

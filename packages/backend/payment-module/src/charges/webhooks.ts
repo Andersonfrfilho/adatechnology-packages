@@ -10,20 +10,22 @@
 import { createHash } from 'node:crypto'
 
 import { PermanentJobError } from '@adatechnology/job-queue-contracts'
-import { PaymentProviderNotConfiguredError } from '@adatechnology/payment-contracts'
-import type { IncomingWebhook } from '@adatechnology/payment-contracts'
+import { CHARGE_STATUS, PaymentProviderNotConfiguredError } from '@adatechnology/payment-contracts'
+import type { ChargeStatus, IncomingWebhook } from '@adatechnology/payment-contracts'
 
 import {
   CHARGE_JOB_KIND,
   CHARGE_JOB_REFERENCE_TYPE,
   DEFAULT_WEBHOOK_RECOVERY_AGE_MS,
+  HOOK_LEASE_MS,
   MAX_ERROR_LENGTH,
   WEBHOOK_EVENT_STATUS,
 } from './charge.constant'
 import type { WebhookEventStatus } from './charge.constant'
 import { WebhookEventNotFoundError } from './charge.errors'
-import type { ChargeDeps, ChargeJobHandlers, StoredWebhookEvent } from './charge.types'
-import { fireChargeHook } from './chargeHooks'
+import type { ChargeDeps, ChargeJobHandlers, StoredCharge, StoredWebhookEvent } from './charge.types'
+import { fireChargeHook, serializeThenFireHooks } from './chargeHooks'
+import type { DeferHook } from './chargeHooks'
 import { chargeStatusForEvent } from './chargeStatus'
 import { truncateError } from './chargeValidation'
 
@@ -35,7 +37,7 @@ export type IngestWebhookResult = {
   readonly status: WebhookEventStatus
 }
 
-export type ProcessWebhookOutcome = 'applied' | 'ignored' | 'unmatched'
+export type ProcessWebhookOutcome = 'applied' | 'ignored' | 'unmatched' | 'rejected'
 
 export type RecoveryResult = {
   readonly attempted: number
@@ -69,22 +71,54 @@ export function createWebhookOperations(
     })
   }
 
-  async function runHook(event: StoredWebhookEvent) {
-    const charge = event.chargeId ? await store.findChargeById(event.chargeId) : undefined
-    const status = chargeStatusForEvent(event.type)
-    if (!charge || !status) return
-    await fireChargeHook(deps, { charge, eventId: event.eventId, previousStatus: undefined }, status)
-    await store.markWebhookEventHooked({ id: event.id, at: deps.now() })
+  /** O gancho do host e o "gancho concluído" andam juntos; se o gancho falha, o aviso guarda o erro e segue `applied`. */
+  function hookTask(
+    event: StoredWebhookEvent,
+    charge: StoredCharge,
+    status: ChargeStatus,
+    previousStatus: ChargeStatus | undefined,
+  ) {
+    return async () => {
+      try {
+        await fireChargeHook(deps, { charge, eventId: event.eventId, previousStatus }, status)
+        await store.markWebhookEventHooked({ id: event.id, at: deps.now() })
+      } catch (error) {
+        await store.markWebhookEvent({
+          id: event.id,
+          status: WEBHOOK_EVENT_STATUS.APPLIED,
+          lastError: truncateError(error, MAX_ERROR_LENGTH),
+          at: deps.now(),
+        })
+        throw error
+      }
+    }
   }
 
-  async function apply(event: StoredWebhookEvent): Promise<ProcessWebhookOutcome> {
+  /** Valor a menos (ou moeda diferente) não baixa a cobrança. Valor a mais (multa, juros de boleto) é legítimo. */
+  function amountProblem(event: StoredWebhookEvent, charge: StoredCharge, to: ChargeStatus): string | undefined {
+    const checked: ChargeStatus[] = [CHARGE_STATUS.APPROVED, CHARGE_STATUS.AUTHORIZED]
+    if (!checked.includes(to) || event.amountCents === null || event.currency === null) return undefined
+    if (event.currency !== charge.currency) return `moeda ${event.currency} difere da cobrança (${charge.currency})`
+    if (event.amountCents < charge.amountCents) {
+      return `valor ${event.amountCents} é menor que o da cobrança (${charge.amountCents})`
+    }
+    return undefined
+  }
+
+  async function apply(event: StoredWebhookEvent, defer: DeferHook): Promise<ProcessWebhookOutcome> {
     if (event.status === WEBHOOK_EVENT_STATUS.IGNORED) return 'ignored'
+    const to = chargeStatusForEvent(event.type)
     if (event.status === WEBHOOK_EVENT_STATUS.APPLIED) {
       // A mudança já foi gravada; só faltou o gancho (o host caiu, ou lançou erro).
-      if (!event.hookedAt) await runHook(event)
+      const charge = event.chargeId ? await store.findChargeById(event.chargeId) : undefined
+      // Gancho que falhou (`lastError`) retoma já; sem erro, só depois do prazo, para não duplicar o que está rodando.
+      const leaseExpired =
+        event.processedAt !== null && deps.now().getTime() - event.processedAt.getTime() > HOOK_LEASE_MS
+      if (!event.hookedAt && charge && to && (event.lastError !== null || leaseExpired)) {
+        defer(hookTask(event, charge, to, undefined))
+      }
       return 'applied'
     }
-    const to = chargeStatusForEvent(event.type)
     if (!to) {
       await store.markWebhookEvent({ id: event.id, status: WEBHOOK_EVENT_STATUS.IGNORED, at: deps.now() })
       return 'ignored'
@@ -101,6 +135,18 @@ export function createWebhookOperations(
       await store.markWebhookEvent({ id: event.id, status: WEBHOOK_EVENT_STATUS.UNMATCHED, at: deps.now() })
       return 'unmatched'
     }
+    const problem = amountProblem(event, charge, to)
+    if (problem) {
+      deps.logger?.error('payment: aviso com valor divergente da cobrança', { eventId: event.id, chargeId: charge.id })
+      await store.markWebhookEvent({
+        id: event.id,
+        status: WEBHOOK_EVENT_STATUS.FAILED,
+        chargeId: charge.id,
+        lastError: `valor divergente: ${problem}`,
+        at: deps.now(),
+      })
+      return 'rejected'
+    }
     const result = await store.transitionCharge({
       id: charge.id,
       to,
@@ -111,30 +157,20 @@ export function createWebhookOperations(
       webhookEventId: event.id,
     })
     if (!result.changed) return 'ignored'
-    await fireChargeHook(deps, {
-      charge: result.charge,
-      eventId: event.eventId,
-      previousStatus: result.previousStatus,
-    })
-    await store.markWebhookEventHooked({ id: event.id, at: deps.now() })
+    defer(hookTask(event, result.charge, to, result.previousStatus))
     return 'applied'
   }
 
   async function processWebhookEvent(id: string): Promise<ProcessWebhookOutcome> {
-    return store.serialize(`webhook-event:${id}`, async () => {
+    return serializeThenFireHooks(deps, `webhook-event:${id}`, async (defer) => {
       const event = await store.findWebhookEvent(id)
       if (!event) throw new WebhookEventNotFoundError(id)
       try {
-        return await apply(event)
+        return await apply(event, defer)
       } catch (error) {
-        // Se a mudança já foi gravada (e só o gancho falhou), o aviso continua `applied`.
-        const latest = await store.findWebhookEvent(id)
         await store.markWebhookEvent({
           id,
-          status:
-            latest?.status === WEBHOOK_EVENT_STATUS.APPLIED
-              ? WEBHOOK_EVENT_STATUS.APPLIED
-              : WEBHOOK_EVENT_STATUS.FAILED,
+          status: WEBHOOK_EVENT_STATUS.FAILED,
           lastError: truncateError(error, MAX_ERROR_LENGTH),
           at: deps.now(),
         })
@@ -148,12 +184,19 @@ export function createWebhookOperations(
     else await processWebhookEvent(event.id)
   }
 
-  /** Cada chamada ocupa duas conexões do pool (lock + trabalho): em fila, de propósito. */
-  async function runBatch(events: readonly StoredWebhookEvent[]): Promise<RecoveryResult> {
+  /**
+   * Cada chamada ocupa duas conexões do pool (lock + trabalho): em fila, de propósito.
+   * `inline` trata na hora (reprocesso manual: o job antigo já terminou ou falhou, e agendar a mesma chave
+   * não o executaria de novo); `enqueue` é para aviso que nunca teve job.
+   */
+  async function runBatch(events: readonly StoredWebhookEvent[], mode: 'inline' | 'enqueue'): Promise<RecoveryResult> {
     const failures: { eventId: string; error: string }[] = []
     for (const event of events) {
       try {
-        await dispatch(event)
+        const needsInline = mode === 'inline' || event.status !== WEBHOOK_EVENT_STATUS.RECEIVED
+
+        if (needsInline) await processWebhookEvent(event.id)
+        else await dispatch(event)
       } catch (error) {
         failures.push({ eventId: event.id, error: truncateError(error, MAX_ERROR_LENGTH) })
       }
@@ -168,6 +211,8 @@ export function createWebhookOperations(
       try {
         const outcome = await processWebhookEvent(eventId)
         if (outcome === 'unmatched') throw new Error('nenhuma cobrança casa com o aviso (ainda)')
+        // Repetir não muda o valor: falha de vez, para aparecer na lista de jobs com falha e alertar a equipe.
+        if (outcome === 'rejected') throw new PermanentJobError('valor do aviso diverge da cobrança')
       } catch (error) {
         if (error instanceof WebhookEventNotFoundError) throw new PermanentJobError(error.message, { cause: error })
         throw error
@@ -228,17 +273,21 @@ export function createWebhookOperations(
         tenantKey: params.tenantKey,
         limit: params.limit ?? 50,
       })
-      return runBatch(events)
+      return runBatch(events, 'inline')
     },
 
-    /** Rotina de recuperação: aviso gravado e nunca tratado (o processo caiu antes de enfileirar). */
+    /**
+     * Rotina de recuperação (cron do host): aviso gravado e nunca tratado (o processo caiu antes de enfileirar)
+     * e aviso aplicado cujo gancho do host falhou e nunca concluiu.
+     */
     async recoverPendingWebhookEvents(params: { readonly olderThanMs?: number; readonly limit?: number } = {}) {
       const events = await store.listWebhookEvents({
         statuses: [WEBHOOK_EVENT_STATUS.RECEIVED],
+        includeHookPending: true,
         receivedBefore: new Date(deps.now().getTime() - (params.olderThanMs ?? DEFAULT_WEBHOOK_RECOVERY_AGE_MS)),
         limit: params.limit ?? 50,
       })
-      return runBatch(events)
+      return runBatch(events, 'enqueue')
     },
 
     async listWebhookEvents(params: {

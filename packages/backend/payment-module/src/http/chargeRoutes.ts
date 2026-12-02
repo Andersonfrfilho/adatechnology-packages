@@ -18,7 +18,10 @@ export type CreateChargeRoutesParams = {
   readonly module: ChargeModule
   /** Prefixo dentro do `basePath` do host. Padrão: `/charges`. */
   readonly prefix?: string
-  /** A empresa do webhook (ex.: por subdomínio). Sem isto vale a `defaultTenantKey` do módulo. */
+  /**
+   * A empresa da requisição (ex.: por subdomínio ou sessão), para o webhook E para a leitura: a leitura só
+   * enxerga cobrança dessa empresa. Sem isto vale a `defaultTenantKey` do módulo.
+   */
   readonly tenantKeyOf?: (context: RequestContext) => string | undefined
   readonly features?: { readonly webhooks?: boolean; readonly read?: boolean }
 }
@@ -67,7 +70,13 @@ export function createChargeRoutes(params: CreateChargeRoutesParams): ModuleRout
       summary: 'Cobranças de uma referência do host, com status',
       async handler(context) {
         const query = context.query as unknown as z.infer<typeof listQuerySchema>
-        return json({ data: await module.useCases.listByReference({ reference: query.reference }) })
+        const tenantKey = params.tenantKeyOf?.(context)
+        return json({
+          data: await module.useCases.listByReference({
+            reference: query.reference,
+            ...(tenantKey ? { tenantKey } : {}),
+          }),
+        })
       },
     },
     {
@@ -79,8 +88,11 @@ export function createChargeRoutes(params: CreateChargeRoutesParams): ModuleRout
       summary: 'Uma cobrança, com os estornos',
       async handler(context) {
         const id = context.params['id'] ?? ''
-        const charge = await module.useCases.getCharge(id)
-        return json({ data: { ...charge, refunds: await module.useCases.listRefunds({ chargeId: id }) } })
+        // Da empresa da requisição: cobrança de outra empresa responde 404, como se não existisse (BOLA).
+        const tenantKey = params.tenantKeyOf?.(context)
+        const scope = tenantKey ? { tenantKey } : {}
+        const charge = await module.useCases.getCharge({ id, ...scope })
+        return json({ data: { ...charge, refunds: await module.useCases.listRefunds({ chargeId: id, ...scope }) } })
       },
     },
   ]

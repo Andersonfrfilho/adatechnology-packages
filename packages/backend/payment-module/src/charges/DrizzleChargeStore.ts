@@ -1,11 +1,11 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Só query builder, como o `DrizzlePaymentStore`: o formato do resultado cru de `db.execute` muda de
- * driver para driver. O advisory lock sai de um `select` sem `from`.
+ * Query builder em tudo, menos nos dois comandos de lock (`execute`): o resultado deles é descartado, então
+ * o formato cru de cada driver não importa. (`select` sem `from` não executa no drizzle: não serve para isto.)
  */
 
-import { and, asc, eq, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 
 import { CHARGE_STATUS } from '@adatechnology/payment-contracts'
 import type { ChargeKind, ChargeStatus, PaymentMethod } from '@adatechnology/payment-contracts'
@@ -68,34 +68,55 @@ function toStoredWebhookEvent(row: PaymentWebhookEventRow): StoredWebhookEvent {
 }
 
 const DEFAULT_MAX_CONCURRENT_LOCKS = 4
+const DEFAULT_LOCK_TIMEOUT_MS = 30_000
+const WEBHOOK_LANE_PREFIX = 'webhook-event:'
 
 export type DrizzleChargeStoreOptions = {
   /**
-   * Quantas trancas por chave o processo segura ao mesmo tempo. Cada uma ocupa uma conexão do pool e o
-   * trabalho dentro dela usa outra: o pool precisa ter pelo menos `2 × maxConcurrentLocks` conexões.
+   * Quantas trancas o processo segura ao mesmo tempo, POR FAIXA (chamadas ao provedor e processamento de
+   * webhook têm cada uma o seu limite: webhook não espera atrás de chamada lenta ao provedor). Cada tranca
+   * ocupa uma conexão do pool e o trabalho dentro dela usa outra: o pool precisa de pelo menos
+   * `4 × maxConcurrentLocks` conexões.
    */
   readonly maxConcurrentLocks?: number
+  /** Quanto esperar por vaga no processo e pelo lock no banco antes de falhar (padrão 30 s). */
+  readonly lockTimeoutMs?: number
 }
 
 export class DrizzleChargeStore implements ChargeStore {
-  private readonly limiter: ReturnType<typeof createKeyedLimiter>
+  private readonly providerLane: ReturnType<typeof createKeyedLimiter>
+  private readonly webhookLane: ReturnType<typeof createKeyedLimiter>
+  private readonly lockTimeoutMs: number
 
   constructor(
     private readonly db: PaymentDatabase,
     options: DrizzleChargeStoreOptions = {},
   ) {
-    this.limiter = createKeyedLimiter(options.maxConcurrentLocks ?? DEFAULT_MAX_CONCURRENT_LOCKS)
+    this.lockTimeoutMs = options.lockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS
+    const limiterOptions = {
+      maxConcurrent: options.maxConcurrentLocks ?? DEFAULT_MAX_CONCURRENT_LOCKS,
+      acquireTimeoutMs: this.lockTimeoutMs,
+    }
+    this.providerLane = createKeyedLimiter(limiterOptions)
+    this.webhookLane = createKeyedLimiter(limiterOptions)
   }
 
   /**
    * Fila no processo (sem conexão) e, por baixo, advisory lock transacional para valer entre
    * processos. A transação só segura o lock; o trabalho usa outras conexões e já commita lá, então
-   * quem espera o lock enxerga tudo ao entrar.
+   * quem espera o lock enxerga tudo ao entrar. `lock_timeout` limita a espera pelo lock no banco.
+   *
+   * A transação do lock fica "idle in transaction" enquanto o trabalho roda: o
+   * `idle_in_transaction_session_timeout` do banco precisa ser MAIOR que o timeout do provedor (60 s no
+   * Asaas), senão o Postgres derruba a sessão no meio da chamada. Quem chama o gancho do host é o módulo,
+   * DEPOIS de `serialize` voltar: o gancho nunca roda com tranca presa.
    */
   async serialize<T>(key: string, work: () => Promise<T>): Promise<T> {
-    return this.limiter(key, () =>
+    const lane = key.startsWith(WEBHOOK_LANE_PREFIX) ? this.webhookLane : this.providerLane
+    return lane(key, () =>
       this.db.transaction(async (transaction) => {
-        await transaction.select({ locked: sql`pg_advisory_xact_lock(hashtextextended(${key}, 0))` })
+        await transaction.execute(sql`select set_config('lock_timeout', ${`${this.lockTimeoutMs}ms`}, true)`)
+        await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`)
         return work()
       }),
     )
@@ -106,8 +127,12 @@ export class DrizzleChargeStore implements ChargeStore {
     return row ? toStoredCharge(row) : undefined
   }
 
-  async findChargeByKey(idempotencyKey: string) {
-    const [row] = await this.db.select().from(charges).where(eq(charges.idempotencyKey, idempotencyKey)).limit(1)
+  async findChargeByKey({ tenantKey, idempotencyKey }: { tenantKey: string; idempotencyKey: string }) {
+    const [row] = await this.db
+      .select()
+      .from(charges)
+      .where(and(eq(charges.tenantKey, tenantKey), eq(charges.idempotencyKey, idempotencyKey)))
+      .limit(1)
     return row ? toStoredCharge(row) : undefined
   }
 
@@ -151,10 +176,10 @@ export class DrizzleChargeStore implements ChargeStore {
         recordedBy: charge.recordedBy,
         receiptObjectKey: charge.receiptObjectKey,
       })
-      .onConflictDoNothing({ target: charges.idempotencyKey })
+      .onConflictDoNothing({ target: [charges.tenantKey, charges.idempotencyKey] })
       .returning()
     if (row) return { row: toStoredCharge(row), created: true }
-    const existing = await this.findChargeByKey(charge.idempotencyKey)
+    const existing = await this.findChargeByKey({ tenantKey: charge.tenantKey, idempotencyKey: charge.idempotencyKey })
     if (!existing) throw new Error('payment-module: cobrança não gravada nem encontrada')
     return { row: existing, created: false }
   }
@@ -203,6 +228,7 @@ export class DrizzleChargeStore implements ChargeStore {
         .from(charges)
         .where(
           and(
+            eq(charges.tenantKey, params.tenantKey),
             eq(charges.provider, params.provider),
             or(inArray(charges.providerChargeId, ids), inArray(charges.providerPaymentId, ids)),
           ),
@@ -230,13 +256,15 @@ export class DrizzleChargeStore implements ChargeStore {
     const [row] = await this.db
       .insert(chargeRefunds)
       .values({ ...refund, status: REFUND_RECORD_STATUS.PROPOSED })
-      .onConflictDoNothing({ target: chargeRefunds.idempotencyKey })
+      .onConflictDoNothing({ target: [chargeRefunds.tenantKey, chargeRefunds.idempotencyKey] })
       .returning()
     if (row) return { row: toStoredRefund(row), created: true }
     const [existing] = await this.db
       .select()
       .from(chargeRefunds)
-      .where(eq(chargeRefunds.idempotencyKey, refund.idempotencyKey))
+      .where(
+        and(eq(chargeRefunds.tenantKey, refund.tenantKey), eq(chargeRefunds.idempotencyKey, refund.idempotencyKey)),
+      )
       .limit(1)
     if (!existing) throw new Error('payment-module: estorno não gravado nem encontrado')
     return { row: toStoredRefund(existing), created: false }
@@ -244,6 +272,15 @@ export class DrizzleChargeStore implements ChargeStore {
 
   async findRefundById(id: string) {
     const [row] = await this.db.select().from(chargeRefunds).where(eq(chargeRefunds.id, id)).limit(1)
+    return row ? toStoredRefund(row) : undefined
+  }
+
+  async findRefundByKey({ tenantKey, idempotencyKey }: { tenantKey: string; idempotencyKey: string }) {
+    const [row] = await this.db
+      .select()
+      .from(chargeRefunds)
+      .where(and(eq(chargeRefunds.tenantKey, tenantKey), eq(chargeRefunds.idempotencyKey, idempotencyKey)))
+      .limit(1)
     return row ? toStoredRefund(row) : undefined
   }
 
@@ -299,7 +336,10 @@ export class DrizzleChargeStore implements ChargeStore {
         .limit(1)
       if (!charge) throw new Error('payment-module: cobrança do estorno não existe')
       const previousChargeStatus = charge.status as ChargeStatus
-      const refundedCents = charge.refundedCents + refund.amountCents
+      // Cobrança já `refunded` por aviso do provedor: o valor já está somado, não soma de novo.
+      const alreadyCounted = previousChargeStatus === CHARGE_STATUS.REFUNDED
+      const refundedCents = alreadyCounted ? charge.refundedCents : charge.refundedCents + refund.amountCents
+      if (refundedCents > charge.amountCents) throw new Error('payment-module: estorno passaria do valor da cobrança')
       const chargeRefunded =
         refundedCents >= charge.amountCents && canAdvanceChargeStatus(previousChargeStatus, CHARGE_STATUS.REFUNDED)
       const [savedCharge] = await transaction
@@ -353,7 +393,15 @@ export class DrizzleChargeStore implements ChargeStore {
       .from(paymentWebhookEvents)
       .where(
         and(
-          inArray(paymentWebhookEvents.status, [...params.statuses]),
+          params.includeHookPending
+            ? or(
+                inArray(paymentWebhookEvents.status, [...params.statuses]),
+                and(
+                  eq(paymentWebhookEvents.status, WEBHOOK_EVENT_STATUS.APPLIED),
+                  isNull(paymentWebhookEvents.hookedAt),
+                ),
+              )
+            : inArray(paymentWebhookEvents.status, [...params.statuses]),
           params.receivedBefore ? lt(paymentWebhookEvents.receivedAt, params.receivedBefore) : undefined,
           params.tenantKey ? eq(paymentWebhookEvents.tenantKey, params.tenantKey) : undefined,
         ),

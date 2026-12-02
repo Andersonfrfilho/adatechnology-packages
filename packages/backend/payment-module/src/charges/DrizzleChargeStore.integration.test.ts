@@ -7,7 +7,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 
-import { buildScenarioContext, registerChargeScenarios } from './chargeScenarios'
+import { buildScenarioContext, registerChargeScenarios, registerHardeningScenarios } from './chargeScenarios'
 import type { ScenarioContext } from './chargeScenarios'
 
 const DATABASE_URL = process.env['PAYMENT_TEST_DATABASE_URL']
@@ -16,6 +16,8 @@ const suite = DATABASE_URL ? describe : describe.skip
 suite('ChargeModule (Postgres)', () => {
   let pool: import('pg').Pool
   let store: import('./DrizzleChargeStore').DrizzleChargeStore
+  let tightStore: import('./DrizzleChargeStore').DrizzleChargeStore
+  let db: ReturnType<typeof import('drizzle-orm/node-postgres').drizzle>
 
   beforeAll(async () => {
     const { Pool } = await import('pg')
@@ -37,7 +39,9 @@ suite('ChargeModule (Postgres)', () => {
         for (const statement of migration.split('--> statement-breakpoint')) await pool.query(statement)
       }
     }
-    store = new DrizzleChargeStore(drizzle({ client: pool }))
+    db = drizzle({ client: pool })
+    store = new DrizzleChargeStore(db)
+    tightStore = new DrizzleChargeStore(db, { maxConcurrentLocks: 2, lockTimeoutMs: 5000 })
   })
 
   beforeEach(async () => {
@@ -49,6 +53,10 @@ suite('ChargeModule (Postgres)', () => {
   })
 
   registerChargeScenarios(async (options): Promise<ScenarioContext> => buildScenarioContext({ store, ...options }))
+  // Duas trancas por faixa: um gancho que chama o módulo de volta travava aqui antes da correção.
+  registerHardeningScenarios(async (options): Promise<ScenarioContext> =>
+    buildScenarioContext({ store: tightStore, ...options }),
+  )
 
   it('chaves diferentes não se bloqueiam e 30 criações concorrentes não esgotam o pool', async () => {
     const context = buildScenarioContext({ store })
@@ -72,5 +80,43 @@ suite('ChargeModule (Postgres)', () => {
     expect(context.provider.calls.createCharge.length).toBeLessThanOrEqual(10)
     const { rows } = await pool.query('select count(*)::int as n from payment.charges')
     expect(rows[0].n).toBe(context.provider.calls.createCharge.length)
+  })
+
+  it('webhook não espera atrás de chamada lenta ao provedor (faixas separadas)', async () => {
+    const { DrizzleChargeStore } = await import('./DrizzleChargeStore')
+    const single = new DrizzleChargeStore(db, { maxConcurrentLocks: 1, lockTimeoutMs: 2000 })
+    let release: () => void = () => undefined
+    const slow = single.serialize('charge:slow', () => new Promise<void>((resolve) => (release = resolve)))
+    expect(await single.serialize('webhook-event:fast', async () => 'ok')).toBe('ok')
+    release()
+    await slow
+  })
+
+  it('o lock do banco tem prazo (lock_timeout) quando outra sessão segura a chave', async () => {
+    const { DrizzleChargeStore } = await import('./DrizzleChargeStore')
+    const impatient = new DrizzleChargeStore(db, { lockTimeoutMs: 300 })
+    const holder = await pool.connect()
+    try {
+      await holder.query('begin')
+      await holder.query("select pg_advisory_xact_lock(hashtextextended('contested', 0))")
+      await expect(impatient.serialize('contested', async () => 'nunca')).rejects.toThrow()
+    } finally {
+      await holder.query('rollback')
+      holder.release()
+    }
+  })
+
+  it('o banco recusa valor, estorno acima do valor e status fora do conjunto', async () => {
+    const insert = (amount: number, refunded: number, status: string, key: string) =>
+      pool.query(
+        `insert into payment.charges (tenant_key, reference, purpose, kind, amount_cents, currency, refunded_cents, status, provider, idempotency_key)
+         values ('t', 'r', 'p', 'pix', $1, 'BRL', $2, $3, 'fake', $4)`,
+        [amount, refunded, status, key],
+      )
+    await expect(insert(0, 0, 'pending', 'c1')).rejects.toThrow()
+    await expect(insert(100, 101, 'approved', 'c2')).rejects.toThrow()
+    await expect(insert(100, -1, 'approved', 'c3')).rejects.toThrow()
+    await expect(insert(100, 0, 'bogus', 'c4')).rejects.toThrow()
+    await insert(100, 100, 'refunded', 'c5')
   })
 })

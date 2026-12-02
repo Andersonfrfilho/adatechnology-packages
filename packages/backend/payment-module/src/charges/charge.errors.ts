@@ -13,6 +13,7 @@ export const CHARGE_ERROR_CODE = {
   REFUND_NOT_FOUND: 'PAYMENT_REFUND_NOT_FOUND',
   REFUND_INVALID: 'PAYMENT_REFUND_INVALID',
   REFUND_SAME_ACTOR: 'PAYMENT_REFUND_SAME_ACTOR',
+  REFUND_CONFLICT: 'PAYMENT_REFUND_CONFLICT',
   WEBHOOK_EVENT_NOT_FOUND: 'PAYMENT_WEBHOOK_EVENT_NOT_FOUND',
 } as const
 export type ChargeErrorCode = (typeof CHARGE_ERROR_CODE)[keyof typeof CHARGE_ERROR_CODE]
@@ -24,6 +25,7 @@ const STATUS_BY_CODE: Readonly<Record<ChargeErrorCode, number>> = {
   [CHARGE_ERROR_CODE.REFUND_NOT_FOUND]: 404,
   [CHARGE_ERROR_CODE.REFUND_INVALID]: 422,
   [CHARGE_ERROR_CODE.REFUND_SAME_ACTOR]: 403,
+  [CHARGE_ERROR_CODE.REFUND_CONFLICT]: 409,
   [CHARGE_ERROR_CODE.WEBHOOK_EVENT_NOT_FOUND]: 404,
 }
 
@@ -81,5 +83,11 @@ export class RefundSameActorError extends ChargeError {
 export class WebhookEventNotFoundError extends ChargeError {
   constructor(id: string) {
     super('Aviso do provedor não encontrado.', CHARGE_ERROR_CODE.WEBHOOK_EVENT_NOT_FOUND, { id })
+  }
+}
+
+export class RefundConflictError extends ChargeError {
+  constructor() {
+    super('A chave de idempotência do estorno já foi usada com outros dados.', CHARGE_ERROR_CODE.REFUND_CONFLICT)
   }
 }

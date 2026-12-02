@@ -59,14 +59,16 @@ export function createInMemoryChargeStore(): ChargeStore & {
     async findChargeById(id) {
       return charges.get(id)
     },
-    async findChargeByKey(idempotencyKey) {
-      return all(charges).find((row) => row.idempotencyKey === idempotencyKey)
+    async findChargeByKey({ tenantKey, idempotencyKey }) {
+      return all(charges).find((row) => row.tenantKey === tenantKey && row.idempotencyKey === idempotencyKey)
     },
     async listChargesByReference({ tenantKey, reference }) {
       return all(charges).filter((row) => row.tenantKey === tenantKey && row.reference === reference)
     },
     async insertCharge(charge) {
-      const existing = all(charges).find((row) => row.idempotencyKey === charge.idempotencyKey)
+      const existing = all(charges).find(
+        (row) => row.tenantKey === charge.tenantKey && row.idempotencyKey === charge.idempotencyKey,
+      )
       if (existing) return { row: existing, created: false }
       const now = new Date()
       const row: StoredCharge = { ...charge, id: randomUUID(), refundedCents: 0, createdAt: now, updatedAt: now }
@@ -106,7 +108,9 @@ export function createInMemoryChargeStore(): ChargeStore & {
       const ids = [providerObjectId, transactionId].filter((id): id is string => id !== null)
       const byId = all(charges).find(
         (row) =>
-          row.provider === provider && ids.some((id) => row.providerChargeId === id || row.providerPaymentId === id),
+          row.tenantKey === tenantKey &&
+          row.provider === provider &&
+          ids.some((id) => row.providerChargeId === id || row.providerPaymentId === id),
       )
       if (byId || reference === null) return byId
       const open = all(charges).filter(
@@ -120,7 +124,9 @@ export function createInMemoryChargeStore(): ChargeStore & {
     },
 
     async insertRefund(refund) {
-      const existing = all(refunds).find((row) => row.idempotencyKey === refund.idempotencyKey)
+      const existing = all(refunds).find(
+        (row) => row.tenantKey === refund.tenantKey && row.idempotencyKey === refund.idempotencyKey,
+      )
       if (existing) return { row: existing, created: false }
       const now = new Date()
       const row: StoredRefund = {
@@ -138,6 +144,9 @@ export function createInMemoryChargeStore(): ChargeStore & {
     },
     async findRefundById(id) {
       return refunds.get(id)
+    },
+    async findRefundByKey({ tenantKey, idempotencyKey }) {
+      return all(refunds).find((row) => row.tenantKey === tenantKey && row.idempotencyKey === idempotencyKey)
     },
     async listRefunds(chargeId) {
       return all(refunds).filter((row) => row.chargeId === chargeId)
@@ -166,7 +175,9 @@ export function createInMemoryChargeStore(): ChargeStore & {
       const completable: string[] = [REFUND_RECORD_STATUS.APPROVED, REFUND_RECORD_STATUS.OUTCOME_UNKNOWN]
       if (!refund || !completable.includes(refund.status)) return undefined
       const charge = charges.get(refund.chargeId)!
-      const refundedCents = charge.refundedCents + refund.amountCents
+      const alreadyCounted = charge.status === CHARGE_STATUS.REFUNDED
+      const refundedCents = alreadyCounted ? charge.refundedCents : charge.refundedCents + refund.amountCents
+      if (refundedCents > charge.amountCents) throw new Error('payment-module: estorno passaria do valor da cobrança')
       const chargeRefunded =
         refundedCents >= charge.amountCents && canAdvanceChargeStatus(charge.status, CHARGE_STATUS.REFUNDED)
       const savedCharge: StoredCharge = {
@@ -211,7 +222,13 @@ export function createInMemoryChargeStore(): ChargeStore & {
     },
     async listWebhookEvents(params) {
       return all(webhookEvents)
-        .filter((row) => params.statuses.includes(row.status))
+        .filter(
+          (row) =>
+            params.statuses.includes(row.status) ||
+            (params.includeHookPending === true &&
+              row.status === WEBHOOK_EVENT_STATUS.APPLIED &&
+              row.hookedAt === null),
+        )
         .filter((row) => !params.receivedBefore || row.receivedAt < params.receivedBefore)
         .filter((row) => !params.tenantKey || row.tenantKey === params.tenantKey)
         .slice(0, params.limit)

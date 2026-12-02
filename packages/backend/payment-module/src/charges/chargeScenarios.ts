@@ -33,6 +33,7 @@ import { FAKE_PAYMENT_SECRET_HEADER } from '../testing'
 
 const SECRET = 'segredo-de-teste'
 const TENANT = 'empresa-1'
+const OTHER_TENANT = 'empresa-2'
 const IN_ONE_DAY = () => new Date(Date.now() + 24 * 60 * 60 * 1000)
 
 export type ScenarioContext = {
@@ -49,6 +50,7 @@ export function buildScenarioContext(params: {
   readonly useQueue?: boolean
   readonly withPreAuthorization?: boolean
   readonly noProvider?: boolean
+  readonly onFailed?: (module: ScenarioContext['module'], chargeId: string) => Promise<void>
 }): ScenarioContext {
   const provider = createFakeChargeProvider({
     secret: SECRET,
@@ -65,7 +67,8 @@ export function buildScenarioContext(params: {
   }
   const module = createChargeModule({
     store: params.store,
-    resolveProvider: async ({ tenantKey }) => (params.noProvider || tenantKey !== TENANT ? undefined : provider),
+    resolveProvider: async ({ tenantKey }) =>
+      params.noProvider || (tenantKey !== TENANT && tenantKey !== OTHER_TENANT) ? undefined : provider,
     defaultTenantKey: TENANT,
     ...(params.useQueue
       ? {
@@ -83,7 +86,10 @@ export function buildScenarioContext(params: {
       : {}),
     hooks: {
       onChargeApproved: log('approved'),
-      onChargeFailed: log('failed'),
+      onChargeFailed: async (hook) => {
+        log('failed')(hook)
+        await params.onFailed?.(module, hook.charge.id)
+      },
       onChargeRefunded: log('refunded'),
       onChargeAuthorized: log('authorized'),
     },
@@ -91,7 +97,14 @@ export function buildScenarioContext(params: {
   return { store: params.store, provider, hookLog, scheduledJobs, module, setHookFailure: (hook) => (failing = hook) }
 }
 
-function webhook(body: { eventId: string; type: PaymentEventType; providerChargeId: string; paymentId?: string }) {
+function webhook(body: {
+  eventId: string
+  type: PaymentEventType
+  providerChargeId: string
+  paymentId?: string
+  amountCents?: number
+  currency?: string
+}) {
   return {
     provider: 'fake',
     headers: { [FAKE_PAYMENT_SECRET_HEADER]: SECRET },
@@ -103,6 +116,7 @@ function webhook(body: { eventId: string; type: PaymentEventType; providerCharge
       transactionId: body.paymentId ?? 'pay_1',
       customerRef: 'reservation:r1',
       paymentMethod: 'pix',
+      ...(body.amountCents === undefined ? {} : { amountCents: body.amountCents, currency: body.currency ?? 'BRL' }),
     }),
   }
 }
@@ -119,13 +133,27 @@ const baseCharge = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-export function registerChargeScenarios(
-  setup: (options?: {
-    useQueue?: boolean
-    withPreAuthorization?: boolean
-    noProvider?: boolean
-  }) => Promise<ScenarioContext>,
-): void {
+export type ScenarioSetup = (options?: {
+  useQueue?: boolean
+  withPreAuthorization?: boolean
+  noProvider?: boolean
+  onFailed?: Parameters<typeof buildScenarioContext>[0]['onFailed']
+}) => Promise<ScenarioContext>
+
+async function approvedChargeOf(context: ScenarioContext, cents = 10000) {
+  const { charge } = await context.module.useCases.createCharge(baseCharge({ amount: { cents, currency: 'BRL' } }))
+  await context.module.useCases.ingestWebhook(
+    webhook({
+      eventId: `ev-${charge.id}`,
+      type: PAYMENT_EVENT_TYPE.PAYMENT_APPROVED,
+      providerChargeId: charge.providerChargeId!,
+    }),
+  )
+  context.hookLog.length = 0
+  return await context.module.useCases.getCharge({ id: charge.id })
+}
+
+export function registerChargeScenarios(setup: ScenarioSetup): void {
   async function approvedCharge(context: ScenarioContext, cents = 10000) {
     const { charge } = await context.module.useCases.createCharge(baseCharge({ amount: { cents, currency: 'BRL' } }))
     await context.module.useCases.ingestWebhook(
@@ -136,7 +164,7 @@ export function registerChargeScenarios(
       }),
     )
     context.hookLog.length = 0
-    return await context.module.useCases.getCharge(charge.id)
+    return await context.module.useCases.getCharge({ id: charge.id })
   }
 
   it('duas criações simultâneas com a mesma chave falam uma vez com o provedor', async () => {
@@ -188,7 +216,7 @@ export function registerChargeScenarios(
     })
     expect((await context.module.useCases.ingestWebhook(event)).duplicate).toBe(false)
     expect((await context.module.useCases.ingestWebhook(event)).duplicate).toBe(true)
-    const saved = await context.module.useCases.getCharge(charge.id)
+    const saved = await context.module.useCases.getCharge({ id: charge.id })
     expect(saved.status).toBe(CHARGE_STATUS.APPROVED)
     expect(saved.providerPaymentId).toBe('pay_1')
     expect(context.hookLog).toEqual(['approved:approved:ev-1'])
@@ -217,7 +245,7 @@ export function registerChargeScenarios(
         webhook({ eventId, type, providerChargeId: charge.providerChargeId! }),
       )
     }
-    expect((await context.module.useCases.getCharge(charge.id)).status).toBe(CHARGE_STATUS.APPROVED)
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.APPROVED)
     expect(context.hookLog).toEqual([])
     const events = await context.module.useCases.listWebhookEvents({ statuses: [WEBHOOK_EVENT_STATUS.IGNORED] })
     expect(events.map((event) => event.eventId).sort()).toEqual(['late-failed', 'late-pending'])
@@ -233,7 +261,7 @@ export function registerChargeScenarios(
         providerChargeId: charge.providerChargeId!,
       }),
     )
-    expect((await context.module.useCases.getCharge(charge.id)).status).toBe(CHARGE_STATUS.CHARGEBACK)
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.CHARGEBACK)
     expect(context.hookLog).toEqual(['refunded:chargeback:cb'])
   })
 
@@ -245,7 +273,7 @@ export function registerChargeScenarios(
     expect(charge.providerChargeId).toBe('fake_1')
     const summary = await context.module.useCases.reprocessFailedWebhookEvents()
     expect(summary).toEqual({ attempted: 1, failures: [] })
-    expect((await context.module.useCases.getCharge(charge.id)).status).toBe(CHARGE_STATUS.APPROVED)
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.APPROVED)
   })
 
   it('webhook com credencial errada não grava nada', async () => {
@@ -269,7 +297,7 @@ export function registerChargeScenarios(
     })
     const result = await context.module.useCases.ingestWebhook(event)
     expect(result.status).toBe(WEBHOOK_EVENT_STATUS.RECEIVED)
-    expect((await context.module.useCases.getCharge(charge.id)).status).toBe(CHARGE_STATUS.PENDING)
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.PENDING)
     expect(context.scheduledJobs).toEqual([
       { kind: 'payment.process-webhook-event', eventId: result.eventId, idempotencyKey: 'payment-webhook:fake:ev-q' },
     ])
@@ -278,7 +306,7 @@ export function registerChargeScenarios(
       job: { payload: { eventId: result.eventId } } as unknown as JobRecord,
       signal: new AbortController().signal,
     } satisfies JobExecution)
-    expect((await context.module.useCases.getCharge(charge.id)).status).toBe(CHARGE_STATUS.APPROVED)
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.APPROVED)
     await expect(
       handler({
         job: { payload: { eventId: result.eventId } } as unknown as JobRecord,
@@ -334,7 +362,7 @@ export function registerChargeScenarios(
     })
     context.setHookFailure('approved')
     await expect(context.module.useCases.ingestWebhook(event)).rejects.toThrow('host fora do ar')
-    expect((await context.module.useCases.getCharge(charge.id)).status).toBe(CHARGE_STATUS.APPROVED)
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.APPROVED)
     context.setHookFailure(undefined)
     const second = await context.module.useCases.ingestWebhook(event)
     expect(second.duplicate).toBe(true)
@@ -467,7 +495,7 @@ export function registerChargeScenarios(
       cents: 4000,
     })
     expect(results.some((result) => (result as { refund?: { status: string } }).refund?.status === 'sent')).toBe(true)
-    let current = await useCases.getCharge(charge.id)
+    let current = await useCases.getCharge({ id: charge.id })
     expect(current).toMatchObject({ status: 'approved', refundedCents: 4000 })
 
     await expect(
@@ -477,7 +505,7 @@ export function registerChargeScenarios(
     expect(rest.amountCents).toBe(6000)
     await useCases.approveRefund({ refundId: rest.id, approvedBy: 'bia' })
     await useCases.sendRefund({ refundId: rest.id })
-    current = await useCases.getCharge(charge.id)
+    current = await useCases.getCharge({ id: charge.id })
     expect(current).toMatchObject({ status: 'refunded', refundedCents: 10000 })
     expect(context.hookLog).toEqual(['refunded:refunded:refund'])
     expect(await useCases.listRefunds({ chargeId: charge.id })).toHaveLength(2)
@@ -558,5 +586,308 @@ export function registerChargeScenarios(
       ['balance', 'pending'],
     ])
     expect(await context.module.useCases.listByReference({ reference: 'reservation:outra' })).toEqual([])
+  })
+}
+
+/** Regressões da revisão do PR: ganchos fora da tranca, escopo por empresa, teto do estorno, valor do aviso. */
+export function registerHardeningScenarios(setup: ScenarioSetup): void {
+  const newCharge = (store: ScenarioContext['store'], tenantKey: string, idempotencyKey: string, cents = 1000) =>
+    store.insertCharge({
+      tenantKey,
+      reference: 'r',
+      purpose: 'p',
+      kind: CHARGE_KIND.PIX,
+      manualMethod: null,
+      amountCents: cents,
+      currency: 'BRL',
+      status: CHARGE_STATUS.APPROVED,
+      statusReason: null,
+      provider: 'fake',
+      providerChargeId: `pc-${idempotencyKey}`,
+      providerPaymentId: `pp-${idempotencyKey}`,
+      paymentMethod: null,
+      dueAt: null,
+      idempotencyKey,
+      payer: { name: null, email: null },
+      pix: null,
+      paymentUrl: null,
+      boleto: null,
+      recordedBy: null,
+      receiptObjectKey: null,
+    })
+
+  it('gancho que chama o módulo de volta (outra chave) não trava, nem com vários cancelamentos juntos', async () => {
+    const context = await setup({
+      onFailed: async (module, chargeId) => {
+        await module.useCases.createCharge(baseCharge({ idempotencyKey: `from-hook-${chargeId}` }))
+      },
+    })
+    const created = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        context.module.useCases.createCharge(baseCharge({ idempotencyKey: `re-${index}` })),
+      ),
+    )
+    const cancelled = await Promise.all(
+      created.map(({ charge }) => context.module.useCases.cancelCharge({ chargeId: charge.id })),
+    )
+    expect(cancelled.every((charge) => charge.status === 'failed')).toBe(true)
+    expect(context.provider.calls.createCharge).toHaveLength(12)
+  }, 15_000)
+
+  it('gancho que chama o módulo de volta com a MESMA chave (e o mesmo cancelamento) não trava', async () => {
+    const input = baseCharge({ idempotencyKey: 'same-key-reentrant' })
+    const context = await setup({
+      onFailed: async (module, chargeId) => {
+        await module.useCases.createCharge(input)
+        await module.useCases.cancelCharge({ chargeId })
+      },
+    })
+    const { charge } = await context.module.useCases.createCharge(input)
+    const cancelled = await context.module.useCases.cancelCharge({ chargeId: charge.id })
+    expect(cancelled.status).toBe('failed')
+    expect(context.provider.calls.createCharge).toHaveLength(1)
+  }, 15_000)
+
+  it('leitura é por empresa: cobrança de outra empresa é "não encontrada"', async () => {
+    const context = await setup()
+    const charge = await approvedChargeOf(context)
+    const { useCases } = context.module
+    await expect(useCases.getCharge({ id: charge.id, tenantKey: OTHER_TENANT })).rejects.toMatchObject({
+      statusCode: 404,
+    })
+    await expect(useCases.listRefunds({ chargeId: charge.id, tenantKey: OTHER_TENANT })).rejects.toMatchObject({
+      statusCode: 404,
+    })
+    expect(await useCases.listByReference({ reference: 'reservation:r1', tenantKey: OTHER_TENANT })).toEqual([])
+    expect((await useCases.getCharge({ id: charge.id, tenantKey: 'empresa-1' })).id).toBe(charge.id)
+  })
+
+  it('retryRefund confere o teto de novo: não reabre estorno que estouraria a cobrança', async () => {
+    const context = await setup()
+    const charge = await approvedChargeOf(context)
+    const { useCases } = context.module
+    const first = await useCases.proposeRefund({
+      chargeId: charge.id,
+      amountCents: 6000,
+      reason: 'a',
+      proposedBy: 'ana',
+      idempotencyKey: 'cap-a',
+    })
+    await useCases.approveRefund({ refundId: first.id, approvedBy: 'bia' })
+    context.provider.refundBehavior = 'refused'
+    expect((await useCases.sendRefund({ refundId: first.id })).refund.status).toBe('failed')
+    const second = await useCases.proposeRefund({
+      chargeId: charge.id,
+      amountCents: 6000,
+      reason: 'b',
+      proposedBy: 'ana',
+      idempotencyKey: 'cap-b',
+    })
+    await useCases.approveRefund({ refundId: second.id, approvedBy: 'bia' })
+    context.provider.refundBehavior = 'approved'
+    await useCases.sendRefund({ refundId: second.id })
+    await expect(useCases.retryRefund({ refundId: first.id })).rejects.toBeInstanceOf(RefundInvalidError)
+    expect(context.provider.calls.refundCharge).toHaveLength(2)
+    expect((await context.store.findRefundById(first.id))?.status).toBe('failed')
+  })
+
+  it('proposta com a mesma chave: mesma intenção devolve a existente; outra intenção é conflito', async () => {
+    const context = await setup()
+    const charge = await approvedChargeOf(context)
+    const { useCases } = context.module
+    const proposal = await useCases.proposeRefund({
+      chargeId: charge.id,
+      amountCents: 4000,
+      reason: 'x',
+      proposedBy: 'ana',
+      idempotencyKey: 'idem',
+    })
+    await expect(
+      useCases.proposeRefund({
+        chargeId: charge.id,
+        amountCents: 5000,
+        reason: 'x',
+        proposedBy: 'ana',
+        idempotencyKey: 'idem',
+      }),
+    ).rejects.toMatchObject({ code: 'PAYMENT_REFUND_CONFLICT' })
+    const other = await approvedChargeOf(context)
+    await expect(
+      useCases.proposeRefund({
+        chargeId: other.id,
+        amountCents: 4000,
+        reason: 'x',
+        proposedBy: 'ana',
+        idempotencyKey: 'idem',
+      }),
+    ).rejects.toMatchObject({ code: 'PAYMENT_REFUND_CONFLICT' })
+    // Teto já ocupado, mas é a MESMA proposta: devolve a existente em vez de errar no teto.
+    await useCases.proposeRefund({
+      chargeId: charge.id,
+      amountCents: 6000,
+      reason: 'y',
+      proposedBy: 'ana',
+      idempotencyKey: 'idem-2',
+    })
+    expect(
+      (
+        await useCases.proposeRefund({
+          chargeId: charge.id,
+          amountCents: 4000,
+          reason: 'x',
+          proposedBy: 'ana',
+          idempotencyKey: 'idem',
+        })
+      ).id,
+    ).toBe(proposal.id)
+  })
+
+  it('envio confere o status da cobrança: chargeback depois da aprovação do estorno bloqueia', async () => {
+    const context = await setup()
+    const charge = await approvedChargeOf(context)
+    const { useCases } = context.module
+    const proposal = await useCases.proposeRefund({ chargeId: charge.id, reason: 'x', proposedBy: 'ana' })
+    await useCases.approveRefund({ refundId: proposal.id, approvedBy: 'bia' })
+    await useCases.ingestWebhook(
+      webhook({
+        eventId: 'cb-1',
+        type: PAYMENT_EVENT_TYPE.PAYMENT_CHARGEBACK,
+        providerChargeId: charge.providerChargeId!,
+      }),
+    )
+    await expect(useCases.sendRefund({ refundId: proposal.id })).rejects.toBeInstanceOf(ChargeInvalidStateError)
+    expect(context.provider.calls.refundCharge).toHaveLength(0)
+  })
+
+  it('reconciliação com a cobrança já `refunded` por aviso não soma o valor duas vezes', async () => {
+    const context = await setup()
+    const charge = await approvedChargeOf(context)
+    const { useCases } = context.module
+    const proposal = await useCases.proposeRefund({ chargeId: charge.id, reason: 'x', proposedBy: 'ana' })
+    await useCases.approveRefund({ refundId: proposal.id, approvedBy: 'bia' })
+    context.provider.refundBehavior = 'unknown'
+    await useCases.sendRefund({ refundId: proposal.id })
+    await useCases.ingestWebhook(
+      webhook({
+        eventId: 'rf-1',
+        type: PAYMENT_EVENT_TYPE.PAYMENT_REFUNDED,
+        providerChargeId: charge.providerChargeId!,
+      }),
+    )
+    context.provider.refundBehavior = 'approved'
+    const reconciled = await useCases.reconcileRefund({ refundId: proposal.id })
+    expect(reconciled.refund.status).toBe('sent')
+    expect(reconciled.charge).toMatchObject({ status: 'refunded', refundedCents: 10000 })
+  })
+
+  it('o store recusa estorno que passaria do valor da cobrança', async () => {
+    const context = await setup()
+    const { row: charge } = await newCharge(context.store, 'empresa-1', 'guard-1', 1000)
+    const ids: string[] = []
+    for (const key of ['g-a', 'g-b']) {
+      const { row } = await context.store.insertRefund({
+        chargeId: charge.id,
+        tenantKey: 'empresa-1',
+        amountCents: 800,
+        reason: 'x',
+        proposedBy: 'a',
+        idempotencyKey: key,
+      })
+      await context.store.transitionRefund({
+        id: row.id,
+        from: ['proposed'],
+        to: 'approved',
+        approvedBy: 'b',
+        at: new Date(),
+      })
+      ids.push(row.id)
+    }
+    await context.store.completeRefund({ id: ids[0]!, providerRefundId: 'r1', at: new Date() })
+    await expect(context.store.completeRefund({ id: ids[1]!, providerRefundId: 'r2', at: new Date() })).rejects.toThrow(
+      'passaria do valor',
+    )
+  })
+
+  it('o store casa aviso só com cobrança da mesma empresa', async () => {
+    const context = await setup()
+    await newCharge(context.store, 'empresa-1', 'tenant-1')
+    const lookup = { provider: 'fake', providerObjectId: 'pc-tenant-1', transactionId: null, reference: null }
+    expect((await context.store.findChargeForEvent({ ...lookup, tenantKey: 'empresa-1' }))?.idempotencyKey).toBe(
+      'tenant-1',
+    )
+    expect(await context.store.findChargeForEvent({ ...lookup, tenantKey: 'empresa-2' })).toBeUndefined()
+  })
+
+  it('a chave de idempotência é por empresa', async () => {
+    const context = await setup()
+    expect((await newCharge(context.store, 'empresa-1', 'same')).created).toBe(true)
+    expect((await newCharge(context.store, 'empresa-2', 'same')).created).toBe(true)
+    expect((await newCharge(context.store, 'empresa-1', 'same')).created).toBe(false)
+    const refundBase = { reason: 'x', proposedBy: 'a', idempotencyKey: 'rk', amountCents: 100 }
+    const one = await newCharge(context.store, 'empresa-1', 'rc1')
+    const two = await newCharge(context.store, 'empresa-2', 'rc2')
+    expect(
+      (await context.store.insertRefund({ ...refundBase, chargeId: one.row.id, tenantKey: 'empresa-1' })).created,
+    ).toBe(true)
+    expect(
+      (await context.store.insertRefund({ ...refundBase, chargeId: two.row.id, tenantKey: 'empresa-2' })).created,
+    ).toBe(true)
+  })
+
+  it('a recuperação refaz o gancho do host que falhou depois da mudança', async () => {
+    const context = await setup()
+    const { charge } = await context.module.useCases.createCharge(baseCharge())
+    const event = webhook({
+      eventId: 'ev-rec',
+      type: PAYMENT_EVENT_TYPE.PAYMENT_APPROVED,
+      providerChargeId: charge.providerChargeId!,
+    })
+    context.setHookFailure('approved')
+    await expect(context.module.useCases.ingestWebhook(event)).rejects.toThrow('host fora do ar')
+    context.setHookFailure(undefined)
+    expect(await context.module.useCases.recoverPendingWebhookEvents({ olderThanMs: -60_000 })).toEqual({
+      attempted: 1,
+      failures: [],
+    })
+    expect(context.hookLog).toEqual(['approved:approved:ev-rec'])
+    expect(await context.module.useCases.recoverPendingWebhookEvents({ olderThanMs: -60_000 })).toEqual({
+      attempted: 0,
+      failures: [],
+    })
+  })
+
+  it('aviso com valor a menos ou moeda diferente não baixa a cobrança e fica falho com o motivo', async () => {
+    const context = await setup()
+    const { charge } = await context.module.useCases.createCharge(baseCharge())
+    for (const [eventId, amountCents, currency] of [
+      ['short', 5000, 'BRL'],
+      ['usd', 10000, 'USD'],
+    ] as const) {
+      await context.module.useCases.ingestWebhook(
+        webhook({
+          eventId,
+          type: PAYMENT_EVENT_TYPE.PAYMENT_APPROVED,
+          providerChargeId: charge.providerChargeId!,
+          amountCents,
+          currency,
+        }),
+      )
+    }
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.PENDING)
+    expect(context.hookLog).toEqual([])
+    const failed = await context.module.useCases.listWebhookEvents({ statuses: [WEBHOOK_EVENT_STATUS.FAILED] })
+    expect(failed.map((event) => event.lastError).sort()).toEqual([
+      expect.stringContaining('moeda'),
+      expect.stringContaining('menor'),
+    ])
+    await context.module.useCases.ingestWebhook(
+      webhook({
+        eventId: 'over',
+        type: PAYMENT_EVENT_TYPE.PAYMENT_APPROVED,
+        providerChargeId: charge.providerChargeId!,
+        amountCents: 10400,
+      }),
+    )
+    expect((await context.module.useCases.getCharge({ id: charge.id })).status).toBe(CHARGE_STATUS.APPROVED)
   })
 }

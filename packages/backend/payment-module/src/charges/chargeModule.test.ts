@@ -7,8 +7,11 @@
 import { describe } from 'bun:test'
 
 import { createInMemoryChargeStore } from '../testing/chargeTesting'
-import { buildScenarioContext, registerChargeScenarios } from './chargeScenarios'
+import { buildScenarioContext, registerChargeScenarios, registerHardeningScenarios } from './chargeScenarios'
 
 describe('ChargeModule (store em memória)', () => {
   registerChargeScenarios(async (options) => buildScenarioContext({ store: createInMemoryChargeStore(), ...options }))
+  registerHardeningScenarios(async (options) =>
+    buildScenarioContext({ store: createInMemoryChargeStore(), ...options }),
+  )
 })

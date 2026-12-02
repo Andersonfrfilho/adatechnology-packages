@@ -3,32 +3,52 @@
  *
  * Espera dentro do processo, sem segurar conexão do banco: quem aguarda o advisory lock ocupa uma
  * conexão, e o dono do lock precisa de outra para trabalhar. Sem este freio, N esperando a mesma chave
- * esgotam o pool e o dono nunca consegue a sua conexão.
+ * esgotam o pool e o dono nunca consegue a sua conexão. A espera por vaga tem prazo: melhor falhar alto
+ * do que travar em silêncio.
  */
 
-export function createKeyedLimiter(maxConcurrent: number) {
+export type KeyedLimiterOptions = {
+  readonly maxConcurrent: number
+  readonly acquireTimeoutMs: number
+}
+
+type Waiter = { readonly resume: () => void; readonly timer: ReturnType<typeof setTimeout> }
+
+export function createKeyedLimiter(options: KeyedLimiterOptions) {
   const tails = new Map<string, Promise<unknown>>()
-  const waiting: (() => void)[] = []
+  const waiting: Waiter[] = []
   let running = 0
 
-  async function acquire(): Promise<void> {
-    if (running < maxConcurrent) {
+  async function acquire(key: string): Promise<void> {
+    if (running < options.maxConcurrent) {
       running += 1
       return
     }
-    await new Promise<void>((resolve) => waiting.push(resolve))
+    await new Promise<void>((resolve, reject) => {
+      const waiter: Waiter = {
+        resume: () => {
+          clearTimeout(waiter.timer)
+          resolve()
+        },
+        timer: setTimeout(() => {
+          waiting.splice(waiting.indexOf(waiter), 1)
+          reject(new Error(`payment-module: sem vaga para a tranca "${key}" em ${options.acquireTimeoutMs} ms`))
+        }, options.acquireTimeoutMs),
+      }
+      waiting.push(waiter)
+    })
   }
 
   function release(): void {
     const next = waiting.shift()
-    if (next) next()
+    if (next) next.resume()
     else running -= 1
   }
 
   return async function run<T>(key: string, work: () => Promise<T>): Promise<T> {
     const previous = tails.get(key) ?? Promise.resolve()
     const turn = previous.then(async () => {
-      await acquire()
+      await acquire(key)
       try {
         return await work()
       } finally {

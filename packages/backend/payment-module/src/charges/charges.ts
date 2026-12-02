@@ -24,7 +24,8 @@ import { CHARGE_KIND_DESK, CHARGE_PROVIDER_MANUAL, MANUAL_CHARGE_METHOD_VALUES }
 import type { ManualChargeMethod } from './charge.constant'
 import { ChargeInvalidStateError, ChargeNotFoundError, ChargeValidationError } from './charge.errors'
 import type { ChargeDeps, NewCharge, StoredCharge } from './charge.types'
-import { fireChargeHook, localEventId } from './chargeHooks'
+import { fireChargeHook, localEventId, serializeThenFireHooks } from './chargeHooks'
+import type { DeferHook } from './chargeHooks'
 import { assertMoney, assertNonEmpty } from './chargeValidation'
 
 export type CreateChargeInput = {
@@ -73,9 +74,10 @@ export function createChargeOperations(deps: ChargeDeps) {
     return provider
   }
 
-  async function requireCharge(id: string): Promise<StoredCharge> {
+  /** Com `tenantKey`, cobrança de outra empresa é "não encontrada" (nunca revela que existe). */
+  async function requireCharge(id: string, tenantKey?: string): Promise<StoredCharge> {
     const charge = await store.findChargeById(id)
-    if (!charge) throw new ChargeNotFoundError(id)
+    if (!charge || (tenantKey !== undefined && charge.tenantKey !== tenantKey)) throw new ChargeNotFoundError(id)
     return charge
   }
 
@@ -128,6 +130,7 @@ export function createChargeOperations(deps: ChargeDeps) {
   }
 
   async function applyLocalStatus(params: {
+    readonly defer: DeferHook
     readonly charge: StoredCharge
     readonly to: ChargeStatus
     readonly operation: string
@@ -142,11 +145,13 @@ export function createChargeOperations(deps: ChargeDeps) {
       at: deps.now(),
     })
     if (result.changed) {
-      await fireChargeHook(deps, {
-        charge: result.charge,
-        eventId: localEventId(params.operation, result.charge),
-        previousStatus: result.previousStatus,
-      })
+      params.defer(() =>
+        fireChargeHook(deps, {
+          charge: result.charge,
+          eventId: localEventId(params.operation, result.charge),
+          previousStatus: result.previousStatus,
+        }),
+      )
     }
     return result.charge
   }
@@ -161,7 +166,7 @@ export function createChargeOperations(deps: ChargeDeps) {
       assertCommon(input)
       const tenantKey = input.tenantKey ?? deps.defaultTenantKey
       return store.serialize(input.idempotencyKey, async () => {
-        const existing = await store.findChargeByKey(input.idempotencyKey)
+        const existing = await store.findChargeByKey({ tenantKey, idempotencyKey: input.idempotencyKey })
         if (existing) {
           assertSameIntent(existing, input)
           return { charge: existing, created: false }
@@ -189,7 +194,7 @@ export function createChargeOperations(deps: ChargeDeps) {
 
     /** Cancela cobrança que ainda não foi paga. Vira `failed` com motivo `cancelled`. */
     async cancelCharge(params: { readonly chargeId: string }): Promise<StoredCharge> {
-      return store.serialize(`charge:${params.chargeId}`, async () => {
+      return serializeThenFireHooks(deps, `charge:${params.chargeId}`, async (defer) => {
         const charge = await requireCharge(params.chargeId)
         if (charge.status === CHARGE_STATUS.FAILED && charge.statusReason === 'cancelled') return charge
         const open: ChargeStatus[] = [CHARGE_STATUS.PENDING, CHARGE_STATUS.AUTHORIZED]
@@ -200,7 +205,7 @@ export function createChargeOperations(deps: ChargeDeps) {
         if (!provider.cancelCharge)
           throw new PaymentProviderCapabilityMissingError(provider.name, 'cancelamento de cobrança')
         await provider.cancelCharge({ id: charge.providerChargeId ?? '' })
-        return applyLocalStatus({ charge, to: CHARGE_STATUS.FAILED, operation: 'cancel', reason: 'cancelled' })
+        return applyLocalStatus({ defer, charge, to: CHARGE_STATUS.FAILED, operation: 'cancel', reason: 'cancelled' })
       })
     },
 
@@ -217,8 +222,8 @@ export function createChargeOperations(deps: ChargeDeps) {
         )
       }
       const tenantKey = input.tenantKey ?? deps.defaultTenantKey
-      return store.serialize(input.idempotencyKey, async () => {
-        const existing = await store.findChargeByKey(input.idempotencyKey)
+      return serializeThenFireHooks(deps, input.idempotencyKey, async (defer) => {
+        const existing = await store.findChargeByKey({ tenantKey, idempotencyKey: input.idempotencyKey })
         if (existing) {
           assertSameIntent(existing, { ...input, provider: CHARGE_PROVIDER_MANUAL, kind: CHARGE_KIND_DESK })
           return { charge: existing, created: false }
@@ -247,11 +252,9 @@ export function createChargeOperations(deps: ChargeDeps) {
           receiptObjectKey: input.receiptObjectKey ?? null,
         })
         if (created) {
-          await fireChargeHook(deps, {
-            charge: row,
-            eventId: localEventId('manual', row),
-            previousStatus: undefined,
-          })
+          defer(() =>
+            fireChargeHook(deps, { charge: row, eventId: localEventId('manual', row), previousStatus: undefined }),
+          )
         }
         return { charge: row, created }
       })
@@ -264,7 +267,7 @@ export function createChargeOperations(deps: ChargeDeps) {
       assertNonEmpty(input.payerIp, 'payerIp')
       const tenantKey = input.tenantKey ?? deps.defaultTenantKey
       return store.serialize(input.idempotencyKey, async () => {
-        const existing = await store.findChargeByKey(input.idempotencyKey)
+        const existing = await store.findChargeByKey({ tenantKey, idempotencyKey: input.idempotencyKey })
         if (existing) {
           assertSameIntent(existing, input)
           return { charge: existing, created: false }
@@ -296,7 +299,7 @@ export function createChargeOperations(deps: ChargeDeps) {
       readonly chargeId: string
       readonly amount?: Money | undefined
     }): Promise<StoredCharge> {
-      return store.serialize(`charge:${params.chargeId}`, async () => {
+      return serializeThenFireHooks(deps, `charge:${params.chargeId}`, async (defer) => {
         const charge = await requireCharge(params.chargeId)
         if (charge.status === CHARGE_STATUS.APPROVED) return charge
         if (charge.status !== CHARGE_STATUS.AUTHORIZED) {
@@ -313,6 +316,7 @@ export function createChargeOperations(deps: ChargeDeps) {
           idempotencyKey: `capture:${charge.id}`,
         })
         return applyLocalStatus({
+          defer,
           charge,
           to: remote.status,
           operation: 'capture',
@@ -321,8 +325,9 @@ export function createChargeOperations(deps: ChargeDeps) {
       })
     },
 
-    async getCharge(id: string): Promise<StoredCharge> {
-      return requireCharge(id)
+    /** Sempre da empresa informada (padrão: a do módulo): outra empresa é 404. */
+    async getCharge(params: { readonly id: string; readonly tenantKey?: string }): Promise<StoredCharge> {
+      return requireCharge(params.id, params.tenantKey ?? deps.defaultTenantKey)
     },
 
     async listByReference(params: {

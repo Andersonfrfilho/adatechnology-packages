@@ -10,7 +10,7 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { index, integer, pgSchema, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgSchema, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
 export const paymentSchema = pgSchema('payment')
 
@@ -125,7 +125,16 @@ export const charges = paymentSchema.table(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex('idx_charges_idempotency_key').on(table.idempotencyKey),
+    uniqueIndex('idx_charges_idempotency_key').on(table.tenantKey, table.idempotencyKey),
+    check('charges_amount_positive', sql`${table.amountCents} > 0`),
+    check(
+      'charges_refunded_range',
+      sql`${table.refundedCents} >= 0 AND ${table.refundedCents} <= ${table.amountCents}`,
+    ),
+    check(
+      'charges_status_known',
+      sql`${table.status} IN ('pending', 'authorized', 'approved', 'failed', 'refunded', 'chargeback')`,
+    ),
     index('idx_charges_reference').on(table.tenantKey, table.reference),
     index('idx_charges_provider_charge').on(table.provider, table.providerChargeId),
     index('idx_charges_provider_payment').on(table.provider, table.providerPaymentId),
@@ -141,6 +150,7 @@ export const chargeRefunds = paymentSchema.table(
     chargeId: uuid('charge_id')
       .notNull()
       .references(() => charges.id, { onDelete: 'restrict' }),
+    tenantKey: varchar('tenant_key', { length: 200 }).notNull(),
     amountCents: integer('amount_cents').notNull(),
     reason: varchar('reason', { length: 500 }).notNull(),
     /** `proposed`, `approved`, `sent`, `failed` ou `outcome_unknown`. */
@@ -154,7 +164,12 @@ export const chargeRefunds = paymentSchema.table(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex('idx_charge_refunds_idempotency_key').on(table.idempotencyKey),
+    uniqueIndex('idx_charge_refunds_idempotency_key').on(table.tenantKey, table.idempotencyKey),
+    check('charge_refunds_amount_positive', sql`${table.amountCents} > 0`),
+    check(
+      'charge_refunds_status_known',
+      sql`${table.status} IN ('proposed', 'approved', 'sent', 'failed', 'outcome_unknown')`,
+    ),
     index('idx_charge_refunds_charge').on(table.chargeId),
   ],
 )
@@ -193,6 +208,10 @@ export const paymentWebhookEvents = paymentSchema.table(
   (table) => [
     uniqueIndex('idx_payment_webhook_events_provider_event').on(table.provider, table.eventId),
     index('idx_payment_webhook_events_status').on(table.status, table.receivedAt),
+    check(
+      'payment_webhook_events_status_known',
+      sql`${table.status} IN ('received', 'applied', 'ignored', 'unmatched', 'failed')`,
+    ),
   ],
 )
 

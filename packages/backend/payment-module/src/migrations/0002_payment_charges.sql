@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS "payment"."charges" (
 CREATE TABLE IF NOT EXISTS "payment"."charge_refunds" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "charge_id" uuid NOT NULL,
+  "tenant_key" varchar(200) NOT NULL,
   "amount_cents" integer NOT NULL,
   "reason" varchar(500) NOT NULL,
   "status" varchar(20) NOT NULL,
@@ -84,7 +85,37 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN null;
 END $$;
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "idx_charges_idempotency_key" ON "payment"."charges" ("idempotency_key");
+DO $$ BEGIN
+  ALTER TABLE "payment"."charges" ADD CONSTRAINT "charges_amount_positive" CHECK ("amount_cents" > 0);
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "payment"."charges" ADD CONSTRAINT "charges_refunded_range" CHECK ("refunded_cents" >= 0 AND "refunded_cents" <= "amount_cents");
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "payment"."charges" ADD CONSTRAINT "charges_status_known" CHECK ("status" IN ('pending', 'authorized', 'approved', 'failed', 'refunded', 'chargeback'));
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "payment"."charge_refunds" ADD CONSTRAINT "charge_refunds_amount_positive" CHECK ("amount_cents" > 0);
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "payment"."charge_refunds" ADD CONSTRAINT "charge_refunds_status_known" CHECK ("status" IN ('proposed', 'approved', 'sent', 'failed', 'outcome_unknown'));
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "payment"."payment_webhook_events" ADD CONSTRAINT "payment_webhook_events_status_known" CHECK ("status" IN ('received', 'applied', 'ignored', 'unmatched', 'failed'));
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_charges_idempotency_key" ON "payment"."charges" ("tenant_key", "idempotency_key");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_charges_reference" ON "payment"."charges" ("tenant_key", "reference");
 --> statement-breakpoint
@@ -94,7 +125,7 @@ CREATE INDEX IF NOT EXISTS "idx_charges_provider_payment" ON "payment"."charges"
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_charges_status" ON "payment"."charges" ("tenant_key", "status");
 --> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "idx_charge_refunds_idempotency_key" ON "payment"."charge_refunds" ("idempotency_key");
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_charge_refunds_idempotency_key" ON "payment"."charge_refunds" ("tenant_key", "idempotency_key");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_charge_refunds_charge" ON "payment"."charge_refunds" ("charge_id");
 --> statement-breakpoint

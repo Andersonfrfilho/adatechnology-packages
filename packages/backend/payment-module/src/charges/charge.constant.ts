@@ -50,3 +50,5 @@ export const CHARGE_JOB_REFERENCE_TYPE = 'payment-webhook-event'
 export const DEFAULT_TENANT_KEY = 'default'
 export const DEFAULT_WEBHOOK_RECOVERY_AGE_MS = 5 * 60 * 1000
 export const MAX_ERROR_LENGTH = 500
+/** Aviso `applied` com gancho pendente: dentro deste prazo alguém está chamando o gancho; depois, retoma. */
+export const HOOK_LEASE_MS = 60 * 1000
