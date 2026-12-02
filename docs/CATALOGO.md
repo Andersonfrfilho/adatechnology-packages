@@ -171,6 +171,15 @@ Necessidade → pacote: "expirar reserva/pedido depois de N horas", "cobrar o sa
 no dia seguinte", "cancelar o timer quando o domínio muda" → `job-queue-module`. Não escreva `setTimeout`, cron por
 minuto nem tabela de agendamento à mão.
 
+### Feriados e dias úteis (não escreva tabela de feriado nem a Páscoa à mão)
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`holidays`](#adatechnologyholidays) | feriados nacionais (com Carnaval, Sexta-feira Santa e Corpus Christi calculados pela Páscoa), dia útil, "N dias úteis antes/depois", emendas de feriado; feriado estadual/municipal entra pelo host | `createHolidayCalendar`, `listNationalHolidays` |
+
+Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de feriado", "sugerir feriado prolongado",
+"a data cai em dia útil?" → `holidays`. Não copie tabela de feriado nem o algoritmo da Páscoa para o app.
+
 ### Conteúdo: blog, novidades e notícias
 
 ### @adatechnology/content-contracts
@@ -592,6 +601,21 @@ minuto nem tabela de agendamento à mão.
 - **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `job_queue`; **dois layouts de migration** (journal e `migrations-v1`; drizzle-orm 1.x passa `layout: 'v1'`).
 - **Usado por:** nenhum ainda.
+
+## Feriados e dias úteis
+
+### @adatechnology/holidays
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/holidays`
+- **Para quê:** Feriados nacionais brasileiros e aritmética de dias úteis, funções puras, sem dependências. Datas são `'YYYY-MM-DD'` locais (sem fuso para errar).
+- **O que você ganha:**
+  - `listNationalHolidays({ year })`: nacionais fixos (inclui 20/11, nacional desde 2024), Sexta-feira Santa e, com `kind: 'optional'`, Carnaval (seg/ter), Quarta de Cinzas e Corpus Christi
+  - `createHolidayCalendar({ extraHolidays?, includeOptional? })` → `isHoliday`, `holidayOn`, `holidaysBetween`, `isBusinessDay`, `addBusinessDays` (negativo = antes), `businessDaysBetween`, `bridgeDays({ year })` (emendas: feriado de terça → segunda, de quinta → sexta)
+  - `easterSunday({ year })`, `toLocalDate({ instant, timeZone })`, `localDateToWeekday`, `addDaysToLocalDate`
+  - Feriado estadual, municipal ou da empresa: o host injeta em `extraHolidays` (`kind: 'state' | 'municipal' | 'custom'`); o pacote não traz tabela por UF
+- **Entradas:** `createHolidayCalendar` em `src/createHolidayCalendar.ts`
+- **Precisa de:** Nenhuma.
+- **Compatibilidade:** Isomórfico (Node, Bun, navegador); usa `Intl` para fuso.
+- **Usado por:** nenhum ainda (previsto: `reservada`).
 
 ## Notificações e e-mail
 
