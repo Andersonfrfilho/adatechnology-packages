@@ -6,6 +6,7 @@ import type { ModuleRouteTable } from '@adatechnology/module-http'
 
 import type { ContentModule } from '../ContentModule'
 import { buildAdminRoutes } from './adminRoutes'
+import { buildCommunityRoutes } from './communityRoutes'
 import { buildPublicRoutes, type PublicCompanyResolverPort } from './publicRoutes'
 
 export type CreateContentRoutesParams = {
@@ -19,8 +20,10 @@ export type CreateContentRoutesParams = {
 
 export function createContentRoutes(params: CreateContentRoutesParams): ModuleRouteTable {
   const admin = buildAdminRoutes(params.module)
-  if (!params.publicCompanyResolver) return admin
-  return [...admin, ...buildPublicRoutes({ module: params.module, companyResolver: params.publicCompanyResolver })]
+  const community = buildCommunityRoutes(params.module)
+  if (!params.publicCompanyResolver) return [...admin, ...community]
+  const site = buildPublicRoutes({ module: params.module, companyResolver: params.publicCompanyResolver })
+  return [...admin, ...site, ...community]
 }
 
 export type { PublicCompanyResolverPort }

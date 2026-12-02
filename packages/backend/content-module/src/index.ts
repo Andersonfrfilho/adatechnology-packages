@@ -7,6 +7,8 @@ export type { ContentModule, ContentModuleProviders, CreateContentModuleParams }
 
 export { createContentRoutes } from './http/routes'
 export type { CreateContentRoutesParams, PublicCompanyResolverPort } from './http/routes'
+export { CONTENT_RATE_LIMITED_OPERATIONS } from './http/rateLimitedOperations.constant'
+export type { ContentRateLimitedOperation } from './http/rateLimitedOperations.constant'
 
 export { runContentMigrations, contentMigrationsFolder, CONTENT_MIGRATIONS_TABLE } from './runMigrations'
 export type { RunContentMigrationsParams } from './runMigrations'

@@ -222,7 +222,9 @@ describe('porta de autor da comunidade é opcional', () => {
     expect((module.useCases as Record<string, unknown>).createCommunityPost).toBeUndefined()
   })
 
-  it('só aceitar a porta (T2.1) ainda não muda a tabela de rotas', () => {
-    expect(operationIds(true)).toEqual(EXISTING_ROUTES)
+  it('com a porta, as rotas existentes seguem iguais e as da comunidade vêm depois', () => {
+    const withPort = operationIds(true)
+    expect(withPort.filter((route) => EXISTING_ROUTES.includes(route))).toEqual(EXISTING_ROUTES)
+    expect(withPort.length).toBeGreaterThan(EXISTING_ROUTES.length)
   })
 })

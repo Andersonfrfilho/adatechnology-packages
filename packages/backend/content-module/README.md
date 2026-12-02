@@ -92,6 +92,46 @@ Respostas públicas saem com `Cache-Control` (`config.publicCacheControl`, padr�
 `public, max-age=60, s-maxage=300, stale-while-revalidate=600`). Post de outra empresa responde 404
 em toda rota, nunca 403.
 
+## Posts da comunidade
+
+Hóspedes escrevem; a equipe modera. Sem `providers.communityAuthor`, nada disso existe (use case, rota, tabela de rotas
+igual à de antes). A porta `CommunityAuthorPort` (`resolveAuthor({ headers })` e `checkEligibility`) é chamada em **toda**
+requisição `/community/*`: sem sessão 401, sem elegibilidade 403. O upload de foto também exige `imageStorage`.
+
+| Método           | Caminho                                                 | Escopo            | `operationId`                                                             |
+| ---------------- | ------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------- |
+| GET/POST         | `/community/posts`                                      | sessão do hóspede | `listOwnCommunityPosts`, `createCommunityPost`                            |
+| GET/PATCH/DELETE | `/community/posts/:id`                                  | sessão do hóspede | `getOwnCommunityPost`, `updateOwnCommunityPost`, `deleteOwnCommunityPost` |
+| POST             | `/community/posts/:id/submit`                           | sessão do hóspede | `submitCommunityPost` (`{ termsAccepted: true }`)                         |
+| POST             | `/community/images`                                     | sessão do hóspede | `uploadCommunityImage`                                                    |
+| POST             | `/public/posts/:id/reports`                             | público           | `createPostReport` (202; só post da comunidade no ar)                     |
+| POST             | `/posts/:id/approve`, `/reject`, `/unpublish-community` | admin             | `approveCommunityPost`, `rejectCommunityPost`, `unpublishCommunityPost`   |
+| POST             | `/posts/moderation`                                     | admin             | `moderateCommunityPostsInBulk` (resumo por item)                          |
+| GET/PUT          | `/settings`                                             | admin             | `getContentSettings`, `updateContentSettings`                             |
+| GET              | `/reports`, POST `/reports/:id/resolve`                 | admin             | `listPostReports`, `resolvePostReport`                                    |
+
+`GET /public/posts?origin=staff|community|all` (padrão `staff`) e `GET /posts?origin=` filtram a origem. Respostas da
+comunidade saem com `Cache-Control: no-store`. No OpenAPI elas aparecem como `public` sem bloco de segurança (limite do
+`module-http`); o `summary` diz que exigem a sessão do hóspede.
+
+Ganchos (`hooks`): `onPostChanged`, `onCommunityPostSubmitted`, `onCommunityPostReviewed`, `onPostReported`.
+
+**Limite de taxa é do app.** O módulo exporta `CONTENT_RATE_LIMITED_OPERATIONS` (`createCommunityPost`,
+`updateOwnCommunityPost`, `submitCommunityPost`, `uploadCommunityImage`, `createPostReport`); o app envolve esses
+handlers na tabela (por IP e, nas de autoria, por conta). `Retry-After` também é do app; o 429 do limite diário do módulo
+leva `retryAfterSeconds` em `publicDetails`.
+
+```ts
+import { CONTENT_RATE_LIMITED_OPERATIONS, createContentRoutes } from '@adatechnology/content-module'
+
+const limited = new Set<string>(CONTENT_RATE_LIMITED_OPERATIONS)
+const routes = createContentRoutes({ module, publicCompanyResolver }).map((route) =>
+  limited.has(route.operationId)
+    ? { ...route, handler: async (context) => ((await limiter.allow(context.ip)) ? route.handler(context) : tooMany()) }
+    : route,
+)
+```
+
 ## Agendamento, modelos e recorrência
 
 - **`publishDue({ now? })`** (`module.useCases.publishDue`): o host chama num intervalo. Marca como

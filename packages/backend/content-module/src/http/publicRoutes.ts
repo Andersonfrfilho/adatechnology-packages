@@ -7,8 +7,10 @@
 
 import {
   DEFAULT_PUBLIC_CACHE_CONTROL,
+  createPostReportSchema,
   listPublishedPostsQuerySchema,
   PostNotFoundError,
+  type CreatePostReportInput,
   type ListPublishedPostsQuery,
 } from '@adatechnology/content-contracts'
 import type { HttpResult, ModuleRoute, RequestContext } from '@adatechnology/module-http'
@@ -16,6 +18,7 @@ import type { HttpResult, ModuleRoute, RequestContext } from '@adatechnology/mod
 import type { ContentModule } from '../ContentModule'
 import { FEED_FORMAT } from '../use-cases/Feed.use-cases'
 import { TAG_SCOPE } from '../use-cases/PublicPost.use-cases'
+import { NO_STORE_HEADERS } from './communityRoutes'
 
 export interface PublicCompanyResolverPort {
   resolve(params: {
@@ -43,6 +46,29 @@ export function buildPublicRoutes(params: {
     const companyId = await params.companyResolver.resolve({ headers: context.headers, query: context.query })
     if (!companyId) throw new PostNotFoundError('company')
     return companyId
+  }
+
+  function reportRoutes(): ModuleRoute[] {
+    const { createPostReport } = useCases
+    if (!createPostReport) return []
+    return [
+      {
+        ...PUBLIC,
+        method: 'POST',
+        path: '/public/posts/:id/reports',
+        bodySchema: createPostReportSchema,
+        operationId: 'createPostReport',
+        summary: 'Denuncia um post da comunidade no ar, sem identidade; responde 202 e a equipe analisa',
+        async handler(context) {
+          const report = await createPostReport.execute({
+            companyId: await resolveCompany(context),
+            postId: context.params.id ?? '',
+            input: context.body as CreatePostReportInput,
+          })
+          return { kind: 'json', status: 202, body: { data: report }, headers: NO_STORE_HEADERS }
+        },
+      },
+    ]
   }
 
   const routes: ModuleRoute[] = [
@@ -89,6 +115,7 @@ export function buildPublicRoutes(params: {
         return cached({ data: tags })
       },
     },
+    ...reportRoutes(),
   ]
 
   const { buildFeed, listSitemapEntries } = useCases

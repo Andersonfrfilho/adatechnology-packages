@@ -12,3 +12,11 @@ export function requireCompany(context: RequestContext): string {
   }
   return context.auth.companyId
 }
+
+/** Ações de moderação gravam quem decidiu: credencial de máquina (sem `userId`) não decide. */
+export function requireActor(context: RequestContext): string {
+  if (!context.auth?.userId) {
+    throw new ContentError('Rota exige um usuário da equipe.', 403, CONTENT_ERROR_CODES.CONFIG_MISSING)
+  }
+  return context.auth.userId
+}

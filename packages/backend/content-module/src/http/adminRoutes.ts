@@ -27,6 +27,7 @@ import type { ModuleRoute, RequestContext } from '@adatechnology/module-http'
 
 import type { ContentModule } from '../ContentModule'
 import { TAG_SCOPE } from '../use-cases/PublicPost.use-cases'
+import { buildModerationRoutes } from './moderationRoutes'
 import { requireCompany } from './requireCompany'
 
 function reference(context: RequestContext): { companyId: string; id: string } {
@@ -142,6 +143,7 @@ export function buildAdminRoutes(module: ContentModule): ModuleRoute[] {
     ...recurrenceRoutes(module),
     ...uploadRoutes,
     ...imageRoutes,
+    ...buildModerationRoutes(module),
     {
       ...admin,
       method: 'GET',
