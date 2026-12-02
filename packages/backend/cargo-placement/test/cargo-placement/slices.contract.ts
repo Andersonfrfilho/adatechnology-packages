@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   resolveCargoPlacement,
+  seatSearchProbe,
   type CargoPlacement,
   type PlacedBox,
   type PlacementBox,
@@ -463,7 +464,7 @@ describe('os limites do baú na carga dividida (spec 095)', () => {
    * lugar nunca saturava o limite e cada caixa pagava a varredura inteira do baú.
    */
   test('não varre o baú inteiro por caixa quando a sobra não tem lugar', () => {
-    const startedAt = performance.now()
+    seatSearchProbe.attempts = 0
     const plan = resolveCargoPlacement({
       bed: BED,
       boxes: Array.from({ length: 12 }, (_, stop) =>
@@ -479,7 +480,8 @@ describe('os limites do baú na carga dividida (spec 095)', () => {
     })
 
     expect(plan).not.toBeNull()
-    expect(performance.now() - startedAt).toBeLessThan(50)
+    /** 900 caixas: ~1 tentativa por caixa; sem a memória de formato são ~18 mil (varredura inteira por caixa). */
+    expect(seatSearchProbe.attempts).toBeLessThan(1000)
   })
 })
 

@@ -216,6 +216,9 @@ type Slot = {
  * o que não está: sem peso por eixo ela nunca diz que a carga pode sair, e sem `is_stackable` ela
  * empilha marcando o arranjo como presumido.
  */
+/** Conta as tentativas de assento da busca por caixa; existe para o contrato provar o custo sem relógio. */
+export const seatSearchProbe = { attempts: 0 }
+
 export function resolveCargoPlacement(input: Parameters<typeof placeCargo>[0]): CargoPlacement | null {
   const placement = placeCargo(input)
   if (placement === null) return null
@@ -1517,6 +1520,7 @@ function packSlice(input: {
       }
       while (input.wallBuilding !== true && guard < seatAttempts) {
         guard += 1
+        seatSearchProbe.attempts += 1
         if (cursor.yM + slot.widthM > rowFrontierM + 1e-9) {
           barrenLayers += 1
           if (barrenLayers >= 2) {
