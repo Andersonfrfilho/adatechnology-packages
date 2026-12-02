@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import { formatReferenceMonth } from '../lib/communityAuthor'
 import { useContentText } from '../providers/ContentProvider'
 import { CommunityRevisionCompare } from './CommunityRevisionCompare'
-import { MarkdownContent } from './MarkdownContent'
+import { COMMUNITY_MARKDOWN_PROPS, MarkdownContent } from './MarkdownContent'
 import { StatusChip } from './StatusChip'
 
 export type CommunityReviewBodyProps = {
@@ -41,7 +41,7 @@ export function CommunityReviewBody({ post, actions }: CommunityReviewBodyProps)
       {revision ? (
         <CommunityRevisionCompare post={post} revision={revision} />
       ) : (
-        <MarkdownContent markdown={post.body} headingLevelOffset={2} />
+        <MarkdownContent markdown={post.body} headingLevelOffset={2} {...COMMUNITY_MARKDOWN_PROPS} />
       )}
     </article>
   )

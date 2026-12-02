@@ -18,7 +18,8 @@ import { PhotoRow } from './PhotoRow'
 export const DEFAULT_MAX_PHOTOS = 12
 
 export type PhotoInsertDialogProps = {
-  readonly maxImages?: number
+  /** Fotos que ainda cabem no post (teto configurado menos as que o corpo já tem). */
+  readonly maxPhotos?: number
   readonly onUpload: (file: File) => Promise<UploadImageResult>
   readonly onInsert: (photos: readonly PhotoMarkdownItem[]) => void
   readonly onClose: () => void
@@ -36,7 +37,7 @@ function toMarkdownItems(items: readonly PhotoItem[]): PhotoMarkdownItem[] {
 }
 
 export function PhotoInsertDialog({
-  maxImages = DEFAULT_MAX_PHOTOS,
+  maxPhotos = DEFAULT_MAX_PHOTOS,
   onUpload,
   onInsert,
   onClose,
@@ -45,7 +46,7 @@ export function PhotoInsertDialog({
   const [notice, setNotice] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
-  const batch = usePhotoBatch({ maxImages, onUpload, onAllDone: (done) => onInsert(toMarkdownItems(done)) })
+  const batch = usePhotoBatch({ maxImages: maxPhotos, onUpload, onAllDone: (done) => onInsert(toMarkdownItems(done)) })
   const { items, isRunning } = batch
 
   useEffect(() => rootRef.current?.focus(), [])
@@ -54,7 +55,7 @@ export function PhotoInsertDialog({
     const { images, rejected } = pickImages(files)
     const overflow = batch.addFiles(images)
     const lines = rejected.map((file) => interpolate(messages.photoNotImage, { name: file.name }))
-    if (overflow > 0) lines.push(interpolate(messages.photoLimitReached, { max: maxImages, count: overflow }))
+    if (overflow > 0) lines.push(interpolate(messages.photoLimitReached, { max: maxPhotos, count: overflow }))
     setNotice(lines.join(' '))
   }
 
@@ -109,7 +110,7 @@ export function PhotoInsertDialog({
         isMultiple
         onPick={receive}
       />
-      <p className="adc-hint">{interpolate(messages.photoCount, { count: items.length, max: maxImages })}</p>
+      <p className="adc-hint">{interpolate(messages.photoCount, { count: items.length, max: maxPhotos })}</p>
       <p className="adc-error" role="alert" hidden={!notice}>
         {notice}
       </p>

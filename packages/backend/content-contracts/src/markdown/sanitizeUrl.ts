@@ -34,6 +34,11 @@ export function sanitizeImageUrl(url: string): string | undefined {
   return sanitize(url, IMAGE_SCHEMES)
 }
 
+/** `//host` e `/\host`: o navegador resolve como outro site; num texto de hóspede não é "caminho relativo". */
+export function isProtocolRelativeUrl(url: string): boolean {
+  return /^[/\\]{2}/.test(url)
+}
+
 export function isAbsoluteHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url) || url.startsWith('//')
 }

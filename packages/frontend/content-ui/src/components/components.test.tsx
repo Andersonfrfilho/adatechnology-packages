@@ -12,7 +12,7 @@ import { ContentProvider } from '../providers/ContentProvider'
 import type { ContentAdminApi } from '../providers/types'
 import { EmojiPicker } from './EmojiPicker'
 import { FilePicker } from './FilePicker'
-import { MarkdownContent } from './MarkdownContent'
+import { COMMUNITY_MARKDOWN_PROPS, MarkdownContent } from './MarkdownContent'
 import { MarkdownEditor } from './MarkdownEditor'
 import { PostCard } from './PostCard'
 import { PostEditor } from './PostEditor'
@@ -36,6 +36,36 @@ describe('MarkdownContent', () => {
     expect(html).toContain('<h2 id="oi">Oi</h2>')
     expect(html).toContain('rel="noopener noreferrer"')
     expect(html).toContain('target="_blank"')
+  })
+
+  it('linkRel troca o rel dos links; o padrão segue noopener noreferrer', () => {
+    const html = renderToStaticMarkup(
+      <MarkdownContent markdown={'[site](https://example.com)'} linkRel="noopener noreferrer nofollow ugc" />,
+    )
+    expect(html).toContain('rel="noopener noreferrer nofollow ugc"')
+  })
+
+  it('texto de hóspede: nofollow ugc e link //host vira texto; http, mailto, tel e caminho relativo seguem links', () => {
+    const markdown = [
+      '[a](//evil.example/x)',
+      '[b](/\\evil.example/x)',
+      '[c](https://ok.example)',
+      '[d](mailto:oi@ok.example)',
+      '[e](tel:+5511999990000)',
+      '[f](/caminho)',
+    ].join(' ')
+    const html = renderToStaticMarkup(<MarkdownContent markdown={markdown} {...COMMUNITY_MARKDOWN_PROPS} />)
+    expect(html).not.toContain('evil.example')
+    expect(html).toContain('<span>a</span>')
+    for (const href of ['https://ok.example', 'mailto:oi@ok.example', 'tel:+5511999990000', '/caminho']) {
+      expect(html).toContain(`href="${href}"`)
+    }
+    expect(html.match(/rel="noopener noreferrer nofollow ugc"/g)).toHaveLength(4)
+  })
+
+  it('sem a opção de hóspede o texto da equipe mantém o link //host', () => {
+    const html = renderToStaticMarkup(<MarkdownContent markdown={'[a](//cdn.example/x)'} />)
+    expect(html).toContain('href="//cdn.example/x"')
   })
 
   it('mesma saída estrutural do renderizador de string', () => {

@@ -10,7 +10,7 @@ import { formatPostDate } from '../lib/format'
 import type { ShareNetwork } from '../lib/share'
 import { useContentPublicApi, useContentText, useRenderLink } from '../providers/ContentProvider'
 import { CommunityByline } from './CommunityByline'
-import { MarkdownContent } from './MarkdownContent'
+import { COMMUNITY_MARKDOWN_PROPS, MarkdownContent } from './MarkdownContent'
 import { ReportPostControl } from './ReportPostControl'
 import { ShareButtons } from './ShareButtons'
 
@@ -86,7 +86,11 @@ export function PostPage({ slug, shareUrl, shareNetworks, getTagHref, onLoaded, 
       {post.coverImageUrl && (
         <img className="adc-post-cover" src={post.coverImageUrl} alt={post.coverImageAlt ?? ''} decoding="async" />
       )}
-      <MarkdownContent markdown={post.body} headingLevelOffset={1} />
+      <MarkdownContent
+        markdown={post.body}
+        headingLevelOffset={1}
+        {...(post.origin === 'community' ? COMMUNITY_MARKDOWN_PROPS : {})}
+      />
       {url && shareNetworks?.length !== 0 && (
         <ShareButtons url={url} title={post.title} {...(shareNetworks ? { networks: shareNetworks } : {})} />
       )}

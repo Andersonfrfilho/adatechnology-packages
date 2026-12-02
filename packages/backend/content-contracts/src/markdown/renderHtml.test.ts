@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'bun:test'
 
 import { parseMarkdown } from './parseMarkdown'
-import { renderMarkdownToHtml } from './renderHtml'
+import { COMMUNITY_LINK_REL, renderMarkdownToHtml } from './renderHtml'
+import { isProtocolRelativeUrl } from './sanitizeUrl'
 
 const render = (markdown: string): string => renderMarkdownToHtml(markdown, { headingIds: false })
 
@@ -213,5 +214,20 @@ describe('renderMarkdownToHtml — figuras e galerias', () => {
     expect(renderMarkdownToHtml(body)).toBe(
       '<h1 id="titulo">Titulo</h1>\n<p>Intro com <a href="https://example.com" target="_blank" rel="noopener noreferrer">link</a> e <strong>negrito</strong>.</p>\n<ul><li>item um</li><li>item dois</li></ul>\n<h2 id="fotos">Fotos</h2>\n<p><img src="https://example.com/a.jpg" alt="vista" loading="lazy" decoding="async"></p>\n<blockquote><p>citacao</p></blockquote>\n<p>Fim <em>final</em>.</p>',
     )
+  })
+})
+
+describe('texto de hóspede', () => {
+  it('COMMUNITY_LINK_REL marca nofollow ugc e vai no rel dos links', () => {
+    const html = renderMarkdownToHtml('[a](https://ok.example)', { linkRel: COMMUNITY_LINK_REL })
+    expect(html).toContain('rel="noopener noreferrer nofollow ugc"')
+  })
+
+  it('isProtocolRelativeUrl pega //host e /\\host, e deixa passar caminho, http, mailto e tel', () => {
+    expect(isProtocolRelativeUrl('//evil.example')).toBe(true)
+    expect(isProtocolRelativeUrl('/\\evil.example')).toBe(true)
+    for (const url of ['/caminho', 'caminho', 'https://ok.example', 'mailto:a@b.c', 'tel:+5511']) {
+      expect(isProtocolRelativeUrl(url)).toBe(false)
+    }
   })
 })

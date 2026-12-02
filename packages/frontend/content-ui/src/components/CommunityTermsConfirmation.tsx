@@ -20,6 +20,7 @@ export function CommunityTermsConfirmation({ isAccepted, onChange }: CommunityTe
         <li>{messages.storiesTerms1}</li>
         <li>{messages.storiesTerms2}</li>
         <li>{messages.storiesTerms3}</li>
+        <li>{messages.storiesTerms4}</li>
       </ul>
       <div className="adc-terms__accept">
         <CheckBox checked={isAccepted} label={messages.storiesTermsAccept} onChange={() => onChange(!isAccepted)} />

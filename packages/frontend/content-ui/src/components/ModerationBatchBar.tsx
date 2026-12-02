@@ -15,16 +15,24 @@ import { BulkDialogs } from './BulkDialogs'
 export type ModerationBatchBarProps = {
   readonly ids: readonly string[]
   readonly tab: PostListTab | undefined
+  readonly expectedUpdatedAt?: Readonly<Record<string, string>>
   readonly onClearSelection: () => void
   readonly onDone: () => void
 }
 
 /** Ações em lote da moderação: um pedido, resultado por post. */
-export function ModerationBatchBar({ ids, tab, onClearSelection, onDone }: ModerationBatchBarProps): ReactNode {
+export function ModerationBatchBar({
+  ids,
+  tab,
+  expectedUpdatedAt,
+  onClearSelection,
+  onDone,
+}: ModerationBatchBarProps): ReactNode {
   const { messages, format } = useContentText()
   const [pending, setPending] = useState<BulkModerationAction | undefined>()
   const bulk = useBulkModeration({
     ids,
+    ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
     onDone: () => {
       setPending(undefined)
       onDone()

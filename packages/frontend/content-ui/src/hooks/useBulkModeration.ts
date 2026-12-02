@@ -9,7 +9,12 @@ import { summarizeBulkResult } from '../lib/bulkSummary'
 import { useContentAdminApi, useContentText } from '../providers/ContentProvider'
 
 /** Um pedido de lote por ação; o resultado vira o resumo por item ("3 aprovados, 1 falhou: motivo"). */
-export function useBulkModeration(params: { readonly ids: readonly string[]; readonly onDone: () => void }) {
+export function useBulkModeration(params: {
+  readonly ids: readonly string[]
+  /** `updatedAt` lido na lista, por id: o servidor recusa (409) o que mudou desde então. */
+  readonly expectedUpdatedAt?: Readonly<Record<string, string>>
+  readonly onDone: () => void
+}) {
   const api = useContentAdminApi()
   const text = useContentText()
   const [isBusy, setIsBusy] = useState(false)
@@ -19,7 +24,12 @@ export function useBulkModeration(params: { readonly ids: readonly string[]; rea
     if (!api.moderatePosts) return
     setIsBusy(true)
     try {
-      const result = await api.moderatePosts({ action, ids: params.ids, ...(note ? { note } : {}) })
+      const result = await api.moderatePosts({
+        action,
+        ids: params.ids,
+        ...(note ? { note } : {}),
+        ...(params.expectedUpdatedAt ? { expectedUpdatedAt: params.expectedUpdatedAt } : {}),
+      })
       setSummary(summarizeBulkResult(result, action, text))
     } catch {
       setSummary(text.messages.reviewActionError)

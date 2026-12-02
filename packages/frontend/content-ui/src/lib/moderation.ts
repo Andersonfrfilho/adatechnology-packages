@@ -2,11 +2,20 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import type { Post } from '@adatechnology/content-contracts'
+import { CONTENT_ERROR_CODES, type Post } from '@adatechnology/content-contracts'
 
 import type { ContentAdminApi } from '../providers/types'
 
 export const NOTE_MAX_LENGTH = 500
+
+/** 409 do servidor: o post mudou depois que a tela o leu, então a decisão não foi gravada. */
+export function isPostStateChanged(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === CONTENT_ERROR_CODES.POST_STATE_CHANGED
+  )
+}
 
 /** Moderação ligada pelo host: sem `approvePost`, o painel é exatamente o de antes. */
 export function hasCommunityModeration(api: ContentAdminApi): boolean {

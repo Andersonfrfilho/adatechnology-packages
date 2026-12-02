@@ -26,6 +26,8 @@ export type MarkdownRenderOptions = {
 }
 
 export const DEFAULT_LINK_REL = 'noopener noreferrer'
+/** Texto de hóspede: sem herdar reputação de busca e marcado como conteúdo gerado por usuário. */
+export const COMMUNITY_LINK_REL = 'noopener noreferrer nofollow ugc'
 
 const ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',

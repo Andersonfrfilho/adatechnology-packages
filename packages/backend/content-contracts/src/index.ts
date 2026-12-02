@@ -179,10 +179,11 @@ export {
   escapeHtml,
   resolveHeadingLevel,
   DEFAULT_LINK_REL,
+  COMMUNITY_LINK_REL,
 } from './markdown/renderHtml'
 export type { MarkdownRenderOptions } from './markdown/renderHtml'
 export { markdownToPlainText, documentToPlainText, inlineToPlainText } from './markdown/plainText'
-export { sanitizeLinkUrl, sanitizeImageUrl, isAbsoluteHttpUrl } from './markdown/sanitizeUrl'
+export { sanitizeLinkUrl, sanitizeImageUrl, isAbsoluteHttpUrl, isProtocolRelativeUrl } from './markdown/sanitizeUrl'
 export { collectImageSources } from './markdown/collectImageSources'
 export { createHeadingIdGenerator } from './markdown/headingIds'
 export type {

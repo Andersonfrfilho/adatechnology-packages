@@ -29,11 +29,10 @@ export function StoryBodyField({ editor }: StoryBodyFieldProps) {
         onUploadImage={editor.uploadImage}
         {...(editor.maxImages === undefined ? {} : { maxImages: editor.maxImages })}
       />
-      {editor.maxImages !== undefined && (
-        <small id={`${id}-hint`} className="adc-hint">
-          {format('storiesPhotoLimit', { max: editor.maxImages })}
-        </small>
-      )}
+      <small id={`${id}-hint`} className="adc-hint">
+        {messages.storiesPhotosPublicNotice}
+        {editor.maxImages !== undefined && ` ${format('storiesPhotoLimit', { max: editor.maxImages })}`}
+      </small>
       {editor.errors.body && <small className="adc-error">{messages.storiesBodyRequired}</small>}
     </div>
   )

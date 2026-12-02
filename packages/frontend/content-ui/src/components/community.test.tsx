@@ -83,7 +83,7 @@ describe('cartão de hóspede', () => {
 })
 
 describe('abas de origem', () => {
-  it('tablist com a aba ativa marcada e link por aba', () => {
+  it('nav com um link por origem e aria-current na ativa, sem papel de aba', () => {
     const html = renderToStaticMarkup(
       <ContentProvider>
         <PublicOriginTabs
@@ -92,11 +92,14 @@ describe('abas de origem', () => {
         />
       </ContentProvider>,
     )
-    expect(html).toContain('role="tablist"')
+    expect(html).toMatch(/^<nav[^>]*aria-label=/)
+    expect(html).not.toContain('role="tab')
+    expect(html).not.toContain('aria-selected')
     expect(html).toContain('href="/blog"')
     expect(html).toMatch(
-      /href="\/blog\?origem=hospedes"[^>]*aria-selected="true"|aria-selected="true"[^>]*href="\/blog\?origem=hospedes"/,
+      /href="\/blog\?origem=hospedes"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/blog\?origem=hospedes"/,
     )
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1)
     expect(html).toContain('Da casa')
     expect(html).toContain('Dos hóspedes')
   })
@@ -126,11 +129,11 @@ describe('lista pública', () => {
     )
 
   it('sem isCommunityEnabled não há abas', () => {
-    expect(page(publicApi())).not.toContain('role="tablist"')
+    expect(page(publicApi())).not.toContain('adc-origin-tabs')
   })
 
   it('com isCommunityEnabled as abas aparecem', () => {
-    expect(page(publicApi({ isCommunityEnabled: true }), 'hospedes')).toContain('role="tablist"')
+    expect(page(publicApi({ isCommunityEnabled: true }), 'hospedes')).toContain('adc-origin-tabs')
   })
 })
 

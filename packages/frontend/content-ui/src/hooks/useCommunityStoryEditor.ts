@@ -9,23 +9,15 @@ import { useEffect, useState } from 'react'
 
 import { communityErrorMessage, type CommunityErrorMessage } from '../lib/communityAuthor'
 import { canSubmitCommunityPost } from '../lib/communityStatus'
+import { draftFromPost, type StoryDraft } from '../lib/storyDraft'
 import { useCommunityApi } from '../providers/ContentProvider'
 import type { CommunityContentProvider } from '../providers/types'
 import { useAsyncResource } from './useAsyncResource'
 import { COVER_MAX_BYTES, COVER_MIME_TYPES, type UploadImageResult } from './usePostEditor'
 
-export type StoryDraft = {
-  readonly title: string
-  readonly displayName: string
-  readonly body: string
-}
-
+export type { StoryDraft }
 export type StoryFeedback = 'saved' | 'submitted' | 'publishedNow'
 export type StoryBusy = 'idle' | 'saving' | 'submitting'
-
-function draftFromPost(post: CommunityPost): StoryDraft {
-  return { title: post.title, displayName: post.displayName, body: post.body }
-}
 
 const isValidDraft = (draft: StoryDraft): boolean => draft.title.trim().length > 0 && draft.body.trim().length > 0
 
@@ -166,6 +158,7 @@ export function useCommunityStoryEditor(params: {
     isDirty: state.isDirty,
     canSubmit: state.post === undefined || canSubmitCommunityPost(state.post.status),
     maxImages: limits.data?.maxImagesPerPost,
+    moderation: limits.data?.moderation,
     update,
     uploadImage: (file: File) => uploadStoryImage(api, file),
   }
