@@ -160,6 +160,17 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 | [`push-provider`](#adatechnologypush-provider) | Expo, FCM e Web Push | `createPushProvider` |
 | [`notification-client`](#adatechnologynotification-client) | cliente HTTP, SSE e registro de dispositivo para web e mobile | `createNotificationClient` |
 
+### Timers duráveis (expirar, cobrar depois, avisar depois)
+
+| Pacote | O que resolve | Entrada |
+|---|---|---|
+| [`job-queue-module`](#adatechnologyjob-queue-module) | "daqui a 2 h expire o pré-agendamento", "cancele se a reserva for cancelada": timer durável em Postgres, idempotente, atômico com a transação do host, com retry, status visível e reprocesso manual | `createJobQueueModule` |
+| [`job-queue-contracts`](#adatechnologyjob-queue-contracts) | tipos, porta `JobQueuePort`, `PermanentJobError` | `JobQueuePort`, `PermanentJobError` |
+
+Necessidade → pacote: "expirar reserva/pedido depois de N horas", "cobrar o saldo na véspera", "mensagem de pós-venda
+no dia seguinte", "cancelar o timer quando o domínio muda" → `job-queue-module`. Não escreva `setTimeout`, cron por
+minuto nem tabela de agendamento à mão.
+
 ### Conteúdo: blog, novidades e notícias
 
 ### @adatechnology/content-contracts
@@ -553,6 +564,35 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
 - **Compatibilidade:** Bun/Node.
 - **Usado por:** nenhum app do workspace declara a dependência
 
+## Timers duráveis
+
+### @adatechnology/job-queue-contracts
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/job-queue-contracts`
+- **Para quê:** Contratos dos timers duráveis por referência: pedido de agendamento, job, porta, erros tipados e hooks.
+- **O que você ganha:**
+  - `JobQueuePort`: `schedule` (idempotente por `idempotencyKey`), `cancelByReference`, `reschedule`, `listByReference`, `listFailed`, `retry({ jobId, actor })`
+  - `JobStatus` (`pending`, `running`, `done`, `failed`, `cancelled`), `ScheduleJobParams`, `JobRecord`
+  - `JobHandler`; `PermanentJobError` (não repete) contra qualquer outro erro (repete com backoff)
+  - `JobQueueHooks` (`onExhausted`, `onRetried`), `ClockPort`, `LoggerPort`, `validateScheduleParams`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** Nenhuma.
+- **Compatibilidade:** Isomórfico.
+- **Usado por:** nenhum ainda.
+
+### @adatechnology/job-queue-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/backend/job-queue-module` · subpath: `./testing`
+- **Para quê:** Timers duráveis em PostgreSQL ligados a uma referência do domínio (reserva, pedido, cobrança): agendar, cancelar, reagendar, executar com retry e reprocessar à mão. Sem Redis nem broker.
+- **O que você ganha:**
+  - `createJobQueueModule({ db, handlers, hooks?, logger?, clock?, worker? })` → `{ queue, worker }`; `runJobQueueMigrations({ db, layout? })`
+  - **`schedule` dentro da transação do host** (`{ transaction }`): a reserva e o timer nascem juntos; rollback não deixa timer órfão. Idem `cancelByReference` e `reschedule`
+  - Worker com `FOR UPDATE SKIP LOCKED` + lease (renovado por heartbeat), backoff exponencial com jitter até `maxAttempts`, retomada de worker que morreu, parada graciosa, retenção de `done`/`cancelled`
+  - **Fluxo crítico da casa:** persistente, idempotente, retry, status visível (`listFailed`), reprocesso manual auditado (`retry` grava quem e quando), `onExhausted` para alertar a equipe
+  - `./testing`: `createInMemoryJobQueue` e `createFakeClock` para o teste do host
+- **Entradas:** `createJobQueueModule` em `src/JobQueueModule.ts`; `runJobQueueMigrations`
+- **Precisa de:** PostgreSQL (Drizzle). Peers: `drizzle-orm`.
+- **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `job_queue`; **dois layouts de migration** (journal e `migrations-v1`; drizzle-orm 1.x passa `layout: 'v1'`).
+- **Usado por:** nenhum ainda.
+
 ## Notificações e e-mail
 
 ### @adatechnology/notification-contracts
@@ -578,6 +618,7 @@ Não escreva pedido de compra, rateio de frete nem leitor de NF-e à mão.
   - Rotas HTTP prontas (`createNotificationRoutes`) para `Bun.serve` e uWebSockets via `module-http`; OpenAPI em `./openapi`. **Escopos exigidos:** `notification:admin` nas rotas `admin` e `notification:send` (ou admin) no envio por máquina (`NOTIFICATION_SCOPE`; vocabulário do host via `scopes`)
   - Fila é porta: adaptadores BullMQ (`./queue/bullmq`), AMQP (`./queue/amqp`) e **Postgres durável** (`./queue/postgres`, `createPostgresQueue({ db })`: sem broker, sobrevive a restart, `FOR UPDATE SKIP LOCKED` + lease, retenção; tabela `notification.queue_jobs` na migration `0002`)
   - **Fluxos críticos** (regra da casa: fila persistente, idempotência, retry, status visível, reprocesso auditado): a fila Postgres + `deliveries.status/attempt` + hook `onDeliveryFailed` dão a base; o README tem a seção "Fluxos críticos"
+  - Timer de domínio (expirar reserva, cobrar depois) não é entrega de notificação: use a fila genérica `job-queue-module` (timers duráveis por referência, mesma base Postgres/lease)
 - **Entradas:** `createNotificationModule` em `src/NotificationModule.ts`; `createNotificationRoutes` em `src/http/routes.ts`; `createNotificationWorker` em `src/worker`; `runNotificationMigrations`
 - **Precisa de:** PostgreSQL (Drizzle); drivers injetados (`email-provider`, `push-provider`, WhatsApp); fila opcional (BullMQ/Redis, RabbitMQ ou a própria fila Postgres). Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `notification`; **dois layouts de migration**: journal (drizzle-orm 0.x) e `migrations-v1` (1.x). Host com drizzle-orm 1.x passa `layout: 'v1'`.

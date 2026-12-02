@@ -8,13 +8,13 @@ Unified monorepo for backend NestJS libraries (`packages/backend/`) and frontend
 
 ```
 packages/
-├── backend/    65 pastas, 63 pacotes (@adatechnology/*)
+├── backend/    67 pastas, 65 pacotes (@adatechnology/*)
 │   ├── Trios contracts / module / provider+ui: conversation, meta-whatsapp, notification, user,
 │   │   customer, catalog, scheduling, recommendation, payment, expense, infra, content, coupon, recipe, stock, purchase
 │   ├── Providers (stateless): email, push, object-storage, rabbitmq, audio-transcription,
 │   │   text-moderation, product-vision, google/microsoft/caldav-calendar, mercadopago/hotmart-payment,
 │   │   ifood/food99/opendelivery-marketplace, fiscal, evolution-whatsapp, meta-graph-core/-catalog
-│   ├── Infra e utilitários: module-http, drizzle-provider, logger, http-client, cache, auth-keycloak (descontinuado),
+│   ├── Infra e utilitários: job-queue-contracts/-module (timers duráveis em Postgres), module-http, drizzle-provider, logger, http-client, cache, auth-keycloak (descontinuado),
 │   │   keycloak-jwt, keycloak-admin, secret-envelope, identity-reconciliation, media-processor, cargo-placement
 │   ├── nestjs-* (logger, cache, http-client, auth-keycloak (descontinuado), keycloak-admin) e shared / nestjs-package (privados)
 │   └── example/bun-app, meta-business/catalog (cópia da doc da Meta; não é pacote)
