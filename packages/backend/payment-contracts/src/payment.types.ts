@@ -25,6 +25,8 @@ export const PAYMENT_EVENT_TYPE = {
   PAYMENT_APPROVED: 'payment_approved',
   /** Boleto/pix gerado, esperando pagar. */
   PAYMENT_PENDING: 'payment_pending',
+  /** Cartão pré-autorizado: limite reservado, falta capturar. Ainda não é dinheiro recebido. */
+  PAYMENT_AUTHORIZED: 'payment_authorized',
   /** Cobrança da renovação atrasada. */
   PAYMENT_OVERDUE: 'payment_overdue',
   /** Cobrança cancelada ou expirada sem pagar. */

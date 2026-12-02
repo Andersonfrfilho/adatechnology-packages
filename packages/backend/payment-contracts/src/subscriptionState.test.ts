@@ -22,6 +22,11 @@ describe('estado da assinatura', () => {
     expect(nextSubscriptionStatus('active', PAYMENT_EVENT_TYPE.PAYMENT_CHARGEBACK)).toBe(SUBSCRIPTION_STATUS.REFUNDED)
   })
 
+  test('autorizado (caução) não ativa: mantém o estado como o pendente', () => {
+    expect(nextSubscriptionStatus(undefined, PAYMENT_EVENT_TYPE.PAYMENT_AUTHORIZED)).toBe(SUBSCRIPTION_STATUS.PENDING)
+    expect(nextSubscriptionStatus('active', PAYMENT_EVENT_TYPE.PAYMENT_AUTHORIZED)).toBe(SUBSCRIPTION_STATUS.ACTIVE)
+  })
+
   test('renovação que falha deixa em atraso; primeira compra que falha cancela', () => {
     expect(nextSubscriptionStatus('active', PAYMENT_EVENT_TYPE.PAYMENT_FAILED)).toBe(SUBSCRIPTION_STATUS.PAST_DUE)
     expect(nextSubscriptionStatus('pending', PAYMENT_EVENT_TYPE.PAYMENT_FAILED)).toBe(SUBSCRIPTION_STATUS.CANCELED)
