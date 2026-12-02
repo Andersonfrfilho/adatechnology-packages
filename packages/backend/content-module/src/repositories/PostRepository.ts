@@ -25,6 +25,7 @@ import {
   postShortIdCondition,
   postPublicSlugCondition,
   postSlugCondition,
+  postUpdateCondition,
   revisionStateExpression,
 } from './conditions'
 
@@ -107,11 +108,11 @@ export class PostRepository implements PostStorePort {
     await this.db.insert(postFormerSlugs).values(params).onConflictDoNothing()
   }
 
-  async update(params: { companyId: string; id: string; values: Partial<NewPostRow> }): Promise<PostRow | undefined> {
+  async update(params: Parameters<PostStorePort['update']>[0]): Promise<PostRow | undefined> {
     const [row] = await this.db
       .update(posts)
       .set({ ...params.values, updatedAt: new Date() })
-      .where(postOwnedByCondition(params))
+      .where(postUpdateCondition(params))
       .returning()
     return row
   }
@@ -170,7 +171,7 @@ export class PostRepository implements PostStorePort {
         archived: counted(sql`${staff} and not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.ARCHIVED}`),
         templates: counted(sql`${posts.isTemplate} and ${posts.status} <> ${POST_STATUS.ARCHIVED}`),
         pendingReview: counted(
-          sql`${posts.status} = ${POST_STATUS.PENDING_REVIEW} or ${revisionState} = ${COMMUNITY_REVISION_STATE.PENDING}`,
+          sql`${posts.status} <> ${POST_STATUS.ARCHIVED} and (${posts.status} = ${POST_STATUS.PENDING_REVIEW} or ${revisionState} = ${COMMUNITY_REVISION_STATE.PENDING})`,
         ),
         rejected: counted(sql`${posts.status} = ${POST_STATUS.REJECTED}`),
       })

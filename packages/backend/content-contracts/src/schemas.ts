@@ -187,7 +187,18 @@ export type UpdateCommunityPostInput = z.input<typeof updateCommunityPostSchema>
 export const submitCommunityPostSchema = z.object({ termsAccepted: z.boolean() }).strict()
 export type SubmitCommunityPostInput = z.input<typeof submitCommunityPostSchema>
 
-export const rejectPostSchema = z.object({ note: z.string().trim().min(1).max(POST_LIMITS.REVIEW_NOTE) }).strict()
+/** `updatedAt` do post como a equipe o leu: se mudou desde então, a decisão é 409 em vez de valer sobre texto não visto. */
+const expectedUpdatedAtSchema = z.string().datetime({ offset: true })
+
+export const approvePostSchema = z.object({ expectedUpdatedAt: expectedUpdatedAtSchema.optional() }).strict()
+export type ApprovePostInput = z.input<typeof approvePostSchema>
+
+export const rejectPostSchema = z
+  .object({
+    note: z.string().trim().min(1).max(POST_LIMITS.REVIEW_NOTE),
+    expectedUpdatedAt: expectedUpdatedAtSchema.optional(),
+  })
+  .strict()
 export type RejectPostInput = z.input<typeof rejectPostSchema>
 
 export const unpublishCommunityPostSchema = z
@@ -203,6 +214,8 @@ export const bulkModerationSchema = z
     action: z.enum(BULK_MODERATION_ACTIONS),
     ids: z.array(z.string().uuid()).min(1).max(POST_LIMITS.BULK_IDS),
     note: z.string().trim().min(1).max(POST_LIMITS.REVIEW_NOTE).optional(),
+    /** Por id: o `updatedAt` que a tela leu. Id sem entrada decide sem a checagem. */
+    expectedUpdatedAt: z.record(z.string().uuid(), expectedUpdatedAtSchema).optional(),
   })
   .strict()
 export type BulkModerationInput = z.input<typeof bulkModerationSchema>

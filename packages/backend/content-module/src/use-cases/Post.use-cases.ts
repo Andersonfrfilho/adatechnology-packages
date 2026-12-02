@@ -17,6 +17,7 @@ import {
   POST_EVENT,
   POST_ORIGIN,
   POST_STATUS,
+  ActorRequiredError,
   PostNotFoundError,
   TemplateNotPublishableError,
   publishPostSchema,
@@ -220,11 +221,28 @@ export class UnpublishPostUseCase extends PostUseCaseBase {
   }
 }
 
+/** Caminho de arquivamento da comunidade: limpa a revisão pendente e avisa o autor, como a moderação. */
+export type CommunityArchivePort = {
+  execute(params: { companyId: string; id: string; actorUserId: string }): Promise<Post>
+}
+
 export class ArchivePostUseCase extends PostUseCaseBase {
+  constructor(
+    dependencies: ContentDependencies,
+    private readonly communityArchive?: CommunityArchivePort,
+  ) {
+    super(dependencies)
+  }
+
   /** "Excluir" no painel é arquivar: some do site, mas o conteúdo e o slug continuam guardados. */
-  async execute(params: PostReference): Promise<Post> {
-    await this.findOrFail(params)
-    return this.save(params, { status: POST_STATUS.ARCHIVED }, POST_EVENT.ARCHIVED)
+  async execute(params: PostReference & { readonly actorUserId?: string }): Promise<Post> {
+    const { actorUserId, ...reference } = params
+    const row = await this.findOrFail(reference)
+    if (row.origin === POST_ORIGIN.COMMUNITY && this.communityArchive) {
+      if (!actorUserId) throw new ActorRequiredError()
+      return this.communityArchive.execute({ ...reference, actorUserId })
+    }
+    return this.save(reference, { status: POST_STATUS.ARCHIVED }, POST_EVENT.ARCHIVED)
   }
 }
 

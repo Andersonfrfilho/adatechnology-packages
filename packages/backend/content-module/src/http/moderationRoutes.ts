@@ -6,12 +6,14 @@
  */
 
 import {
+  approvePostSchema,
   bulkModerationSchema,
   contentSettingsSchema,
   DEFAULT_ADMIN_SCOPES,
   listPostReportsQuerySchema,
   rejectPostSchema,
   unpublishCommunityPostSchema,
+  type ApprovePostInput,
   type BulkModerationInput,
   type ContentSettingsInput,
   type ListPostReportsQuery,
@@ -55,10 +57,20 @@ export function buildModerationRoutes(module: ContentModule): ModuleRoute[] {
       ...admin,
       method: 'POST',
       path: '/posts/:id/approve',
+      bodySchema: approvePostSchema.optional(),
       operationId: 'approveCommunityPost',
-      summary: 'Aprova o post em análise (publica) ou a revisão pendente de um publicado',
+      summary:
+        'Aprova o post em análise (publica) ou a revisão pendente de um publicado; `expectedUpdatedAt` opcional recusa (409) se o post mudou desde a leitura',
       async handler(context) {
-        return json(200, await useCases.approveCommunityPost?.execute(staffTarget(context)))
+        const input = context.body as ApprovePostInput | undefined
+        const expectedUpdatedAt = input?.expectedUpdatedAt
+        return json(
+          200,
+          await useCases.approveCommunityPost?.execute({
+            ...staffTarget(context),
+            ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+          }),
+        )
       },
     },
     {

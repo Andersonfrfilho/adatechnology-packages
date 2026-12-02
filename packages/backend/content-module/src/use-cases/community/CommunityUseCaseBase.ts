@@ -13,6 +13,7 @@ import {
   POST_ORIGIN,
   POST_STATUS,
   PostNotFoundError,
+  PostStateChangedError,
   type ContentSettings,
   type PostEventType,
 } from '@adatechnology/content-contracts'
@@ -42,15 +43,21 @@ export abstract class CommunityUseCaseBase extends PostUseCaseBase {
     return row
   }
 
+  /** Grava só se o post ainda é o `row` que foi lido: outra requisição no meio (equipe decidindo, segunda aba) é 409. */
   protected async persist(params: {
     readonly author: CommunityAuthorContext
-    readonly id: string
+    readonly row: PostRow
     readonly values: Partial<NewPostRow>
     readonly event: PostEventType
   }): Promise<PostRow> {
-    const { author, id, values, event } = params
-    const row = await this.dependencies.posts.update({ companyId: author.companyId, id, values })
-    if (!row) throw new PostNotFoundError(id)
+    const { author, row: current, values, event } = params
+    const row = await this.dependencies.posts.update({
+      companyId: author.companyId,
+      id: current.id,
+      values,
+      expected: { status: current.status, updatedAt: current.updatedAt },
+    })
+    if (!row) throw new PostStateChangedError(current.id)
     await notifyPostChanged(this.dependencies, event, toPost(row, this.now()))
     return row
   }

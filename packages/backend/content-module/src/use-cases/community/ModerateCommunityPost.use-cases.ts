@@ -20,7 +20,7 @@ import {
 } from '@adatechnology/content-contracts'
 
 import type { NewPostRow } from '../../schema/schema'
-import { COMMUNITY_ACTION } from '../../shared/community.constant'
+import { COMMUNITY_ACTION, REVIEW_DECISION, REVIEW_TARGET } from '../../shared/community.constant'
 import { toPost } from '../../shared/toContract'
 import type {
   ModerateCommunityPostParams,
@@ -32,16 +32,17 @@ import { CommunityModerationUseCaseBase } from './CommunityModerationUseCaseBase
 export class ApproveCommunityPostUseCase extends CommunityModerationUseCaseBase {
   async execute(params: ModerateCommunityPostParams): Promise<Post> {
     const row = await this.findCommunityPost(params)
-    const { actorUserId } = params
+    const { actorUserId, expectedUpdatedAt } = params
     if (row.status === POST_STATUS.PENDING_REVIEW) {
       const values = { status: POST_STATUS.PUBLISHED, publishedAt: this.now(), reviewNote: null, pendingRevision: null }
       return this.decide({
         row,
         values,
         event: POST_EVENT.PUBLISHED,
-        decision: 'approved',
-        target: 'post',
+        decision: REVIEW_DECISION.APPROVED,
+        target: REVIEW_TARGET.POST,
         actorUserId,
+        expectedUpdatedAt,
       })
     }
     const revision = this.openRevision(row)
@@ -51,9 +52,10 @@ export class ApproveCommunityPostUseCase extends CommunityModerationUseCaseBase 
         row,
         values,
         event: POST_EVENT.UPDATED,
-        decision: 'approved',
-        target: 'revision',
+        decision: REVIEW_DECISION.APPROVED,
+        target: REVIEW_TARGET.REVISION,
         actorUserId,
+        expectedUpdatedAt,
       })
     }
     throw new InvalidPostTransitionError(row.status, COMMUNITY_ACTION.APPROVE)
@@ -74,12 +76,21 @@ export class ApproveCommunityPostUseCase extends CommunityModerationUseCaseBase 
 
 export class RejectCommunityPostUseCase extends CommunityModerationUseCaseBase {
   async execute(params: RejectCommunityPostParams): Promise<Post> {
-    const { note } = rejectPostSchema.parse(params.input)
+    const { note, expectedUpdatedAt: expectedFromBody } = rejectPostSchema.parse(params.input)
+    const expectedUpdatedAt = expectedFromBody ?? params.expectedUpdatedAt
     const row = await this.findCommunityPost(params)
     const { actorUserId } = params
     if (row.status === POST_STATUS.PENDING_REVIEW) {
       const values = { status: POST_STATUS.REJECTED, reviewNote: note }
-      return this.decide({ row, values, event: POST_EVENT.UPDATED, decision: 'rejected', target: 'post', actorUserId })
+      return this.decide({
+        row,
+        values,
+        event: POST_EVENT.UPDATED,
+        decision: REVIEW_DECISION.REJECTED,
+        target: REVIEW_TARGET.POST,
+        actorUserId,
+        expectedUpdatedAt,
+      })
     }
     const revision = this.openRevision(row)
     if (row.status === POST_STATUS.PUBLISHED && revision) {
@@ -88,9 +99,10 @@ export class RejectCommunityPostUseCase extends CommunityModerationUseCaseBase {
         row,
         values,
         event: POST_EVENT.UPDATED,
-        decision: 'rejected',
-        target: 'revision',
+        decision: REVIEW_DECISION.REJECTED,
+        target: REVIEW_TARGET.REVISION,
         actorUserId,
+        expectedUpdatedAt,
       })
     }
     throw new InvalidPostTransitionError(row.status, COMMUNITY_ACTION.REJECT)
@@ -110,9 +122,10 @@ export class UnpublishCommunityPostUseCase extends CommunityModerationUseCaseBas
       row,
       values,
       event: POST_EVENT.UNPUBLISHED,
-      decision: 'unpublished',
-      target: 'post',
+      decision: REVIEW_DECISION.UNPUBLISHED,
+      target: REVIEW_TARGET.POST,
       actorUserId: params.actorUserId,
+      expectedUpdatedAt: params.expectedUpdatedAt,
     })
   }
 }
@@ -126,9 +139,10 @@ export class ArchiveCommunityPostUseCase extends CommunityModerationUseCaseBase 
       row,
       values: { status: POST_STATUS.ARCHIVED, pendingRevision: null },
       event: POST_EVENT.ARCHIVED,
-      decision: 'archived',
-      target: 'post',
+      decision: REVIEW_DECISION.ARCHIVED,
+      target: REVIEW_TARGET.POST,
       actorUserId: params.actorUserId,
+      expectedUpdatedAt: params.expectedUpdatedAt,
     })
   }
 }

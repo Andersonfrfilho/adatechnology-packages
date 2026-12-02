@@ -268,7 +268,14 @@ describe('enviar', () => {
     expect(row?.submittedAt).toEqual(t.clock.now())
     expect(row?.authorReferenceMonth).toBe('2026-10')
     expect(t.submitted).toEqual([
-      { companyId: COMPANY, postId: post.id, authorAccountId: 'account-a', kind: 'new', moderation: 'before' },
+      {
+        companyId: COMPANY,
+        postId: post.id,
+        authorAccountId: 'account-a',
+        kind: 'new',
+        moderation: 'before',
+        termsVersion: '2',
+      },
     ])
   })
 
@@ -532,7 +539,7 @@ describe('PII nos hooks e no log', () => {
     const serialized = JSON.stringify(t.submitted)
     for (const value of Object.values(secret)) expect(serialized).not.toContain(value)
     expect(Object.keys(t.submitted[0] ?? {}).sort()).toEqual(
-      ['authorAccountId', 'companyId', 'kind', 'moderation', 'postId'].sort(),
+      ['authorAccountId', 'companyId', 'kind', 'moderation', 'postId', 'termsVersion'].sort(),
     )
     expect(t.logs).toHaveLength(0)
   })

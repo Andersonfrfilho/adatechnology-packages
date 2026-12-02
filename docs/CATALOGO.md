@@ -189,6 +189,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
   - Markdown → AST fechado (sem nó de HTML cru) e → HTML escapado: `parseMarkdown`, `renderMarkdownToHtml`, `markdownToPlainText`; links só `http(s)`/`mailto`/`tel`/relativo com `rel="noopener noreferrer"`, imagem só `http(s)`/relativo
   - `slugify`, `isValidSlug`, `normalizeTags`, `estimateReadingTimeMinutes`, `buildExcerpt`
   - `buildRssFeed`, `buildAtomFeed`, `buildSitemapXml`, `buildPostUrl` (funções puras, servem site estático)
+  - `COMMUNITY_LINK_REL` (`noopener noreferrer nofollow ugc`) e `isProtocolRelativeUrl` para texto de hóspede; `approvePostSchema` e `expectedUpdatedAt` na moderação
   - Portas `ContentImageStoragePort` (mesma forma do `ProductImageStoragePort`), `ClockPort`, `LoggerPort`; gancho `onPostChanged`
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
@@ -206,6 +207,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
   - `createInMemoryPostStore` para teste do host
   - Agendamento que de fato publica: `publishDue({ now })` idempotente e seguro com várias instâncias (`FOR UPDATE SKIP LOCKED`) e `startContentScheduler`; modelos de post, republicar com nova data mantendo o endereço (SEO), recorrência semanal/mensal a partir de modelo, contagem por aba
   - Posts da comunidade (hóspede escreve, equipe modera): rotas `/community/*`, moderação, denúncias e `CONTENT_RATE_LIMITED_OPERATIONS` para o limite de taxa do app; só com `providers.communityAuthor`
+  - Comunidade, regras de segurança: gravação condicional (status + `updatedAt`; conflito é 409 `CONTENT_POST_STATE_CHANGED`), `expectedUpdatedAt` opcional em aprovar/recusar (unitário e lote), arquivar post de hóspede pelo painel geral segue o caminho da moderação, listar/ler/excluir o próprio post só exige sessão (não elegibilidade), `GET /community/settings` (moderação e limites, para o aviso de publicação), teto de fotos em 24 h sob trava, `termsVersion` (padrão `'2'`, coluna `terms_version`, migration 0003) entregue no hook `onCommunityPostSubmitted`; sitemap lista as duas origens
   - Endereço `<base>/<shortId>-<slug>` com slug automático curto (sem palavras de ligação), histórico de slug para redirecionar link antigo, rótulos de tag
 - **Entradas:** `createContentModule` em `src/ContentModule.ts`; `createContentRoutes`; `runContentMigrations`; `contentOpenApiPaths` em `./openapi`
 - **Precisa de:** PostgreSQL (Drizzle). Capa por upload: um storage S3 (ex.: `catalog-image-storage-provider`, que tem a mesma forma de porta). Peers: `drizzle-orm`.
@@ -221,6 +223,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
   - Corpo renderizado do AST em elementos React, sem `dangerouslySetInnerHTML`; `buildPostMeta` para o `<head>` do host; `renderLink` para o roteador do host
   - Pontos de customização: `renderDateTimeInput` (seletor de data e hora do host para agendar) e seletor de arquivo estilizado com textos nas mensagens (`coverUpload`, `fileNoneChosen`)
   - Tema por variáveis `--adc-*`; `pt-BR` e `en`; headless `usePostEditor`, `usePostList`, `useUnsavedChangesGuard`
+  - Histórias dos hóspedes: aviso visível de que texto e fotos ficam públicos (e quando aparecem: `CommunityLimits.moderation`), termos com a publicidade como primeiro item, editor que continua da edição pendente ou recusada, `MarkdownContent` com `linkRel`/`COMMUNITY_MARKDOWN_PROPS` (`nofollow ugc`, sem link `//host`), visualizador de fotos com teclado no `document` e foco devolvido ao botão clicado, abas de origem como `<nav>` com `aria-current`
   - Slot opt-in `renderExport({ total, page, pageSize, pageCount, filters })` em `ContentWorkspace`/`PostList`: o host põe o botão de exportar planilha na barra da lista
 - **Entradas:** `src/index.ts`
 - **Precisa de:** API compatível com `content-module` (interfaces `ContentAdminApi`, `ContentPublicApi`). Peers: `react`, `react-dom`.

@@ -459,7 +459,9 @@ describe('trava de somente leitura nos use cases da equipe', () => {
     ).resolves.toBeDefined()
     const community = await t.createPublished()
     expect((await t.useCases.getPost.execute({ companyId, id: community.id })).origin).toBe('community')
-    expect((await t.useCases.archivePost.execute({ companyId, id: community.id })).status).toBe(POST_STATUS.ARCHIVED)
+    expect((await t.useCases.archivePost.execute({ companyId, id: community.id, actorUserId: ACTOR })).status).toBe(
+      POST_STATUS.ARCHIVED,
+    )
   })
 })
 

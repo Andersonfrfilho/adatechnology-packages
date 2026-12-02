@@ -8,6 +8,7 @@
 import type {
   BulkModerationAction,
   BulkModerationResult,
+  CommunityModeration,
   CommunityPost,
   ContentSettings,
   CreateCommunityPostInput,
@@ -52,12 +53,15 @@ export type ListPostsParams = {
   readonly origin?: PostOriginFilter
 }
 
-export type RejectPostParams = { readonly id: string; readonly note: string }
+/** `expectedUpdatedAt`: o `updatedAt` que a tela leu; o host o repassa no corpo e o servidor responde 409 se o post mudou. */
+export type RejectPostParams = { readonly id: string; readonly note: string; readonly expectedUpdatedAt?: string }
 export type UnpublishCommunityPostParams = { readonly id: string; readonly note?: string }
 export type ModeratePostsParams = {
   readonly action: BulkModerationAction
   readonly ids: readonly string[]
   readonly note?: string
+  /** Por id do lote: o `updatedAt` lido na lista. */
+  readonly expectedUpdatedAt?: Readonly<Record<string, string>>
 }
 export type ListReportsParams = {
   readonly status: ReportStatus
@@ -95,7 +99,7 @@ export type ContentAdminApi = {
    * Moderação de posts dos hóspedes. Ausentes, o painel é o de sempre: sem filtro de origem, sem a
    * aba "Aguardando aprovação", sem configurações nem denúncias.
    */
-  approvePost?(id: string): Promise<Post>
+  approvePost?(id: string, expectedUpdatedAt?: string): Promise<Post>
   rejectPost?(params: RejectPostParams): Promise<Post>
   unpublishCommunityPost?(params: UnpublishCommunityPostParams): Promise<Post>
   moderatePosts?(params: ModeratePostsParams): Promise<BulkModerationResult>
@@ -108,6 +112,11 @@ export type ContentAdminApi = {
 export type CommunityLimits = {
   readonly maxImagesPerPost: number
   readonly dailyLimit: number
+  /**
+   * Modo de moderação da empresa (`GET /community/settings`). Ausente: o aviso de publicação não diz
+   * quando a história aparece, só que ficará pública.
+   */
+  readonly moderation?: CommunityModeration
 }
 
 /**
@@ -168,9 +177,6 @@ export type RenderLinkProps = {
   readonly 'aria-current'?: 'page'
   readonly 'aria-label'?: string
   readonly rel?: string
-  /** Só as abas da lista pública; o `renderLink` do host precisa repassar ao elemento. */
-  readonly role?: 'tab'
-  readonly 'aria-selected'?: boolean
 }
 
 /** Troca o `<a>` pelo `Link` do roteador do host (Next, React Router…) sem o pacote conhecê-lo. */

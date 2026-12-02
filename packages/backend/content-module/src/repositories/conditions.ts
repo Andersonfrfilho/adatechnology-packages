@@ -16,9 +16,25 @@ import {
 } from '@adatechnology/content-contracts'
 
 import { posts } from '../schema/schema'
+import type { PostExpectedState } from '../use-cases/contentModule.types'
 
 export function postOwnedByCondition(params: { companyId: string; id: string }): SQL {
   return and(eq(posts.companyId, params.companyId), eq(posts.id, params.id)) as SQL
+}
+
+/**
+ * Escrita condicional: só casa se o post ainda está como foi lido. O `updated_at` é comparado em
+ * milissegundos porque é a precisão que o JS (e o contrato) enxerga; linha criada com `now()` do banco guarda microssegundos.
+ */
+export function postUpdateCondition(params: { companyId: string; id: string; expected?: PostExpectedState }): SQL {
+  const conditions: SQL[] = [postOwnedByCondition(params)]
+  if (params.expected?.status !== undefined) conditions.push(eq(posts.status, params.expected.status))
+  if (params.expected?.updatedAt !== undefined) {
+    conditions.push(
+      sql`date_trunc('milliseconds', ${posts.updatedAt}) = ${params.expected.updatedAt.toISOString()}::timestamptz`,
+    )
+  }
+  return and(...conditions) as SQL
 }
 
 export function postSlugCondition(params: { companyId: string; slug: string }): SQL {
@@ -62,6 +78,7 @@ export function revisionStateExpression(): SQL {
 export function pendingReviewCondition(): SQL {
   return and(
     eq(posts.origin, POST_ORIGIN.COMMUNITY),
+    ne(posts.status, POST_STATUS.ARCHIVED),
     or(
       eq(posts.status, POST_STATUS.PENDING_REVIEW),
       sql`${revisionStateExpression()} = ${COMMUNITY_REVISION_STATE.PENDING}`,

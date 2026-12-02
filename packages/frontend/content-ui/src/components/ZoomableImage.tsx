@@ -11,7 +11,8 @@ export type ZoomableImageProps = {
   readonly image: ViewerImage
   readonly index: number
   readonly total: number
-  readonly onOpen: (index: number) => void
+  /** `trigger` é o botão clicado: o visualizador devolve o foco a ele ao fechar. */
+  readonly onOpen: (index: number, trigger: HTMLElement) => void
 }
 
 export function ZoomableImage({ image, index, total, onOpen }: ZoomableImageProps): ReactNode {
@@ -23,7 +24,7 @@ export function ZoomableImage({ image, index, total, onOpen }: ZoomableImageProp
       type="button"
       className="adc-figure__button"
       aria-label={image.alt ? `${openLabel}: ${image.alt}` : openLabel}
-      onClick={() => onOpen(index)}
+      onClick={(event) => onOpen(index, event.currentTarget)}
     >
       <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
     </button>

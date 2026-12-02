@@ -24,7 +24,8 @@ const originMatches = (row: PostRow, origin: string | undefined): boolean =>
 function matchesStatus(row: PostRow, query: PostAdminListQuery): boolean {
   if (query.status !== POST_STATUS.PENDING_REVIEW) return effectiveStatus(row, query.now) === query.status
   const isAwaiting =
-    row.status === POST_STATUS.PENDING_REVIEW || row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING
+    row.status !== POST_STATUS.ARCHIVED &&
+    (row.status === POST_STATUS.PENDING_REVIEW || row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING)
   return row.origin === POST_ORIGIN.COMMUNITY && isAwaiting
 }
 
@@ -147,9 +148,12 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
       return row ? { ...row } : undefined
     },
 
-    async update({ companyId, id, values }) {
+    async update({ companyId, id, values, expected }) {
       const row = rows.find((candidate) => candidate.companyId === companyId && candidate.id === id)
       if (!row) return undefined
+      if (expected?.status !== undefined && row.status !== expected.status) return undefined
+      if (expected?.updatedAt !== undefined && row.updatedAt.getTime() !== expected.updatedAt.getTime())
+        return undefined
       if (values.slug !== undefined) assertUniqueSlug(companyId, values.slug, id)
       Object.assign(row, values, { updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)) })
       return { ...row }
@@ -171,8 +175,9 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
       const counts = { published: 0, scheduled: 0, draft: 0, archived: 0, templates: 0, pendingReview: 0, rejected: 0 }
       for (const row of rows) {
         if (row.companyId !== companyId) continue
-        if (row.status === POST_STATUS.PENDING_REVIEW) counts.pendingReview += 1
-        else if (row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING) counts.pendingReview += 1
+        const isAwaiting =
+          row.status === POST_STATUS.PENDING_REVIEW || row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING
+        if (row.status !== POST_STATUS.ARCHIVED && isAwaiting) counts.pendingReview += 1
         if (row.status === POST_STATUS.REJECTED) counts.rejected += 1
         if (row.origin !== POST_ORIGIN.STAFF) continue
         if (row.isTemplate) {

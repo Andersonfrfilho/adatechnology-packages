@@ -57,6 +57,8 @@ export type CommunityPostSubmittedEvent = {
   readonly authorAccountId: string
   readonly kind: CommunitySubmissionKind
   readonly moderation: CommunityModeration
+  /** Versão dos termos aceita neste envio (`ContentModuleConfig.termsVersion`), para a auditoria do host. */
+  readonly termsVersion?: string
 }
 
 export type CommunityReviewDecision = 'approved' | 'rejected' | 'unpublished' | 'archived'
@@ -137,6 +139,8 @@ export type ContentModuleConfig = {
   readonly publicCacheControl?: string
   readonly feed?: ContentFeedConfig
   readonly wordsPerMinute?: number
+  /** Versão dos termos de uso da comunidade, gravada em cada envio. Padrão: `'2'`. Mude ao reescrever os termos. */
+  readonly termsVersion?: string
   /** Slug automático (quando o autor não informa). Padrão: até 60 caracteres, sem palavras de ligação do pt-BR. */
   readonly slug?: { readonly maxLength?: number; readonly stopWords?: readonly string[] | false }
 }

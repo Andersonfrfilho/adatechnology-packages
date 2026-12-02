@@ -170,6 +170,9 @@ export function PostList({
         <ModerationBatchBar
           ids={[...list.selectedIds]}
           tab={tab}
+          expectedUpdatedAt={Object.fromEntries(
+            rows.filter((row) => list.selectedIds.has(row.id)).map((row) => [row.id, row.updatedAt]),
+          )}
           onClearSelection={() => list.setSelectedIds(new Set())}
           onDone={list.refresh}
         />

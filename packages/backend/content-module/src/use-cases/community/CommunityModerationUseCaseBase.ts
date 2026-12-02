@@ -9,6 +9,7 @@ import {
   COMMUNITY_REVISION_STATE,
   POST_ORIGIN,
   PostNotFoundError,
+  PostStateChangedError,
   type CommunityReviewDecision,
   type CommunityReviewTarget,
   type Post,
@@ -30,6 +31,7 @@ export type ReviewDecisionParams = {
   readonly decision: CommunityReviewDecision
   readonly target: CommunityReviewTarget
   readonly actorUserId: string
+  readonly expectedUpdatedAt?: string | undefined
 }
 
 export abstract class CommunityModerationUseCaseBase extends PostUseCaseBase {
@@ -50,9 +52,14 @@ export abstract class CommunityModerationUseCaseBase extends PostUseCaseBase {
   }
 
   protected async decide(params: ReviewDecisionParams): Promise<Post> {
-    const { row, values, event, decision, target, actorUserId } = params
-    const updated = await this.dependencies.posts.update({ companyId: row.companyId, id: row.id, values })
-    if (!updated) throw new PostNotFoundError(row.id)
+    const { row, values, event, decision, target, actorUserId, expectedUpdatedAt } = params
+    const updated = await this.dependencies.posts.update({
+      companyId: row.companyId,
+      id: row.id,
+      values,
+      expected: { status: row.status, updatedAt: expectedUpdatedAt ? new Date(expectedUpdatedAt) : row.updatedAt },
+    })
+    if (!updated) throw new PostStateChangedError(row.id)
     const post = toPost(updated, this.now())
     await notifyPostChanged(this.dependencies, event, post)
     await notifyCommunityPostReviewed(this.dependencies, {

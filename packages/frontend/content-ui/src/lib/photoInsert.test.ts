@@ -12,6 +12,7 @@ import {
   didEncodeAs,
   extensionForMime,
   REDUCTION_ATTEMPTS,
+  paintFrame,
   ReduceImageError,
   reduceWithLadder,
 } from './reduceImage'
@@ -19,16 +20,16 @@ import { runWithConcurrency } from './runWithConcurrency'
 
 describe('computeTargetSize', () => {
   it('reduz o lado maior mantendo a proporção', () => {
-    expect(computeTargetSize(4000, 3000, 1600)).toEqual({ width: 1600, height: 1200 })
-    expect(computeTargetSize(3000, 4000, 1600)).toEqual({ width: 1200, height: 1600 })
+    expect(computeTargetSize({ width: 4000, height: 3000, maxSide: 1600 })).toEqual({ width: 1600, height: 1200 })
+    expect(computeTargetSize({ width: 3000, height: 4000, maxSide: 1600 })).toEqual({ width: 1200, height: 1600 })
   })
 
   it('nunca amplia', () => {
-    expect(computeTargetSize(800, 600, 1600)).toEqual({ width: 800, height: 600 })
+    expect(computeTargetSize({ width: 800, height: 600, maxSide: 1600 })).toEqual({ width: 800, height: 600 })
   })
 
   it('não gera lado zero em imagem muito esticada', () => {
-    expect(computeTargetSize(20000, 2, 1600).height).toBe(1)
+    expect(computeTargetSize({ width: 20000, height: 2, maxSide: 1600 }).height).toBe(1)
   })
 })
 
@@ -44,10 +45,13 @@ describe('reduceWithLadder', () => {
 
   it('para na primeira tentativa que cabe', async () => {
     const tried: number[] = []
-    const { blob, mime } = await reduceWithLadder(async ({ quality }, requested) => {
-      tried.push(quality)
-      return new Blob([new Uint8Array(quality > 0.65 ? 200 : 50)], { type: requested })
-    }, 100)
+    const { blob, mime } = await reduceWithLadder({
+      encode: async ({ attempt: { quality }, mime: requested }) => {
+        tried.push(quality)
+        return new Blob([new Uint8Array(quality > 0.65 ? 200 : 50)], { type: requested })
+      },
+      maxBytes: 100,
+    })
     expect(tried).toEqual([0.82, 0.7, 0.6])
     expect(blob.size).toBe(50)
     expect(mime).toBe('image/webp')
@@ -55,40 +59,71 @@ describe('reduceWithLadder', () => {
 
   it('cai para JPEG quando o navegador devolve PNG no lugar do webp', async () => {
     const requests: string[] = []
-    const { mime } = await reduceWithLadder(async (_attempt, requested) => {
-      requests.push(requested)
-      return new Blob([new Uint8Array(10)], { type: requested === 'image/webp' ? 'image/png' : requested })
+    const { mime } = await reduceWithLadder({
+      encode: async ({ mime: requested }) => {
+        requests.push(requested)
+        return new Blob([new Uint8Array(10)], { type: requested === 'image/webp' ? 'image/png' : requested })
+      },
     })
     expect(requests).toEqual(['image/webp', 'image/jpeg'])
     expect(mime).toBe('image/jpeg')
   })
 
   it('tenta JPEG também quando o webp não cabe', async () => {
-    const { mime } = await reduceWithLadder(
-      async (_attempt, requested) =>
+    const { mime } = await reduceWithLadder({
+      encode: async ({ mime: requested }) =>
         new Blob([new Uint8Array(requested === 'image/webp' ? 200 : 50)], { type: requested }),
-      100,
-    )
+      maxBytes: 100,
+    })
     expect(mime).toBe('image/jpeg')
   })
 
   it('falha com tooLarge quando nada cabe', async () => {
-    const attempt = reduceWithLadder(async (_a, requested) => new Blob([new Uint8Array(200)], { type: requested }), 100)
+    const attempt = reduceWithLadder({
+      encode: async ({ mime: requested }) => new Blob([new Uint8Array(200)], { type: requested }),
+      maxBytes: 100,
+    })
     await expect(attempt).rejects.toMatchObject({ code: 'tooLarge' })
     await expect(attempt).rejects.toBeInstanceOf(ReduceImageError)
   })
 
   it('falha com unsupported quando o navegador não codifica nenhum dos dois', async () => {
-    const attempt = reduceWithLadder(async () => new Blob([new Uint8Array(10)], { type: 'image/png' }))
+    const attempt = reduceWithLadder({ encode: async () => new Blob([new Uint8Array(10)], { type: 'image/png' }) })
     await expect(attempt).rejects.toMatchObject({ code: 'unsupported' })
   })
 
   it('decide tipo e extensão do arquivo sem o nome original', () => {
-    expect(buildReducedFileName('abc')).toBe('abc.webp')
-    expect(buildReducedFileName('abc', 'image/jpeg')).toBe('abc.jpg')
+    expect(buildReducedFileName({ identifier: 'abc' })).toBe('abc.webp')
+    expect(buildReducedFileName({ identifier: 'abc', mime: 'image/jpeg' })).toBe('abc.jpg')
     expect(extensionForMime('image/jpeg')).toBe('jpg')
-    expect(didEncodeAs(new Blob([], { type: 'image/png' }), 'image/webp')).toBe(false)
-    expect(didEncodeAs(new Blob([], { type: 'image/webp' }), 'image/webp')).toBe(true)
+    expect(didEncodeAs({ blob: new Blob([], { type: 'image/png' }), requested: 'image/webp' })).toBe(false)
+    expect(didEncodeAs({ blob: new Blob([], { type: 'image/webp' }), requested: 'image/webp' })).toBe(true)
+  })
+})
+
+describe('paintFrame', () => {
+  const bitmap = {} as ImageBitmap
+  const record = () => {
+    const calls: string[] = []
+    const context = {
+      fillStyle: '' as unknown,
+      fillRect: () => void calls.push(`fill:${String(context.fillStyle)}`),
+      drawImage: () => void calls.push('draw'),
+    }
+    return { calls, context }
+  }
+  const frame = { width: 10, height: 10, quality: 0.8 }
+
+  it('JPEG: pinta o fundo de branco antes de desenhar, senão o alfa vira preto', () => {
+    const { calls, context } = record()
+    paintFrame({ context, bitmap, target: { ...frame, mime: 'image/jpeg' } })
+    expect(calls).toEqual(['fill:#ffffff', 'draw'])
+  })
+
+  it('WebP: só desenha, preservando a transparência', () => {
+    const { calls, context } = record()
+    paintFrame({ context, bitmap, target: { ...frame, mime: 'image/webp' } })
+    expect(calls).toEqual(['draw'])
   })
 })
 

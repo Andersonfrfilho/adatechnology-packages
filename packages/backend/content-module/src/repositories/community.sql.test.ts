@@ -85,6 +85,75 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
     expect(post.status).toBe('draft')
   })
 
+  it('12 uploads em paralelo da mesma conta gravam exatamente o teto de 24 h (limite × fotos por post)', async () => {
+    const raceCompany = randomUUID()
+    const module = createContentModule({
+      db,
+      providers: {
+        imageStorage: { upload: async ({ key }) => ({ key, url: `https://cdn.test/${key}` }) },
+        communityAuthor: { resolveAuthor: async () => undefined, checkEligibility: async () => ({ eligible: true }) },
+      },
+    })
+    await module.useCases.updateContentSettings!.execute({
+      companyId: raceCompany,
+      input: { communityModeration: 'before', communityDailyLimit: 2, maxImagesPerPost: 2 },
+    })
+    const author = { companyId: raceCompany, accountId: 'account-photos', defaultDisplayName: 'Maria S.' }
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () =>
+        module.useCases.uploadCommunityImage!.execute({
+          author,
+          bytes: new Uint8Array([1, 2, 3]),
+          mimeType: 'image/png',
+        }),
+      ),
+    )
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(4)
+    const [counted] = await db.execute<{ total: number }>(
+      sql`select count(*)::int as total from content.community_images where company_id = ${raceCompany}`,
+    )
+    expect(counted?.total).toBe(4)
+    await db.execute(sql`delete from content.community_images where company_id = ${raceCompany}`)
+    await db.delete(contentSettings).where(eq(contentSettings.companyId, raceCompany))
+  })
+
+  it('aprovar com updatedAt velho é 409 no banco (escrita condicional); arquivado sai da fila e da contagem', async () => {
+    const guardCompany = randomUUID()
+    const module = createContentModule({
+      db,
+      providers: {
+        communityAuthor: { resolveAuthor: async () => undefined, checkEligibility: async () => ({ eligible: true }) },
+      },
+    })
+    const { useCases } = module
+    const author = { companyId: guardCompany, accountId: 'account-guard', defaultDisplayName: 'Ana M.' }
+    const staff = { companyId: guardCompany, actorUserId: 'staff-1' }
+    const draft = await useCases.createCommunityPost!.execute({ author, input: { title: 'Guarda', body: 'texto bom' } })
+    const sent = await useCases.submitCommunityPost!.execute({ author, id: draft.id, termsAccepted: true })
+    await useCases.updateOwnCommunityPost!.execute({ author, id: draft.id, input: { body: 'texto trocado' } })
+
+    await expect(
+      useCases.approveCommunityPost!.execute({ ...staff, id: draft.id, expectedUpdatedAt: sent.updatedAt }),
+    ).rejects.toMatchObject({ statusCode: 409, code: CONTENT_ERROR_CODES.POST_STATE_CHANGED })
+    expect((await useCases.countPosts.execute({ companyId: guardCompany })).pendingReview).toBe(1)
+
+    const fresh = await useCases.getOwnCommunityPost!.execute({ author, id: draft.id })
+    await useCases.approveCommunityPost!.execute({ ...staff, id: draft.id, expectedUpdatedAt: fresh.updatedAt })
+    await useCases.updateOwnCommunityPost!.execute({ author, id: draft.id, input: { body: 'edição pendente' } })
+    await useCases.archivePost.execute({ ...staff, id: draft.id })
+
+    const queue = await useCases.listPosts.execute({
+      companyId: guardCompany,
+      status: 'pending_review',
+      origin: 'community',
+    })
+    expect(queue.data).toHaveLength(0)
+    expect((await useCases.countPosts.execute({ companyId: guardCompany })).pendingReview).toBe(0)
+    await db.delete(posts).where(eq(posts.companyId, guardCompany))
+  })
+
   describe('moderação, configuração e denúncias', () => {
     const staff = { companyId, actorUserId: 'staff-1' }
     const moderationAuthor = { companyId, accountId: 'account-moderation', defaultDisplayName: 'Ana M.' }

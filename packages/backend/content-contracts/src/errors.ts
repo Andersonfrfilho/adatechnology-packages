@@ -38,6 +38,8 @@ export const CONTENT_ERROR_CODES = {
   COMMUNITY_TOO_MANY_IMAGES: 'CONTENT_COMMUNITY_TOO_MANY_IMAGES',
   COMMUNITY_IMAGE_NOT_ALLOWED: 'CONTENT_COMMUNITY_IMAGE_NOT_ALLOWED',
   INVALID_TRANSITION: 'CONTENT_INVALID_TRANSITION',
+  POST_STATE_CHANGED: 'CONTENT_POST_STATE_CHANGED',
+  ACTOR_REQUIRED: 'CONTENT_ACTOR_REQUIRED',
   COMMUNITY_POST_READ_ONLY: 'CONTENT_COMMUNITY_POST_READ_ONLY',
   REPORT_NOT_FOUND: 'CONTENT_REPORT_NOT_FOUND',
 } as const
@@ -182,6 +184,25 @@ export class InvalidPostTransitionError extends ContentError {
       from,
       action,
     })
+  }
+}
+
+/** Moderar post da comunidade grava quem decidiu: credencial de máquina (sem usuário) não decide. */
+export class ActorRequiredError extends ContentError {
+  constructor() {
+    super('Esta ação exige um usuário da equipe.', 403, CONTENT_ERROR_CODES.ACTOR_REQUIRED)
+  }
+}
+
+/** Outra requisição mexeu no post entre a leitura e a gravação: quem decidiu viu um texto que já não é o atual. */
+export class PostStateChangedError extends ContentError {
+  constructor(public readonly postId: string) {
+    super(
+      'O post mudou desde que você o abriu. Recarregue e confira antes de decidir.',
+      409,
+      CONTENT_ERROR_CODES.POST_STATE_CHANGED,
+      { postId },
+    )
   }
 }
 

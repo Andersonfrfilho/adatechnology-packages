@@ -5,7 +5,10 @@
 import { describe, expect, it } from 'bun:test'
 
 import {
+  approvePostSchema,
+  bulkModerationSchema,
   communityDisplayNameSchema,
+  rejectPostSchema,
   listPostsQuerySchema,
   listPublishedPostsQuerySchema,
   submitCommunityPostSchema,
@@ -38,5 +41,27 @@ describe('submitCommunityPostSchema', () => {
   it('exige o booleano e recusa campo extra', () => {
     expect(submitCommunityPostSchema.safeParse({}).success).toBe(false)
     expect(submitCommunityPostSchema.safeParse({ termsAccepted: true, status: 'published' }).success).toBe(false)
+  })
+})
+
+describe('expectedUpdatedAt na moderação', () => {
+  const stamp = '2026-12-02T10:00:00.000Z'
+  const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
+
+  it('aprovar aceita corpo vazio ou só com o instante lido; recusa data inválida e campo estranho', () => {
+    expect(approvePostSchema.parse({})).toEqual({})
+    expect(approvePostSchema.parse({ expectedUpdatedAt: stamp }).expectedUpdatedAt).toBe(stamp)
+    expect(approvePostSchema.safeParse({ expectedUpdatedAt: 'ontem' }).success).toBe(false)
+    expect(approvePostSchema.safeParse({ status: 'published' }).success).toBe(false)
+  })
+
+  it('recusar e o lote carregam o instante de forma opcional (cliente antigo continua valendo)', () => {
+    expect(rejectPostSchema.parse({ note: 'ajuste' }).expectedUpdatedAt).toBeUndefined()
+    expect(rejectPostSchema.parse({ note: 'ajuste', expectedUpdatedAt: stamp }).expectedUpdatedAt).toBe(stamp)
+    expect(bulkModerationSchema.parse({ action: 'approve', ids: [id] }).expectedUpdatedAt).toBeUndefined()
+    expect(
+      bulkModerationSchema.parse({ action: 'approve', ids: [id], expectedUpdatedAt: { [id]: stamp } })
+        .expectedUpdatedAt,
+    ).toEqual({ [id]: stamp })
   })
 })

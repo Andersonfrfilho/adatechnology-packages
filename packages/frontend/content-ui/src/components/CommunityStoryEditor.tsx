@@ -8,6 +8,7 @@ import { useCommunityStoryEditor } from '../hooks/useCommunityStoryEditor'
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard'
 import { getCommunityPostView } from '../lib/communityStatus'
 import { useContentText } from '../providers/ContentProvider'
+import { CommunityPublicNotice } from './CommunityPublicNotice'
 import { CommunityTermsConfirmation } from './CommunityTermsConfirmation'
 import { StoryBodyField } from './StoryBodyField'
 import { StoryEditorActions } from './StoryEditorActions'
@@ -39,7 +40,8 @@ export function CommunityStoryEditor({ postId, onChanged, onClose }: CommunitySt
     )
   }
 
-  const reviewNote = post ? getCommunityPostView(post).reviewNote : null
+  const view = post ? getCommunityPostView(post) : undefined
+  const reviewNote = view?.reviewNote ?? (view?.revision?.state === 'rejected' ? view.revision.note : null)
   return (
     <form
       className="adc-root adc-editor adc-story-editor"
@@ -49,6 +51,7 @@ export function CommunityStoryEditor({ postId, onChanged, onClose }: CommunitySt
       }}
     >
       <StoryEditorHeader editor={editor} onLeave={() => confirmLeave() && onClose()} />
+      <CommunityPublicNotice moderation={editor.moderation} />
       {reviewNote && <p className="adc-story__note">{format('communityReviewNote', { note: reviewNote })}</p>}
       <StoryTextFields editor={editor} />
       <StoryBodyField editor={editor} />

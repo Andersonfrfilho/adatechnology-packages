@@ -1575,6 +1575,16 @@
   margin-top: var(--adc-space);
 }
 
+.adc-story__public-notice {
+  margin: 0;
+  padding: calc(var(--adc-space) * 2) calc(var(--adc-space) * 3);
+  border-left: 3px solid var(--adc-color-accent);
+  background: var(--adc-color-accent-soft);
+  color: var(--adc-color-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 .adc-story__note {
   margin: 0;
   padding: calc(var(--adc-space) * 2) calc(var(--adc-space) * 3);

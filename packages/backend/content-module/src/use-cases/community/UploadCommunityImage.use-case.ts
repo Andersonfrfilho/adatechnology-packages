@@ -19,7 +19,9 @@ export class UploadCommunityImageUseCase extends CommunityUseCaseBase {
   async execute(params: UploadCommunityImageParams): Promise<UploadCommunityImageResult> {
     const { author } = params
     const now = this.now()
-    await this.assertUnderDailyCap({ author, now })
+    const cap = await this.dailyCap(author.companyId)
+    // Recusa barata antes de gravar o arquivo; a checagem que vale sob concorrência é a do registro, abaixo.
+    await this.assertUnderDailyCap({ author, now, cap })
 
     const uploaded = await this.uploadImage.execute({
       companyId: author.companyId,
@@ -27,23 +29,29 @@ export class UploadCommunityImageUseCase extends CommunityUseCaseBase {
       mimeType: params.mimeType,
       keyPrefix: COMMUNITY_IMAGE_KEY_PREFIX,
     })
-    await this.dependencies.community.recordImage({
+    const outcome = await this.dependencies.community.recordImageWithDailyCap({
       companyId: author.companyId,
       accountId: author.accountId,
       storageKey: uploaded.key,
       url: uploaded.url,
       createdAt: now,
+      cap,
     })
+    if (outcome.isLimited) throw this.limitError(cap, outcome.freesUpAt, now)
     return uploaded
+  }
+
+  private async dailyCap(companyId: string): Promise<number> {
+    const settings = await this.getSettings(companyId)
+    return settings.communityDailyLimit * settings.maxImagesPerPost
   }
 
   private async assertUnderDailyCap(params: {
     readonly author: UploadCommunityImageParams['author']
     readonly now: Date
+    readonly cap: number
   }): Promise<void> {
-    const { author, now } = params
-    const settings = await this.getSettings(author.companyId)
-    const cap = settings.communityDailyLimit * settings.maxImagesPerPost
+    const { author, now, cap } = params
     const recent = await this.dependencies.community.listRecentImageDates({
       companyId: author.companyId,
       accountId: author.accountId,
@@ -51,7 +59,11 @@ export class UploadCommunityImageUseCase extends CommunityUseCaseBase {
     })
     const blocking = recent[recent.length - cap]
     if (recent.length < cap || !blocking) return
-    const seconds = Math.ceil((blocking.getTime() + COMMUNITY_WINDOW_MS - now.getTime()) / 1000)
-    throw new CommunityDailyLimitError(cap, Math.max(1, seconds))
+    throw this.limitError(cap, new Date(blocking.getTime() + COMMUNITY_WINDOW_MS), now)
+  }
+
+  private limitError(cap: number, freesUpAt: Date, now: Date): CommunityDailyLimitError {
+    const seconds = Math.ceil((freesUpAt.getTime() - now.getTime()) / 1000)
+    return new CommunityDailyLimitError(cap, Math.max(1, seconds))
   }
 }

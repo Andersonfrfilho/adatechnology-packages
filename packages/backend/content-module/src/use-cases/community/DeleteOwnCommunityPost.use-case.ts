@@ -27,10 +27,10 @@ const ANONYMIZED_VALUES: Partial<NewPostRow> = {
 
 export class DeleteOwnCommunityPostUseCase extends CommunityUseCaseBase {
   async execute(params: DeleteOwnCommunityPostParams): Promise<void> {
-    await this.findOwned(params.author, params.id)
+    const row = await this.findOwned(params.author, params.id)
     await this.persist({
       author: params.author,
-      id: params.id,
+      row,
       values: ANONYMIZED_VALUES,
       event: POST_EVENT.ARCHIVED,
     })

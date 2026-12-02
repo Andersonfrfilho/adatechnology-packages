@@ -7,9 +7,11 @@
 
 import {
   createHeadingIdGenerator,
+  COMMUNITY_LINK_REL,
   DEFAULT_LINK_REL,
   inlineToPlainText,
   isAbsoluteHttpUrl,
+  isProtocolRelativeUrl,
   parseMarkdown,
   resolveHeadingLevel,
   type MarkdownBlock,
@@ -26,27 +28,42 @@ export type MarkdownContentProps = {
   /** Com 1, `#` vira `<h2>` — a página do post já tem o `<h1>`. */
   readonly headingLevelOffset?: number
   readonly className?: string
+  /** Padrão `noopener noreferrer`. Texto de hóspede usa `COMMUNITY_LINK_REL`. */
+  readonly linkRel?: string
+  /** Texto de hóspede: link `//host` vira texto puro (só http, https, mailto, tel e caminho relativo valem). */
+  readonly shouldBlockProtocolRelativeLinks?: boolean
 }
 
-type RenderContext = {
+/** Tudo o que muda quando o texto é de um hóspede: espalhe em `MarkdownContent`. */
+export const COMMUNITY_MARKDOWN_PROPS = {
+  linkRel: COMMUNITY_LINK_REL,
+  shouldBlockProtocolRelativeLinks: true,
+} as const
+
+type LinkContext = {
+  readonly linkRel: string
+  readonly shouldBlockProtocolRelativeLinks: boolean
+}
+
+type RenderContext = LinkContext & {
   readonly offset: number
   readonly nextHeadingId: (text: string) => string
   readonly nextImageIndex: () => number
   readonly imageCount: number
-  readonly onOpenImage: (index: number) => void
+  readonly onOpenImage: (index: number, trigger: HTMLElement) => void
 }
 
-function renderInline(nodes: readonly MarkdownInline[]): ReactNode[] {
+function renderInline(nodes: readonly MarkdownInline[], context: LinkContext): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.type) {
       case 'text':
         return node.value
       case 'strong':
-        return <strong key={index}>{renderInline(node.children)}</strong>
+        return <strong key={index}>{renderInline(node.children, context)}</strong>
       case 'emphasis':
-        return <em key={index}>{renderInline(node.children)}</em>
+        return <em key={index}>{renderInline(node.children, context)}</em>
       case 'strikethrough':
-        return <del key={index}>{renderInline(node.children)}</del>
+        return <del key={index}>{renderInline(node.children, context)}</del>
       case 'inlineCode':
         return <code key={index}>{node.value}</code>
       case 'break':
@@ -54,15 +71,18 @@ function renderInline(nodes: readonly MarkdownInline[]): ReactNode[] {
       case 'image':
         return <img key={index} src={node.src} alt={node.alt} title={node.title} loading="lazy" decoding="async" />
       case 'link':
+        if (context.shouldBlockProtocolRelativeLinks && isProtocolRelativeUrl(node.href)) {
+          return <span key={index}>{renderInline(node.children, context)}</span>
+        }
         return (
           <a
             key={index}
             href={node.href}
             title={node.title}
-            rel={DEFAULT_LINK_REL}
+            rel={context.linkRel}
             {...(isAbsoluteHttpUrl(node.href) ? { target: '_blank' } : {})}
           >
-            {renderInline(node.children)}
+            {renderInline(node.children, context)}
           </a>
         )
     }
@@ -75,15 +95,15 @@ function renderBlock(block: MarkdownBlock, key: number, context: RenderContext, 
       const Tag = `h${resolveHeadingLevel(block.level, context.offset)}` as const
       return (
         <Tag key={key} id={context.nextHeadingId(inlineToPlainText(block.children))}>
-          {renderInline(block.children)}
+          {renderInline(block.children, context)}
         </Tag>
       )
     }
     case 'paragraph':
       return tight ? (
-        <span key={key}>{renderInline(block.children)}</span>
+        <span key={key}>{renderInline(block.children, context)}</span>
       ) : (
-        <p key={key}>{renderInline(block.children)}</p>
+        <p key={key}>{renderInline(block.children, context)}</p>
       )
     case 'blockquote':
       return (
@@ -140,23 +160,36 @@ function renderBlock(block: MarkdownBlock, key: number, context: RenderContext, 
   }
 }
 
-export function MarkdownContent({ markdown, headingLevelOffset = 0, className }: MarkdownContentProps) {
+export function MarkdownContent({
+  markdown,
+  headingLevelOffset = 0,
+  className,
+  linkRel = DEFAULT_LINK_REL,
+  shouldBlockProtocolRelativeLinks = false,
+}: MarkdownContentProps) {
   const document = useMemo(() => parseMarkdown(markdown), [markdown])
   const images = useMemo(() => collectViewerImages(document), [document])
-  const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const [opened, setOpened] = useState<{ readonly index: number; readonly trigger: HTMLElement } | null>(null)
   let imageCursor = 0
   const context: RenderContext = {
+    linkRel,
+    shouldBlockProtocolRelativeLinks,
     offset: headingLevelOffset,
     nextHeadingId: createHeadingIdGenerator(),
     nextImageIndex: () => imageCursor++,
     imageCount: images.length,
-    onOpenImage: setOpenIndex,
+    onOpenImage: (index, trigger) => setOpened({ index, trigger }),
   }
   return (
     <div className={['adc-prose', className].filter(Boolean).join(' ')}>
       {document.children.map((block, index) => renderBlock(block, index, context))}
-      {openIndex !== null && (
-        <ImageLightbox images={images} initialIndex={openIndex} onClose={() => setOpenIndex(null)} />
+      {opened !== null && (
+        <ImageLightbox
+          images={images}
+          initialIndex={opened.index}
+          opener={opened.trigger}
+          onClose={() => setOpened(null)}
+        />
       )}
     </div>
   )

@@ -93,6 +93,8 @@ export class ListSitemapEntriesUseCase {
       now: this.dependencies.clock.now(),
       page: 1,
       pageSize: SITEMAP_LIMIT,
+      // O feed segue só com a equipe; o sitemap indexa também as histórias dos hóspedes.
+      origin: 'all',
     })
     return page.rows.map((row) => ({
       loc: buildPostUrl({

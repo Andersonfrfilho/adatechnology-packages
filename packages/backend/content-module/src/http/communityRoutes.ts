@@ -40,10 +40,11 @@ export function buildCommunityRoutes(module: ContentModule): ModuleRoute[] {
   const { resolveCommunityAuthor } = useCases
   if (!resolveCommunityAuthor) return []
 
-  const authenticated =
-    (handle: (context: RequestContext, author: CommunityAuthorContext) => Promise<HttpResult>) =>
-    async (context: RequestContext): Promise<HttpResult> =>
-      handle(context, await resolveCommunityAuthor.execute({ headers: context.headers }))
+  const authenticated: Authenticated = (handle) => async (context) =>
+    handle(context, await resolveCommunityAuthor.execute({ headers: context.headers }))
+  // Ler e excluir o que já é do autor não depende de ele ainda ser elegível.
+  const withSession: Authenticated = (handle) => async (context) =>
+    handle(context, await resolveCommunityAuthor.resolveSession({ headers: context.headers }))
 
   const routes: ModuleRoute[] = [
     {
@@ -53,7 +54,7 @@ export function buildCommunityRoutes(module: ContentModule): ModuleRoute[] {
       querySchema: listOwnQuerySchema,
       operationId: 'listOwnCommunityPosts',
       summary: `Posts do próprio hóspede, mais recentes primeiro; ${AUTHOR_NOTE}`,
-      handler: authenticated(async (context, author) => {
+      handler: withSession(async (context, author) => {
         const { page, pageSize } = context.query as unknown as z.output<typeof listOwnQuerySchema>
         const result = await useCases.listOwnCommunityPosts?.execute({
           author,
@@ -77,6 +78,16 @@ export function buildCommunityRoutes(module: ContentModule): ModuleRoute[] {
         ),
       ),
     },
+    {
+      ...SELF_SERVICE,
+      method: 'GET',
+      path: '/community/settings',
+      operationId: 'getCommunityGuestSettings',
+      summary: `Regras que o hóspede precisa saber antes de enviar (moderação, limite diário, fotos por post); ${AUTHOR_NOTE}`,
+      handler: withSession(async (_context, author) =>
+        noStoreJson(200, await useCases.getContentSettings?.execute({ companyId: author.companyId })),
+      ),
+    },
     // Antes de `/community/posts/:id`: `images` não pode ser lido como id.
     ...imageRoutes(module, authenticated),
     {
@@ -85,7 +96,7 @@ export function buildCommunityRoutes(module: ContentModule): ModuleRoute[] {
       path: '/community/posts/:id',
       operationId: 'getOwnCommunityPost',
       summary: `Lê um post do próprio hóspede (post alheio é 404); ${AUTHOR_NOTE}`,
-      handler: authenticated(async (context, author) =>
+      handler: withSession(async (context, author) =>
         noStoreJson(200, await useCases.getOwnCommunityPost?.execute({ author, id: context.params.id ?? '' })),
       ),
     },
@@ -113,7 +124,7 @@ export function buildCommunityRoutes(module: ContentModule): ModuleRoute[] {
       path: '/community/posts/:id',
       operationId: 'deleteOwnCommunityPost',
       summary: `Exclui o próprio post (anonimiza o publicado); ${AUTHOR_NOTE}`,
-      handler: authenticated(async (context, author) => {
+      handler: withSession(async (context, author) => {
         await useCases.deleteOwnCommunityPost?.execute({ author, id: context.params.id ?? '' })
         return { kind: 'empty', status: 204, headers: NO_STORE_HEADERS }
       }),

@@ -143,11 +143,13 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
     ...(community ? { community } : {}),
   }
 
+  const communityUseCases = buildCommunityUseCases(dependencies)
+
   return {
     useCases: {
       createPost: new CreatePostUseCase(dependencies),
       updatePost: new UpdatePostUseCase(dependencies),
-      archivePost: new ArchivePostUseCase(dependencies),
+      archivePost: new ArchivePostUseCase(dependencies, communityUseCases.archiveCommunityPost),
       publishPost: new PublishPostUseCase(dependencies),
       unpublishPost: new UnpublishPostUseCase(dependencies),
       getPost: new GetPostUseCase(dependencies),
@@ -170,7 +172,7 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
             uploadImage: new UploadImageUseCase(dependencies),
           }
         : {}),
-      ...buildCommunityUseCases(dependencies),
+      ...communityUseCases,
       ...(config.feed
         ? {
             buildFeed: new BuildFeedUseCase(dependencies, config.feed),

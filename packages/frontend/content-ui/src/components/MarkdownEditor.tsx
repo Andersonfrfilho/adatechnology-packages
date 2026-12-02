@@ -31,6 +31,7 @@ import {
   type TextSelection,
 } from '../lib/markdownFormat'
 import { insertPhotosBlock } from '../lib/photoMarkdown'
+import { remainingPhotoRoom } from '../lib/photoRoom'
 import type { ContentMessages } from '../locales'
 import { useContentText } from '../providers/ContentProvider'
 import { EmojiPicker } from './EmojiPicker'
@@ -202,7 +203,7 @@ export function MarkdownEditor({
       {panel === 'image' && onUploadImage && (
         <PhotoInsertDialog
           onUpload={onUploadImage}
-          {...(maxImages === undefined ? {} : { maxImages })}
+          {...(maxImages === undefined ? {} : { maxPhotos: remainingPhotoRoom({ maxImages, body: value }) })}
           onClose={closePanel}
           onInsert={(photos) => apply(insertPhotosBlock(saved, photos))}
         />

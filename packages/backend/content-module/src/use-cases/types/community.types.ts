@@ -71,6 +71,8 @@ export type ModerateCommunityPostParams = {
   readonly companyId: string
   readonly id: string
   readonly actorUserId: string
+  /** `updatedAt` (ISO) que a tela da equipe leu; mudou desde então = 409 em vez de decidir sobre texto não visto. */
+  readonly expectedUpdatedAt?: string | undefined
 }
 
 export type RejectCommunityPostParams = ModerateCommunityPostParams & { readonly input: RejectPostInput }

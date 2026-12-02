@@ -35,15 +35,19 @@ export class UpdateOwnCommunityPostUseCase extends CommunityUseCaseBase {
 
     const isPublished = row.status === POST_STATUS.PUBLISHED
     const isRevision = isPublished && settings.communityModeration === COMMUNITY_MODERATION.BEFORE
+    const openRevision = readPendingRevision(row)
     const values = isRevision ? this.revisionValues(row, input) : this.liveValues(row, input, sources)
-    const updated = await this.persist({ author, id, values, event: POST_EVENT.UPDATED })
+    const updated = await this.persist({ author, row, values, event: POST_EVENT.UPDATED })
 
-    if (isPublished) await this.notifyRevision({ row: updated, settings })
+    // Revisão que a equipe já tem na fila não gera um novo aviso a cada rascunho do autor.
+    const isAlreadyQueued = isRevision && openRevision?.state === COMMUNITY_REVISION_STATE.PENDING
+    if (isPublished && !isAlreadyQueued) await this.notifyRevision({ row: updated, settings })
     return toCommunityPost(updated)
   }
 
   private liveValues(row: PostRow, input: ParsedUpdate, sources: readonly string[] | undefined): Partial<NewPostRow> {
-    const values: Partial<NewPostRow> = {}
+    // Edição ao vivo vale como a versão final: uma revisão esquecida não pode ser aprovada por cima dela.
+    const values: Partial<NewPostRow> = readPendingRevision(row) ? { pendingRevision: null } : {}
     if (input.title !== undefined) values.title = input.title
     if (input.excerpt !== undefined) values.excerpt = input.excerpt || null
     if (input.displayName !== undefined) values.authorDisplayName = input.displayName
@@ -57,9 +61,8 @@ export class UpdateOwnCommunityPostUseCase extends CommunityUseCaseBase {
 
   /** O nome exibido não entra na revisão (o contrato dela não o carrega): trocar o nome de um post no ar passa pela equipe numa próxima fase. */
   private revisionValues(row: PostRow, input: ParsedUpdate): Partial<NewPostRow> {
-    const open = readPendingRevision(row)
-    const base: Pick<CommunityRevision, 'title' | 'excerpt' | 'body'> =
-      open?.state === COMMUNITY_REVISION_STATE.PENDING ? open : row
+    // A edição parte da revisão aberta (pendente ou recusada), não do texto no ar: senão o autor perderia o que já escreveu.
+    const base: Pick<CommunityRevision, 'title' | 'excerpt' | 'body'> = readPendingRevision(row) ?? row
     const now = this.now()
     const revision: CommunityRevision = {
       title: input.title ?? base.title,
@@ -68,7 +71,7 @@ export class UpdateOwnCommunityPostUseCase extends CommunityUseCaseBase {
       state: COMMUNITY_REVISION_STATE.PENDING,
       submittedAt: now.toISOString(),
     }
-    return { pendingRevision: revision, submittedAt: now }
+    return { pendingRevision: revision, submittedAt: now, reviewNote: null }
   }
 
   private async notifyRevision(params: { readonly row: PostRow; readonly settings: ContentSettings }): Promise<void> {

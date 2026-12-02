@@ -38,6 +38,8 @@ jobs:
 
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/ci_test
+      # Sem esta variável o teste de concorrência do limite diário (community.sql.test.ts) é pulado em silêncio.
+      CONTENT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/ci_test
 
     steps:
       - uses: actions/checkout@v4

@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 
 import { useAsyncResource } from '../hooks/useAsyncResource'
-import { getModerationActions } from '../lib/moderation'
+import { getModerationActions, isPostStateChanged } from '../lib/moderation'
 import { useContentAdminApi, useContentText } from '../providers/ContentProvider'
 import type { ContentAdminApi } from '../providers/types'
 import { AsyncGate } from './AsyncGate'
@@ -22,16 +22,29 @@ export type CommunityPostReviewProps = {
 }
 
 /** Os botões só aparecem para o que a porta do host oferece (`getModerationActions`). */
-async function decide(api: ContentAdminApi, postId: string, decision: ReviewDecision): Promise<void> {
-  if (decision.kind === 'approve') await api.approvePost?.(postId)
-  if (decision.kind === 'reject') await api.rejectPost?.({ id: postId, note: decision.note })
+async function decide(
+  api: ContentAdminApi,
+  postId: string,
+  decision: ReviewDecision,
+  expectedUpdatedAt: string | undefined,
+): Promise<void> {
+  if (decision.kind === 'approve') await api.approvePost?.(postId, expectedUpdatedAt)
+  if (decision.kind === 'reject') {
+    await api.rejectPost?.({ id: postId, note: decision.note, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) })
+  }
   if (decision.kind === 'unpublish') {
     await api.unpublishCommunityPost?.({ id: postId, ...(decision.note ? { note: decision.note } : {}) })
   }
   if (decision.kind === 'archive') await api.archivePost(postId)
 }
 
-function useReviewDecision(postId: string, onDone: () => void) {
+function useReviewDecision(params: {
+  readonly postId: string
+  /** O `updatedAt` com que a tela abriu: decidir sobre texto que já mudou é recusado pelo servidor. */
+  readonly loadedUpdatedAt: string | undefined
+  readonly onDone: () => void
+}) {
+  const { postId, loadedUpdatedAt, onDone } = params
   const api = useContentAdminApi()
   const { messages } = useContentText()
   const [isBusy, setIsBusy] = useState(false)
@@ -41,10 +54,10 @@ function useReviewDecision(postId: string, onDone: () => void) {
     setIsBusy(true)
     setError(undefined)
     try {
-      await decide(api, postId, decision)
+      await decide(api, postId, decision, loadedUpdatedAt)
       onDone()
-    } catch {
-      setError(messages.reviewActionError)
+    } catch (caught) {
+      setError(isPostStateChanged(caught) ? messages.reviewStateChanged : messages.reviewActionError)
     } finally {
       setIsBusy(false)
     }
@@ -57,9 +70,13 @@ export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPos
   const api = useContentAdminApi()
   const { messages } = useContentText()
   const post = useAsyncResource<Post>(() => api.getPost(postId), `review-${postId}`)
-  const { isBusy, error, handleDecide } = useReviewDecision(postId, () => {
-    post.reload()
-    onChanged?.()
+  const { isBusy, error, handleDecide } = useReviewDecision({
+    postId,
+    loadedUpdatedAt: post.data?.updatedAt,
+    onDone: () => {
+      post.reload()
+      onChanged?.()
+    },
   })
 
   return (

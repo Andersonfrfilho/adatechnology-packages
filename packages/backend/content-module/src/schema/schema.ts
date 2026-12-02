@@ -65,6 +65,8 @@ export const posts = contentSchema.table(
     authorReferenceMonth: varchar('author_reference_month', { length: 7 }),
     reviewNote: varchar('review_note', { length: 500 }),
     termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+    // Versão dos termos aceita no último envio (`ContentModuleConfig.termsVersion`); linhas antigas ficam nulas.
+    termsVersion: varchar('terms_version', { length: 32 }),
     // Ordem da fila de moderação.
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     // Edição de post publicado, à parte até a aprovação; forma validada por `communityRevisionSchema`.

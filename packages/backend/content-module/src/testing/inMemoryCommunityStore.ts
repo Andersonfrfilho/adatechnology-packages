@@ -85,8 +85,21 @@ export function createInMemoryCommunityStore(
         .map((image) => image.url)
     },
 
-    async recordImage(params) {
+    async recordImageWithDailyCap({ cap, ...params }) {
+      const since = new Date(params.createdAt.getTime() - COMMUNITY_WINDOW_MS)
+      const recent = images
+        .filter(
+          (image) =>
+            image.companyId === params.companyId && image.accountId === params.accountId && image.createdAt > since,
+        )
+        .map((image) => image.createdAt)
+        .sort((left, right) => left.getTime() - right.getTime())
+      const blocking = recent[recent.length - cap]
+      if (recent.length >= cap && blocking) {
+        return { isLimited: true, freesUpAt: new Date(blocking.getTime() + COMMUNITY_WINDOW_MS) }
+      }
       images.push({ ...params })
+      return { isLimited: false }
     },
 
     async listRecentImageDates({ companyId, accountId, since }) {
