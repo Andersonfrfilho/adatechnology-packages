@@ -1,0 +1,1 @@
+ALTER TABLE "content"."posts" ADD COLUMN "terms_version" varchar(32);

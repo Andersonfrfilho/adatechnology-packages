@@ -175,7 +175,8 @@ export function buildAdminRoutes(module: ContentModule): ModuleRoute[] {
       operationId: 'archivePost',
       summary: 'Arquiva o post: sai do site, conteúdo e slug continuam guardados',
       async handler(context) {
-        await useCases.archivePost.execute(reference(context))
+        const actorUserId = context.auth?.userId
+        await useCases.archivePost.execute({ ...reference(context), ...(actorUserId ? { actorUserId } : {}) })
         return { kind: 'empty', status: 204 }
       },
     },

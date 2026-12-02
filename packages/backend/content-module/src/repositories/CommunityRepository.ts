@@ -15,7 +15,12 @@ import {
 import type { ContentDatabase } from '../database.types'
 import { communityImages, contentSettings, postReports, posts, type PostReportRow } from '../schema/schema'
 import { COMMUNITY_WINDOW_MS } from '../shared/community.constant'
-import type { CommunityCreateOutcome, CommunityStorePort, PostPage } from '../use-cases/contentModule.types'
+import type {
+  CommunityCreateOutcome,
+  CommunityImageOutcome,
+  CommunityStorePort,
+  PostPage,
+} from '../use-cases/contentModule.types'
 
 function toModeration(value: string): CommunityModeration {
   return (COMMUNITY_MODERATIONS as readonly string[]).includes(value)
@@ -111,8 +116,33 @@ export class CommunityRepository implements CommunityStorePort {
     return rows.map((row) => row.url)
   }
 
-  async recordImage(params: Parameters<CommunityStorePort['recordImage']>[0]): Promise<void> {
-    await this.db.insert(communityImages).values(params)
+  async recordImageWithDailyCap(
+    params: Parameters<CommunityStorePort['recordImageWithDailyCap']>[0],
+  ): Promise<CommunityImageOutcome> {
+    const { cap, ...values } = params
+    const windowStart = new Date(values.createdAt.getTime() - COMMUNITY_WINDOW_MS)
+    // Chave própria (sufixo `:images`): não serializa o envio de foto com a criação de post da mesma conta.
+    const lockKey = `${values.companyId}:${values.accountId}:images`
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`)
+      const recent = await tx
+        .select({ createdAt: communityImages.createdAt })
+        .from(communityImages)
+        .where(
+          and(
+            eq(communityImages.companyId, values.companyId),
+            eq(communityImages.accountId, values.accountId),
+            gt(communityImages.createdAt, windowStart),
+          ),
+        )
+        .orderBy(asc(communityImages.createdAt))
+      const blocking = recent[recent.length - cap]
+      if (recent.length >= cap && blocking) {
+        return { isLimited: true as const, freesUpAt: new Date(blocking.createdAt.getTime() + COMMUNITY_WINDOW_MS) }
+      }
+      await tx.insert(communityImages).values(values)
+      return { isLimited: false as const }
+    })
   }
 
   async listRecentImageDates(

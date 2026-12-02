@@ -59,6 +59,8 @@ export {
   CommunityTooManyImagesError,
   CommunityImageNotAllowedError,
   InvalidPostTransitionError,
+  PostStateChangedError,
+  ActorRequiredError,
   CommunityPostReadOnlyError,
   ReportNotFoundError,
 } from './errors'
@@ -86,6 +88,7 @@ export {
   createCommunityPostSchema,
   updateCommunityPostSchema,
   submitCommunityPostSchema,
+  approvePostSchema,
   rejectPostSchema,
   unpublishCommunityPostSchema,
   bulkModerationSchema,
@@ -96,6 +99,7 @@ export {
   communityRevisionSchema,
 } from './schemas'
 export type {
+  ApprovePostInput,
   PostSortField,
   CreatePostInput,
   UpdatePostInput,

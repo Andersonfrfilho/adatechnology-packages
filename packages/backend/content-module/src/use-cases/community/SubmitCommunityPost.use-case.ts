@@ -12,7 +12,7 @@ import {
 } from '@adatechnology/content-contracts'
 
 import type { NewPostRow, PostRow } from '../../schema/schema'
-import { COMMUNITY_ACTION } from '../../shared/community.constant'
+import { COMMUNITY_ACTION, DEFAULT_TERMS_VERSION } from '../../shared/community.constant'
 import { notifyCommunityPostSubmitted } from '../../shared/notifyCommunityPostSubmitted'
 import { toCommunityPost } from '../../shared/toContract'
 import type { SubmitCommunityPostParams } from '../types/community.types'
@@ -33,9 +33,11 @@ export class SubmitCommunityPostUseCase extends CommunityUseCaseBase {
     const isPublishedNow =
       settings.communityModeration === COMMUNITY_MODERATION.AFTER && row.status === POST_STATUS.DRAFT
     const now = this.now()
+    const termsVersion = this.dependencies.config.termsVersion ?? DEFAULT_TERMS_VERSION
     const values: Partial<NewPostRow> = {
       status: isPublishedNow ? POST_STATUS.PUBLISHED : POST_STATUS.PENDING_REVIEW,
       termsAcceptedAt: now,
+      termsVersion,
       submittedAt: now,
       reviewNote: null,
       ...(isPublishedNow ? { publishedAt: now } : {}),
@@ -45,24 +47,27 @@ export class SubmitCommunityPostUseCase extends CommunityUseCaseBase {
     }
     const updated = await this.persist({
       author,
-      id,
+      row,
       values,
       event: isPublishedNow ? POST_EVENT.PUBLISHED : POST_EVENT.UPDATED,
     })
-    await this.notifySubmitted(updated, settings.communityModeration)
+    await this.notifySubmitted({ row: updated, moderation: settings.communityModeration, termsVersion })
     return toCommunityPost(updated)
   }
 
-  private notifySubmitted(
-    row: PostRow,
-    moderation: (typeof COMMUNITY_MODERATION)[keyof typeof COMMUNITY_MODERATION],
-  ): Promise<void> {
+  private notifySubmitted(params: {
+    readonly row: PostRow
+    readonly moderation: (typeof COMMUNITY_MODERATION)[keyof typeof COMMUNITY_MODERATION]
+    readonly termsVersion: string
+  }): Promise<void> {
+    const { row } = params
     return notifyCommunityPostSubmitted(this.dependencies, {
       companyId: row.companyId,
       postId: row.id,
       authorAccountId: row.authorAccountId ?? '',
       kind: 'new',
-      moderation,
+      moderation: params.moderation,
+      termsVersion: params.termsVersion,
     })
   }
 }

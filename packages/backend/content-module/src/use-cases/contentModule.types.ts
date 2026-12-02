@@ -48,6 +48,9 @@ export type PostPublicListQuery = {
   readonly origin?: PostOriginFilter
 }
 
+/** Estado em que o chamador leu o post: a escrita só vale se ele continua assim (0 linhas = mudou no meio). */
+export type PostExpectedState = { readonly status?: string; readonly updatedAt?: Date }
+
 /**
  * Porta de persistência dos use-cases. `PostRepository` é a implementação Drizzle; os testes usam
  * o dublê em memória de `testing/`. Toda operação recebe `companyId` — não existe leitura sem empresa.
@@ -84,10 +87,12 @@ export interface PostStorePort {
     readonly slug: string
     readonly now: Date
   }): Promise<PostRow | undefined>
+  /** Com `expected`, só grava se o post ainda tem esse estado; sem correspondência devolve `undefined`, como post ausente. */
   update(params: {
     readonly companyId: string
     readonly id: string
     readonly values: Partial<NewPostRow>
+    readonly expected?: PostExpectedState
   }): Promise<PostRow | undefined>
   listForAdmin(query: PostAdminListQuery): Promise<PostPage>
   listPublic(query: PostPublicListQuery): Promise<PostPage>
@@ -127,6 +132,9 @@ export interface RecurrenceStorePort {
 export type CommunityCreateOutcome =
   { readonly isLimited: false; readonly row: PostRow } | { readonly isLimited: true; readonly freesUpAt: Date }
 
+export type CommunityImageOutcome =
+  { readonly isLimited: false } | { readonly isLimited: true; readonly freesUpAt: Date }
+
 /**
  * Persistência da comunidade (posts do hóspede, fotos enviadas e configuração). O limite diário e o
  * insert acontecem na MESMA transação, sob trava por (empresa, conta): sem ela, requisições paralelas
@@ -155,13 +163,18 @@ export interface CommunityStorePort {
     readonly accountId: string
     readonly urls: readonly string[]
   }): Promise<readonly string[]>
-  recordImage(params: {
+  /**
+   * Registra a foto SE a conta ainda está abaixo de `cap` envios na janela de 24 h; a contagem e o insert
+   * acontecem na mesma transação, sob trava por (empresa, conta), como em `createWithDailyLimit`.
+   */
+  recordImageWithDailyCap(params: {
     readonly companyId: string
     readonly accountId: string
     readonly storageKey: string
     readonly url: string
     readonly createdAt: Date
-  }): Promise<void>
+    readonly cap: number
+  }): Promise<CommunityImageOutcome>
   /** Instantes dos envios da conta desde `since`, do mais antigo ao mais novo. */
   listRecentImageDates(params: {
     readonly companyId: string

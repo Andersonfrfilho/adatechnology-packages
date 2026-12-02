@@ -70,6 +70,12 @@ const VALID_BODIES: Record<string, string> = {
   updateOwnCommunityPost: JSON.stringify({ title: 'Novo' }),
   submitCommunityPost: JSON.stringify({ termsAccepted: true }),
 }
+const SESSION_ONLY_OPERATIONS = [
+  'listOwnCommunityPosts',
+  'getOwnCommunityPost',
+  'deleteOwnCommunityPost',
+  'getCommunityGuestSettings',
+]
 const bodyFor = (operationId: string): string => VALID_BODIES[operationId] ?? ''
 
 describe('rotas /community/*', () => {
@@ -81,14 +87,18 @@ describe('rotas /community/*', () => {
       const context = setup()
       context[mode]()
       const communityRoutes = context.routes.filter((route) => route.path.startsWith('/community/'))
-      expect(communityRoutes.length).toBe(7)
+      expect(communityRoutes.length).toBe(8)
       for (const route of communityRoutes) {
         const path = route.path.replace(':id', ID)
         const response = await context.call(path, {
           method: route.method,
           ...(route.method === 'POST' || route.method === 'PATCH' ? { body: bodyFor(route.operationId) } : {}),
         })
-        expect([route.operationId, response.status]).toEqual([route.operationId, mode === 'anonymous' ? 401 : 403])
+        // Ler, listar e excluir o que já é do autor só exige a sessão: quem perdeu a elegibilidade ainda o faz.
+        const isSessionOnly = SESSION_ONLY_OPERATIONS.includes(route.operationId)
+        const expected = mode === 'anonymous' ? 401 : isSessionOnly ? undefined : 403
+        if (expected) expect([route.operationId, response.status]).toEqual([route.operationId, expected])
+        else expect([route.operationId, response.status === 403]).toEqual([route.operationId, false])
       }
     }
   })
@@ -117,6 +127,14 @@ describe('rotas /community/*', () => {
     })
     expect([submitted.status, submitted.headers.get('cache-control')]).toEqual([200, NO_STORE])
     expect((await call(`/community/posts/${data.id}`, { method: 'DELETE' })).status).toBe(204)
+  })
+
+  it('/community/settings devolve as regras de moderação e limites ao hóspede, com no-store', async () => {
+    const { call } = setup()
+    const response = await call('/community/settings')
+    expect([response.status, response.headers.get('cache-control')]).toEqual([200, NO_STORE])
+    const { data } = await jsonOf<{ data: Record<string, unknown> }>(response)
+    expect(data).toMatchObject({ communityModeration: 'before', communityDailyLimit: 3, maxImagesPerPost: 12 })
   })
 
   it('/community/images sobe antes de /community/posts/:id e recusa tipo inválido', async () => {

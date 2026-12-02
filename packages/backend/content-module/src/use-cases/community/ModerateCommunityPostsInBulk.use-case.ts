@@ -47,13 +47,21 @@ export class ModerateCommunityPostsInBulkUseCase extends CommunityModerationUseC
   }
 
   async execute(params: ModerateCommunityPostsInBulkParams): Promise<BulkModerationResult> {
-    const { action, ids, note } = bulkModerationSchema.parse(params.input)
+    const { action, ids, note, expectedUpdatedAt } = bulkModerationSchema.parse(params.input)
     // Sem nota todos os ids falhariam igual: é erro do pedido, não de cada item.
     if (action === 'reject') rejectPostSchema.parse({ note })
     const uniqueIds = [...new Set(ids)]
     const settled = await Promise.allSettled(
       uniqueIds.map((id) =>
-        this.actions[action]({ companyId: params.companyId, id, actorUserId: params.actorUserId }, note),
+        this.actions[action](
+          {
+            companyId: params.companyId,
+            id,
+            actorUserId: params.actorUserId,
+            expectedUpdatedAt: expectedUpdatedAt?.[id],
+          },
+          note,
+        ),
       ),
     )
     const succeeded: string[] = []
