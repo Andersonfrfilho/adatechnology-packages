@@ -12,6 +12,7 @@ import type {
   Paginated,
   Post,
   PostCounts,
+  PostOrigin,
   PostSortField,
   PostStatus,
   PostSummary,
@@ -72,6 +73,14 @@ export type ListPublishedPostsParams = {
   readonly page?: number
   readonly pageSize?: number
   readonly tag?: string
+  /** Ausente: só posts da equipe (o padrão do servidor). */
+  readonly origin?: PostOrigin
+}
+
+export type ReportPostParams = {
+  readonly postId: string
+  /** 3 a 300 caracteres, já aparado. */
+  readonly reason: string
 }
 
 export type ContentPublicApi = {
@@ -80,6 +89,16 @@ export type ContentPublicApi = {
   getPublishedPost(slug: string): Promise<PublicPost | undefined>
   /** Ausente: a página de lista não mostra o filtro de tags. */
   listTags?(): Promise<readonly TagCount[]>
+  /**
+   * `true`: a lista mostra as abas "Da casa" e "Dos hóspedes". Ausente ou `false`: a página é
+   * exatamente a de só equipe. O host liga conforme a configuração do módulo de conteúdo.
+   */
+  isCommunityEnabled?: boolean
+  /**
+   * Ausente: sem o botão "Denunciar". Rejeita com erro que traga `statusCode` e/ou `code`
+   * (`ContentError`): 429 vira "muitas denúncias", `CONTENT_POST_NOT_FOUND` vira "indisponível".
+   */
+  reportPost?(params: ReportPostParams): Promise<void>
 }
 
 export type RenderLinkProps = {
@@ -89,6 +108,9 @@ export type RenderLinkProps = {
   readonly 'aria-current'?: 'page'
   readonly 'aria-label'?: string
   readonly rel?: string
+  /** Só as abas da lista pública; o `renderLink` do host precisa repassar ao elemento. */
+  readonly role?: 'tab'
+  readonly 'aria-selected'?: boolean
 }
 
 /** Troca o `<a>` pelo `Link` do roteador do host (Next, React Router…) sem o pacote conhecê-lo. */

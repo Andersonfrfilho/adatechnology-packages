@@ -66,3 +66,24 @@ export function serializeListUrlState(state: ListUrlState): string {
   if (state.order !== DEFAULT_LIST_STATE.order) params.set('order', state.order)
   return params.toString()
 }
+
+export type PublicOriginTab = 'casa' | 'hospedes'
+
+export const PUBLIC_ORIGIN_PARAM = 'origem'
+
+export function parsePublicOriginTab(search: string): PublicOriginTab {
+  return new URLSearchParams(search).get(PUBLIC_ORIGIN_PARAM) === 'hospedes' ? 'hospedes' : 'casa'
+}
+
+/** Query da lista pública: aba "casa" e página 1 ficam fora da URL. */
+export function serializePublicListState(state: {
+  readonly origin: PublicOriginTab
+  readonly page: number
+  readonly tag?: string
+}): string {
+  const params = new URLSearchParams()
+  if (state.origin !== 'casa') params.set(PUBLIC_ORIGIN_PARAM, state.origin)
+  if (state.tag) params.set('tag', state.tag)
+  if (state.page > 1) params.set('page', String(state.page))
+  return params.toString()
+}

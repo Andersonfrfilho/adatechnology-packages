@@ -6,6 +6,7 @@ import { formatTagLabel, type PublicPostSummary } from '@adatechnology/content-c
 
 import { formatPostDate } from '../lib/format'
 import { useContentText, useRenderLink } from '../providers/ContentProvider'
+import { CommunityByline } from './CommunityByline'
 
 export type PostCardProps = {
   readonly post: PublicPostSummary
@@ -39,6 +40,11 @@ export function PostCard({ post, href, headingLevel = 2 }: PostCardProps) {
           <span aria-hidden="true"> · </span>
           {format('readingTime', { minutes: post.readingTimeMinutes })}
         </p>
+        {post.communityAuthor && (
+          <p className="adc-meta">
+            <CommunityByline author={post.communityAuthor} />
+          </p>
+        )}
         {post.excerpt && <p className="adc-card-excerpt">{post.excerpt}</p>}
         {post.tags.length > 0 && (
           <ul className="adc-tag-list">

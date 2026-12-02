@@ -200,5 +200,22 @@
   "imagePosition": "Foto {n} de {total}",
   "imageCounter": "{n} / {total}",
   "imagePrevious": "Foto anterior",
-  "imageNext": "Próxima foto"
+  "imageNext": "Próxima foto",
+  "tabsOriginLabel": "Origem dos posts",
+  "tabOriginStaff": "Da casa",
+  "tabOriginCommunity": "Dos hóspedes",
+  "communityBadge": "Hóspede",
+  "byCommunityAuthor": "por {name}",
+  "stayMonth": "Estadia em {month}",
+  "reportButton": "Denunciar",
+  "reportDialogTitle": "Denunciar este post",
+  "reportReasonLabel": "Motivo da denúncia",
+  "reportReasonHint": "Conte em poucas palavras o que há de errado (3 a 300 caracteres).",
+  "reportCounter": "{count} de {max}",
+  "reportReasonInvalid": "Escreva entre 3 e 300 caracteres.",
+  "reportSubmit": "Enviar denúncia",
+  "reportSent": "Denúncia enviada. Obrigado.",
+  "reportTooMany": "Muitas denúncias em pouco tempo. Tente mais tarde.",
+  "reportNotFound": "Este post não está mais disponível.",
+  "reportError": "Não foi possível enviar a denúncia. Tente de novo."
 }

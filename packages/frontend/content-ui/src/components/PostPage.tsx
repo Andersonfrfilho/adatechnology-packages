@@ -9,7 +9,9 @@ import { useAsyncResource } from '../hooks/useAsyncResource'
 import { formatPostDate } from '../lib/format'
 import type { ShareNetwork } from '../lib/share'
 import { useContentPublicApi, useContentText, useRenderLink } from '../providers/ContentProvider'
+import { CommunityByline } from './CommunityByline'
 import { MarkdownContent } from './MarkdownContent'
+import { ReportPostControl } from './ReportPostControl'
 import { ShareButtons } from './ShareButtons'
 
 export type PostPageProps = {
@@ -64,6 +66,11 @@ export function PostPage({ slug, shareUrl, shareNetworks, getTagHref, onLoaded, 
             </>
           )}
         </p>
+        {post.communityAuthor && (
+          <p className="adc-meta">
+            <CommunityByline author={post.communityAuthor} />
+          </p>
+        )}
         {post.tags.length > 0 && (
           <ul className="adc-tag-list">
             {post.tags.map((tag) => (
@@ -83,6 +90,7 @@ export function PostPage({ slug, shareUrl, shareNetworks, getTagHref, onLoaded, 
       {url && shareNetworks?.length !== 0 && (
         <ShareButtons url={url} title={post.title} {...(shareNetworks ? { networks: shareNetworks } : {})} />
       )}
+      {post.origin === 'community' && <ReportPostControl postId={post.id} />}
     </article>
   )
 }

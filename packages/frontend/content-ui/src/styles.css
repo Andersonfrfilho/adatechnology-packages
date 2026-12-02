@@ -1487,3 +1487,42 @@
     flex-wrap: wrap;
   }
 }
+
+/* Abas de origem da lista pública e posts de hóspedes */
+.adc-origin-tabs {
+  display: flex;
+  gap: calc(var(--adc-space) * 2);
+  margin-bottom: calc(var(--adc-space) * 4);
+  border-bottom: 1px solid var(--adc-color-border);
+}
+
+.adc-origin-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 calc(var(--adc-space) * 3);
+  border-bottom: 2px solid transparent;
+  color: var(--adc-color-muted);
+  text-decoration: none;
+}
+
+.adc-origin-tab--active {
+  border-bottom-color: var(--adc-color-accent);
+  color: var(--adc-color-text);
+  font-weight: 600;
+}
+
+.adc-badge--community {
+  background: var(--adc-color-accent-soft);
+  color: var(--adc-color-accent);
+}
+
+.adc-report {
+  display: flex;
+  align-items: center;
+  margin-top: calc(var(--adc-space) * 6);
+}
+
+.adc-report .adc-button {
+  min-height: 2.75rem;
+}

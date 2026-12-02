@@ -20,6 +20,7 @@ export type {
   RenderLink,
   RenderLinkProps,
   RenderSelect,
+  ReportPostParams,
   SelectInputProps,
 } from './providers/types'
 
@@ -46,6 +47,10 @@ export { PostCard } from './components/PostCard'
 export type { PostCardProps } from './components/PostCard'
 export { PostListPage } from './components/PostListPage'
 export type { PostListPageProps } from './components/PostListPage'
+export { PublicOriginTabs } from './components/PublicOriginTabs'
+export type { PublicOriginTabsProps } from './components/PublicOriginTabs'
+export { ReportPostDialog } from './components/ReportPostDialog'
+export type { ReportPostDialogProps } from './components/ReportPostDialog'
 export { PostPage } from './components/PostPage'
 export type { PostPageProps } from './components/PostPage'
 export { ShareButtons } from './components/ShareButtons'
@@ -60,8 +65,14 @@ export { usePostEditor, COVER_MAX_BYTES, COVER_MIME_TYPES } from './hooks/usePos
 export type { PostEditorState, EditorFeedback, UploadImageResult } from './hooks/usePostEditor'
 export { usePostList } from './hooks/usePostList'
 export type { PostListFilters, PostListTab } from './hooks/usePostList'
-export { parseListUrlState, serializeListUrlState, PAGE_SIZE_OPTIONS } from './lib/listUrlState'
-export type { ListUrlState } from './lib/listUrlState'
+export {
+  parseListUrlState,
+  serializeListUrlState,
+  parsePublicOriginTab,
+  serializePublicListState,
+  PAGE_SIZE_OPTIONS,
+} from './lib/listUrlState'
+export type { ListUrlState, PublicOriginTab } from './lib/listUrlState'
 export { POST_LIST_TAB } from './hooks/usePostList'
 export { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
 export { useAsyncResource } from './hooks/useAsyncResource'

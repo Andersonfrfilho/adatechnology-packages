@@ -200,5 +200,22 @@
   "imagePosition": "Photo {n} of {total}",
   "imageCounter": "{n} / {total}",
   "imagePrevious": "Previous photo",
-  "imageNext": "Next photo"
+  "imageNext": "Next photo",
+  "tabsOriginLabel": "Post origin",
+  "tabOriginStaff": "From the house",
+  "tabOriginCommunity": "From guests",
+  "communityBadge": "Guest",
+  "byCommunityAuthor": "by {name}",
+  "stayMonth": "Stay in {month}",
+  "reportButton": "Report",
+  "reportDialogTitle": "Report this post",
+  "reportReasonLabel": "Reason for the report",
+  "reportReasonHint": "Briefly say what is wrong (3 to 300 characters).",
+  "reportCounter": "{count} of {max}",
+  "reportReasonInvalid": "Write between 3 and 300 characters.",
+  "reportSubmit": "Send report",
+  "reportSent": "Report sent. Thank you.",
+  "reportTooMany": "Too many reports in a short time. Try again later.",
+  "reportNotFound": "This post is no longer available.",
+  "reportError": "Could not send the report. Try again."
 }
