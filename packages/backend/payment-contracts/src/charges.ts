@@ -22,6 +22,8 @@ export const CHARGE_KIND = {
   PIX: 'pix',
   /** Link de pagamento do provedor (cartão de crédito/débito, e o que mais a conta aceitar). */
   PAYMENT_LINK: 'payment_link',
+  /** Boleto bancário: URL do PDF e linha digitável. */
+  BOLETO: 'boleto',
 } as const
 export type ChargeKind = (typeof CHARGE_KIND)[keyof typeof CHARGE_KIND]
 export const CHARGE_KIND_VALUES = Object.values(CHARGE_KIND) as [ChargeKind, ...ChargeKind[]]
@@ -29,6 +31,8 @@ export const CHARGE_KIND_VALUES = Object.values(CHARGE_KIND) as [ChargeKind, ...
 /** Estado da cobrança, na língua do trio. */
 export const CHARGE_STATUS = {
   PENDING: 'pending',
+  /** Cartão pré-autorizado: o limite está reservado e falta capturar (ou liberar). */
+  AUTHORIZED: 'authorized',
   APPROVED: 'approved',
   /** Recusada, cancelada ou expirada sem pagar. */
   FAILED: 'failed',
@@ -54,7 +58,18 @@ export type CreateChargeParams = {
   readonly expiresAt: Date
   /** URL pública que o provedor chama quando o estado muda. */
   readonly notificationUrl?: string | undefined
-  readonly payer?: { readonly email?: string | undefined; readonly name?: string | undefined } | undefined
+  /** Só no link de pagamento: máximo de parcelas que a pessoa pode escolher (1 = à vista). */
+  readonly maxInstallments?: number | undefined
+  readonly payer?: ChargePayer | undefined
+}
+
+export type ChargePayer = {
+  readonly email?: string | undefined
+  readonly name?: string | undefined
+  /** CPF ou CNPJ, só dígitos. Boleto e alguns provedores exigem. */
+  readonly document?: string | undefined
+  /** Pagador estrangeiro, sem CPF/CNPJ: o provedor decide se aceita sem documento. */
+  readonly isForeign?: boolean | undefined
 }
 
 export type Charge = {
@@ -75,7 +90,15 @@ export type Charge = {
     /** Página do provedor com o QR, para quem abre no celular. */
     readonly ticketUrl: string | null
   }
-  /** Só no link de pagamento. */
+  /** Só no boleto. */
+  readonly boleto?: {
+    /** PDF do boleto. */
+    readonly url: string | null
+    /** Linha digitável. */
+    readonly identificationField: string | null
+    readonly barCode: string | null
+  }
+  /** Só no link de pagamento (e na página da fatura, no boleto). */
   readonly paymentUrl?: string | undefined
   readonly paymentMethod: PaymentMethod | null
 }
@@ -114,17 +137,55 @@ export type ChargeRefund = {
   readonly createdAt: Date
 }
 
+export type PreAuthorizeParams = {
+  readonly amount: Money
+  readonly reference: string
+  readonly description: string
+  readonly idempotencyKey: string
+  /**
+   * Token do cartão emitido pelo provedor (tokenização no navegador ou no provedor). O número do
+   * cartão nunca passa por este contrato.
+   */
+  readonly cardToken: string
+  /** IP de quem compra (antifraude do provedor); nunca o do servidor. */
+  readonly payerIp: string
+  readonly payer?: ChargePayer | undefined
+  readonly notificationUrl?: string | undefined
+}
+
+export type CaptureChargeParams = {
+  /** Id da cobrança devolvido por `preAuthorize`. */
+  readonly id: string
+  /** Quanto capturar. Sem valor, captura tudo; provedor sem captura parcial recusa com erro permanente. */
+  readonly amount?: Money | undefined
+  readonly idempotencyKey: string
+}
+
 export interface ChargeProviderPort {
   /** Tipos de cobrança que este provedor gera. */
   readonly chargeKinds: readonly ChargeKind[]
   createCharge(params: CreateChargeParams): Promise<Charge>
-  /** Cancela uma cobrança Pix ainda pendente (o pedido foi cancelado antes de pagar). */
+  /**
+   * Cancela uma cobrança ainda pendente (o pedido foi cancelado antes de pagar). Numa cobrança
+   * pré-autorizada, cancelar libera o limite reservado.
+   */
   cancelCharge?(params: { readonly id: string }): Promise<void>
   /**
    * Devolve um pagamento aprovado, inteiro ou em parte. O estorno total também chega pelo webhook
    * (`payment_refunded`); o parcial, em geral, não muda o estado do pagamento e só existe nesta resposta.
    */
   refundCharge?(params: RefundChargeParams): Promise<ChargeRefund>
+  /** Reserva o valor no cartão (caução) sem cobrar. Devolve a cobrança com `status: 'authorized'`. */
+  preAuthorize?(params: PreAuthorizeParams): Promise<Charge>
+  /** Captura, inteira ou em parte, uma cobrança pré-autorizada. */
+  captureCharge?(params: CaptureChargeParams): Promise<Charge>
+}
+
+/** O provedor pré-autoriza e captura cartão (caução)? */
+export function supportsPreAuthorization(
+  provider: ChargeProviderPort,
+): provider is ChargeProviderPort & Required<Pick<ChargeProviderPort, 'preAuthorize' | 'captureCharge'>> {
+  return typeof provider.preAuthorize === 'function' && typeof provider.captureCharge === 'function'
 }
 
 /** O provedor devolve pagamento de cobrança avulsa? */

@@ -4,7 +4,13 @@
 
 import { describe, expect, test } from 'bun:test'
 
-import { REFUND_STATUS_VALUES, supportsRefunds } from './charges'
+import {
+  CHARGE_KIND_VALUES,
+  CHARGE_STATUS_VALUES,
+  REFUND_STATUS_VALUES,
+  supportsPreAuthorization,
+  supportsRefunds,
+} from './charges'
 import type { ChargeProviderPort } from './charges'
 
 const base: ChargeProviderPort = {
@@ -32,5 +38,24 @@ describe('supportsRefunds', () => {
 
   test('estados do estorno', () => {
     expect(REFUND_STATUS_VALUES).toEqual(['approved', 'pending', 'failed'])
+  })
+})
+
+describe('supportsPreAuthorization', () => {
+  const never = async (): Promise<never> => {
+    throw new Error('não usado')
+  }
+
+  test('exige pré-autorizar e capturar juntos', () => {
+    expect(supportsPreAuthorization(base)).toBe(false)
+    expect(supportsPreAuthorization({ ...base, preAuthorize: never })).toBe(false)
+    expect(supportsPreAuthorization({ ...base, preAuthorize: never, captureCharge: never })).toBe(true)
+  })
+})
+
+describe('vocabulário da cobrança', () => {
+  test('boleto e autorizada existem', () => {
+    expect(CHARGE_KIND_VALUES).toEqual(['pix', 'payment_link', 'boleto'])
+    expect(CHARGE_STATUS_VALUES).toContain('authorized')
   })
 })

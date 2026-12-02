@@ -13,6 +13,12 @@ export const PAYMENT_ERROR_CODE = {
   PURCHASE_NOT_CLAIMABLE: 'PAYMENT_PURCHASE_NOT_CLAIMABLE',
   FEATURE_REQUIRED: 'PAYMENT_FEATURE_REQUIRED',
   CONFIG_INVALID: 'PAYMENT_CONFIG_INVALID',
+  /** O provedor não respondeu a tempo ou falhou (rede, 429, 5xx) numa chamada segura de repetir. */
+  PROVIDER_UNAVAILABLE: 'PAYMENT_PROVIDER_UNAVAILABLE',
+  /** A chamada pode ter sido executada: o host confere o estado antes de repetir. */
+  OUTCOME_UNKNOWN: 'PAYMENT_OUTCOME_UNKNOWN',
+  /** Já existe cobrança com esta chave de idempotência, mas com outro valor ou tipo. */
+  CHARGE_CONFLICT: 'PAYMENT_CHARGE_CONFLICT',
 } as const
 
 export type PaymentErrorCode = (typeof PAYMENT_ERROR_CODE)[keyof typeof PAYMENT_ERROR_CODE]
@@ -35,6 +41,9 @@ const STATUS_BY_CODE: Readonly<Record<PaymentErrorCode, number>> = {
   [PAYMENT_ERROR_CODE.FEATURE_REQUIRED]: 402,
   // Composição errada do host: quem tem de ver é o log do boot.
   [PAYMENT_ERROR_CODE.CONFIG_INVALID]: 500,
+  [PAYMENT_ERROR_CODE.PROVIDER_UNAVAILABLE]: 503,
+  [PAYMENT_ERROR_CODE.OUTCOME_UNKNOWN]: 504,
+  [PAYMENT_ERROR_CODE.CHARGE_CONFLICT]: 409,
 }
 
 export class PaymentError extends Error {
@@ -112,4 +121,29 @@ export class PaymentConfigInvalidError extends PaymentError {
   constructor(reason: string) {
     super(`Configuração de pagamentos inválida: ${reason}`, PAYMENT_ERROR_CODE.CONFIG_INVALID)
   }
+}
+
+export class PaymentProviderUnavailableError extends PaymentError {
+  constructor(provider: string, reason: string) {
+    super(`Provedor ${provider} indisponível: ${reason}`, PAYMENT_ERROR_CODE.PROVIDER_UNAVAILABLE, { provider })
+  }
+}
+
+export class PaymentOutcomeUnknownError extends PaymentError {
+  constructor(provider: string, reason: string) {
+    super(`Não sei se o provedor ${provider} executou a operação: ${reason}`, PAYMENT_ERROR_CODE.OUTCOME_UNKNOWN, {
+      provider,
+    })
+  }
+}
+
+export class PaymentChargeConflictError extends PaymentError {
+  constructor(provider: string, reason: string) {
+    super(`Cobrança em conflito no provedor ${provider}: ${reason}`, PAYMENT_ERROR_CODE.CHARGE_CONFLICT, { provider })
+  }
+}
+
+/** Só `PROVIDER_UNAVAILABLE` é seguro de repetir às cegas; os demais pedem conferir o estado ou corrigir o pedido. */
+export function isTemporaryPaymentError(error: unknown): boolean {
+  return error instanceof PaymentError && error.code === PAYMENT_ERROR_CODE.PROVIDER_UNAVAILABLE
 }
