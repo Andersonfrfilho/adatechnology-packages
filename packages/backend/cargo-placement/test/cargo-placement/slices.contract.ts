@@ -5,7 +5,6 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   resolveCargoPlacement,
-  seatSearchProbe,
   type CargoPlacement,
   type PlacedBox,
   type PlacementBox,
@@ -464,8 +463,11 @@ describe('os limites do baú na carga dividida (spec 095)', () => {
    * lugar nunca saturava o limite e cada caixa pagava a varredura inteira do baú.
    */
   test('não varre o baú inteiro por caixa quando a sobra não tem lugar', () => {
-    seatSearchProbe.attempts = 0
+    let seatAttempts = 0
     const plan = resolveCargoPlacement({
+      onSeatAttempt: () => {
+        seatAttempts += 1
+      },
       bed: BED,
       boxes: Array.from({ length: 12 }, (_, stop) =>
         box({
@@ -480,8 +482,8 @@ describe('os limites do baú na carga dividida (spec 095)', () => {
     })
 
     expect(plan).not.toBeNull()
-    /** 900 caixas: ~1 tentativa por caixa; sem a memória de formato são ~18 mil (varredura inteira por caixa). */
-    expect(seatSearchProbe.attempts).toBeLessThan(1000)
+    /** Mede só o laço de assento por caixa (não os demais usos de `failedAt`): 900 caixas fazem ~318 tentativas; sem a memória de formato, ~18 mil. */
+    expect(seatAttempts).toBeLessThan(1000)
   })
 })
 

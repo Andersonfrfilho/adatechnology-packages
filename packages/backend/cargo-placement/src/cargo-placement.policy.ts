@@ -216,9 +216,6 @@ type Slot = {
  * o que não está: sem peso por eixo ela nunca diz que a carga pode sair, e sem `is_stackable` ela
  * empilha marcando o arranjo como presumido.
  */
-/** Conta as tentativas de assento da busca por caixa; existe para o contrato provar o custo sem relógio. */
-export const seatSearchProbe = { attempts: 0 }
-
 export function resolveCargoPlacement(input: Parameters<typeof placeCargo>[0]): CargoPlacement | null {
   const placement = placeCargo(input)
   if (placement === null) return null
@@ -366,6 +363,8 @@ function placeCargo(input: {
   readonly deadline?: number
   /** O relógio que decide se `deadline` venceu. Ausente é `Date.now` — injetável só para teste. */
   readonly now?: () => number
+  /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+  readonly onSeatAttempt?: () => void
   /**
    * Spec 148: o prazo **só das passadas finais** (por cima e reorganização) — a varredura não o recebe, e
    * por isso o mapa recomendado, e com ele a decisão de arranjo, não mudam. É o que a decisão passa ao
@@ -485,6 +484,7 @@ function placeCargoOnce(
         grid,
         loadingAccess: input.loadingAccess,
         ...(input.now === undefined ? {} : { now: input.now }),
+        ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
         payloadRatio: input.payloadRatio,
         securesCargo: input.securesCargo,
         enclosedBody: input.enclosedBody,
@@ -565,6 +565,7 @@ function placeCargoOnce(
       ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
       ...(input.finishingDeadline === undefined ? {} : { finishingDeadline: input.finishingDeadline }),
       ...(input.now === undefined ? {} : { now: input.now }),
+      ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
       ...(input.openLaneSides === undefined ? {} : { openSides: input.openLaneSides }),
       presumed,
       securesCargo: input.securesCargo === true,
@@ -608,6 +609,7 @@ function placeCargoOnce(
       capM,
       ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
       ...(input.now === undefined ? {} : { now: input.now }),
+      ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
       securesCargo: input.securesCargo === true,
       enclosedBody: input.enclosedBody === true,
       reachM,
@@ -722,6 +724,8 @@ function packUntilItFits(input: {
   /** Spec 145: repassado a `packSlice` — ver ali. */
   readonly deadline?: number
   readonly now?: () => number
+  /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+  readonly onSeatAttempt?: () => void
 }): {
   readonly boxes: readonly PlacedBox[]
   readonly lengthM: number
@@ -759,6 +763,7 @@ function packUntilItFits(input: {
       sliceLengthM: lengthM,
       ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
       ...(input.now === undefined ? {} : { now: input.now }),
+      ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
       ...(input.securesCargo === undefined ? {} : { securesCargo: input.securesCargo }),
       ...(input.enclosedBody === undefined ? {} : { enclosedBody: input.enclosedBody }),
       ...(input.reachM === undefined ? {} : { reachM: input.reachM }),
@@ -967,6 +972,8 @@ export function resolveStopArrangement(input: {
    */
   readonly deadline?: number
   readonly now?: () => number
+  /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+  readonly onSeatAttempt?: () => void
 }): StopArrangementDecision {
   if (input.bed === null) return { arrangement: 'depth', reason: 'noBed' }
   const bedInput = input.bed
@@ -1147,6 +1154,8 @@ function packSlice(input: {
   /** Spec 145: prazo de relógio (epoch ms) para a varredura desistir — ver o laço principal abaixo. */
   readonly deadline?: number
   readonly now?: () => number
+  /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+  readonly onSeatAttempt?: () => void
 }): {
   readonly boxes: readonly PlacedBox[]
   /** Spec 134: quanto o bloco pode andar sem soltar a escora da testeira — ver `createSupportMap`. */
@@ -1520,7 +1529,7 @@ function packSlice(input: {
       }
       while (input.wallBuilding !== true && guard < seatAttempts) {
         guard += 1
-        seatSearchProbe.attempts += 1
+        input.onSeatAttempt?.()
         if (cursor.yM + slot.widthM > rowFrontierM + 1e-9) {
           barrenLayers += 1
           if (barrenLayers >= 2) {
@@ -3357,6 +3366,8 @@ function gridOrDepth(
     /** Spec 148: só para as passadas finais do pacote em profundidade — ver `resolveStopArrangement`. */
     deadline?: number
     now?: () => number
+    /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+    onSeatAttempt?: () => void
   }>,
 ): StopArrangementDecision {
   const depth: StopArrangementDecision = { arrangement: 'depth', reason: input.reason }
@@ -3424,6 +3435,7 @@ function gridOrDepth(
       boxes: input.boxes,
       ...(input.deadline === undefined ? {} : { finishingDeadline: input.deadline }),
       ...(input.now === undefined ? {} : { now: input.now }),
+      ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
     }),
   )
 
@@ -3493,6 +3505,8 @@ function placeDeliveryBlock(input: {
   /** Spec 148: o prazo só das passadas finais — ver `placeCargo`. */
   readonly finishingDeadline?: number
   readonly now?: () => number
+  /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+  readonly onSeatAttempt?: () => void
 }): CargoPlacement {
   const rotated = {
     heightM: input.bed.heightM,
@@ -3555,6 +3569,7 @@ function placeDeliveryBlock(input: {
           securesCargo: input.securesCargo,
           ...(finishingDeadline === undefined ? {} : { deadline: finishingDeadline }),
           ...(input.now === undefined ? {} : { now: input.now }),
+          ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
         })
       : { boxes: [], headboardSlackM: Number.POSITIVE_INFINITY, rejected: best.complement.rejected }
   /**
@@ -3574,6 +3589,7 @@ function placeDeliveryBlock(input: {
           securesCargo: input.securesCargo,
           ...(finishingDeadline === undefined ? {} : { deadline: finishingDeadline }),
           ...(input.now === undefined ? {} : { now: input.now }),
+          ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
         })
       : null
   const hasMoved = reorganized !== null && reorganized.moved > 0
@@ -3635,6 +3651,7 @@ function packBlockOnce(
     ...(input.openSides === undefined ? {} : { openSides: input.openSides }),
     ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
     ...(input.now === undefined ? {} : { now: input.now }),
+    ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
     securesCargo: input.securesCargo,
     enclosedBody: input.enclosedBody,
     reachM: input.reachM,
@@ -3818,6 +3835,8 @@ export function placeOverEarlierDeliveries(input: {
   readonly securesCargo: boolean
   readonly deadline?: number
   readonly now?: () => number
+  /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+  readonly onSeatAttempt?: () => void
 }): {
   readonly boxes: readonly PlacedBox[]
   readonly headboardSlackM: number
@@ -4617,6 +4636,8 @@ function placeGrid(
     unplaced: readonly UnplacedBox[]
     deadline?: number
     now?: () => number
+    /** Chamado a cada tentativa de assento da busca por caixa; existe para o contrato medir custo sem relógio. */
+    onSeatAttempt?: () => void
   }>,
 ): CargoPlacement {
   const placed: PlacedBox[] = []
@@ -4647,6 +4668,7 @@ function placeGrid(
       ...(input.deliveryReachM === undefined ? {} : { deliveryReachM: input.deliveryReachM }),
       ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
       ...(input.now === undefined ? {} : { now: input.now }),
+      ...(input.onSeatAttempt === undefined ? {} : { onSeatAttempt: input.onSeatAttempt }),
     })
     if (lanePlacement === null) continue
     if (lanePlacement.source === 'estimated') estimated = true
