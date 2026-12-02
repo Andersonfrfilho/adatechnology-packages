@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { SQL } from 'bun'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/bun-sql'
 import { migrate } from 'drizzle-orm/bun-sql/migrator'
 import { CONTENT_ERROR_CODES } from '@adatechnology/content-contracts'
@@ -129,6 +129,10 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
       const live = await useCases.getPublishedPostBySlug.execute({ companyId, slug: approved.slug })
       expect(live.body).toBe('texto antigo')
       expect((await useCases.countPosts.execute({ companyId })).pendingReview).toBeGreaterThanOrEqual(1)
+      const [shape] = await db.execute<{ kind: string; state: string }>(
+        sql`select jsonb_typeof(pending_revision) as kind, pending_revision ->> 'state' as state from content.posts where id = ${draft.id}`,
+      )
+      expect(shape).toEqual({ kind: 'object', state: 'pending' })
 
       const merged = await useCases.approveCommunityPost!.execute({ ...staff, id: draft.id })
       expect(merged.pendingRevision).toBeNull()

@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -17,6 +18,15 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 import type { CommunityRevision } from '@adatechnology/content-contracts'
+
+// O driver bun-sql grava o `jsonb` do Drizzle como string JSON (escalar): `->>` e `@>` não enxergam as chaves.
+// Aqui o texto passa por `::text::jsonb` (o Bun recodifica string enviada a parâmetro jsonb) e a leitura aceita as duas formas (linhas antigas seguem escalar).
+const jsonbObject = <TObject extends object>(name: string) =>
+  customType<{ data: TObject; driverData: string | TObject }>({
+    dataType: () => 'jsonb',
+    toDriver: (value) => sql`${JSON.stringify(value)}::text::jsonb` as unknown as string,
+    fromDriver: (value) => (typeof value === 'string' ? (JSON.parse(value) as TObject) : value),
+  })(name)
 
 // Schema Postgres dedicado — o módulo nunca escreve no `public` do host.
 export const contentSchema = pgSchema('content')
@@ -58,7 +68,7 @@ export const posts = contentSchema.table(
     // Ordem da fila de moderação.
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     // Edição de post publicado, à parte até a aprovação; forma validada por `communityRevisionSchema`.
-    pendingRevision: jsonb('pending_revision').$type<CommunityRevision>(),
+    pendingRevision: jsonbObject<CommunityRevision>('pending_revision'),
   },
   (table) => [
     // Sem `where deleted_at`: excluir é arquivar, e o slug arquivado continua reservado — reusá-lo
