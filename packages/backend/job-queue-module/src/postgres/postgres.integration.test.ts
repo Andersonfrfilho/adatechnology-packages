@@ -416,9 +416,11 @@ describe.skipIf(!BASE_URL)('job-queue-module (Postgres real)', () => {
       const { queue } = build({})
       await queue.schedule(job({ idempotencyKey: 'check' }))
 
-      await expect(
-        bunClient.unsafe("UPDATE job_queue.jobs SET status = 'running', lease_until = NULL"),
-      ).rejects.toThrow()
+      // `expect(...).rejects` sobre erro do Bun.SQL trava o processo no Bun 1.3.14 (CPU a 100%, nunca encerra).
+      const failure = await bunClient
+        .unsafe("UPDATE job_queue.jobs SET status = 'running', lease_until = NULL")
+        .then(() => undefined, (error: unknown) => error)
+      expect(failure).toBeInstanceOf(Error)
     })
 
     it('heartbeat renova o lease enquanto o handler roda: outro worker não rouba job lento', async () => {
