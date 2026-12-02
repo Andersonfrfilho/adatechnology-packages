@@ -128,6 +128,40 @@ O corpo é renderizado do AST do `content-contracts` direto em elementos React �
 `dangerouslySetInnerHTML`**. Compartilhar usa só URLs das redes (nenhum script de terceiro), mais
 "Copiar link" e o Web Share nativo quando o navegador tem.
 
+## Posts dos hóspedes
+
+### "Minhas histórias" (área do hóspede)
+
+Porta própria, separada das do painel e do site: o host implementa `CommunityContentProvider` sobre
+`/community/posts` com a sessão do hóspede e injeta em `communityApi`.
+
+```tsx
+<ContentProvider communityApi={{ ...ports, defaultDisplayName: 'Maria S.' }}>
+  <CommunityStoriesPage />
+</ContentProvider>
+```
+
+- Porta: `listOwnPosts`, `getOwnPost`, `createPost`, `updatePost`, `submitPost({ id, termsAccepted })`,
+  `deletePost`, `uploadImage(file)`; opcionais `getLimits()` (`maxImagesPerPost`, `dailyLimit`) e `defaultDisplayName`.
+- "Enviar" só habilita com o aceite dos termos; a API também recusa (422). Erros por `code`
+  (`COMMUNITY_AUTHOR_NOT_ELIGIBLE`, `DAILY_LIMIT` com `retryAfterSeconds`, `TOO_MANY_IMAGES` com `max`…), lidos de
+  `error.code`/`statusCode` e de `error.publicDetails`. Esconder a aba para conta não elegível é do host.
+
+### Moderação no painel
+
+Métodos opcionais de `ContentAdminApi`; sem `approvePost` o painel é exatamente o de antes.
+
+| Método                                                                             | Liga                                                                            |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `approvePost`, `rejectPost({ id, note })`, `unpublishCommunityPost({ id, note? })` | filtro de origem, aba "Aguardando aprovação", revisão do post (somente leitura) |
+| `moderatePosts({ action, ids, note? })`                                            | lote com resumo por item ("3 aprovados, 1 falhou: motivo")                      |
+| `getSettings` / `updateSettings`                                                   | painel "Posts dos hóspedes" (modo, limite diário 1..50, fotos por post 1..30)   |
+| `listReports` / `resolveReport`                                                    | lista de denúncias (abertas/resolvidas)                                         |
+
+`listPosts` recebe `origin` (`all` por padrão nesta tela). Para o contador no menu do host:
+`usePendingReviewCount()` (ou `countPosts().pendingReview`). A aba "Aguardando aprovação" lista posts novos em
+análise; edições de posts já publicados aparecem com o selo "Edição pendente" em "Dos hóspedes".
+
 ## Tema
 
 Sem cor própria: sobrescreva as variáveis no escopo do host.

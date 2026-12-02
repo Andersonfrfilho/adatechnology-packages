@@ -21,6 +21,8 @@ export type PostListToolbarProps = {
   readonly hasFilters: boolean
   readonly onClear: () => void
   readonly onCreate: (() => void) | undefined
+  /** Filtros extras do host da tela (ex.: origem), depois da busca. */
+  readonly extraFilters?: ReactNode
 }
 
 export function PostListToolbar(props: PostListToolbarProps): ReactNode {
@@ -46,6 +48,7 @@ export function PostListToolbar(props: PostListToolbarProps): ReactNode {
             />
           </div>
         </div>
+        {props.extraFilters}
         {props.tags && props.tags.length > 0 && (
           <div className="adc-tag-toggles" role="group" aria-label={messages.filterTag}>
             {props.tags.slice(0, 12).map((entry) => (

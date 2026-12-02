@@ -1,0 +1,5 @@
+---
+'@adatechnology/content-ui': minor
+---
+
+Posts dos hóspedes, telas de autoria e moderação. Hóspede: `CommunityStoriesPage` ("Minhas histórias") sobre a nova porta `CommunityContentProvider` (`communityApi` no provider): lista com pílula de estado, nota de recusa e edição pendente/recusada, editor com nome exibido, fotos (`maxImages` do `getLimits`), aceite dos termos para enviar, exclusão com confirmação e erros por código (inelegível, limite diário com horas, fotos demais, foto não permitida, transição inválida). Painel: métodos opcionais em `ContentAdminApi` (`approvePost`, `rejectPost`, `unpublishCommunityPost`, `moderatePosts`, `getSettings`/`updateSettings`, `listReports`/`resolveReport`; `listPosts` aceita `origin`); sem eles o painel não muda. Com eles: filtro de origem, aba "Aguardando aprovação", linha com origem/autor/denúncias, revisão somente leitura com a versão no ar ao lado da edição proposta, lote com resumo por item, painel de configurações e lista de denúncias. `usePendingReviewCount()` para o menu do host.

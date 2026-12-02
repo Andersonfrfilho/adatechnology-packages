@@ -6,6 +6,11 @@
  */
 
 import type {
+  BulkModerationAction,
+  BulkModerationResult,
+  CommunityPost,
+  ContentSettings,
+  CreateCommunityPostInput,
   CreateFromTemplateInput,
   CreatePostInput,
   CreateRecurrenceInput,
@@ -13,6 +18,9 @@ import type {
   Post,
   PostCounts,
   PostOrigin,
+  PostOriginFilter,
+  PostReport,
+  ReportStatus,
   PostSortField,
   PostStatus,
   PostSummary,
@@ -23,6 +31,7 @@ import type {
   RepublishPostInput,
   SaveAsTemplateInput,
   TagCount,
+  UpdateCommunityPostInput,
   UpdatePostInput,
   UpdateRecurrenceInput,
 } from '@adatechnology/content-contracts'
@@ -39,6 +48,21 @@ export type ListPostsParams = {
   readonly order?: 'asc' | 'desc'
   /** `true`: só modelos. */
   readonly isTemplate?: boolean
+  /** Só com a moderação injetada; ausente, o servidor devolve só posts da equipe. */
+  readonly origin?: PostOriginFilter
+}
+
+export type RejectPostParams = { readonly id: string; readonly note: string }
+export type UnpublishCommunityPostParams = { readonly id: string; readonly note?: string }
+export type ModeratePostsParams = {
+  readonly action: BulkModerationAction
+  readonly ids: readonly string[]
+  readonly note?: string
+}
+export type ListReportsParams = {
+  readonly status: ReportStatus
+  readonly page?: number
+  readonly pageSize?: number
 }
 
 export type ContentAdminApi = {
@@ -67,6 +91,42 @@ export type ContentAdminApi = {
   uploadImage?(file: File): Promise<{ readonly url: string; readonly key: string }>
   /** Ausente: a capa é só por URL — sem alvo de upload que sempre falharia. */
   uploadCoverImage?(file: File): Promise<{ readonly url: string; readonly key: string }>
+  /**
+   * Moderação de posts dos hóspedes. Ausentes, o painel é o de sempre: sem filtro de origem, sem a
+   * aba "Aguardando aprovação", sem configurações nem denúncias.
+   */
+  approvePost?(id: string): Promise<Post>
+  rejectPost?(params: RejectPostParams): Promise<Post>
+  unpublishCommunityPost?(params: UnpublishCommunityPostParams): Promise<Post>
+  moderatePosts?(params: ModeratePostsParams): Promise<BulkModerationResult>
+  getSettings?(): Promise<ContentSettings>
+  updateSettings?(settings: ContentSettings): Promise<ContentSettings>
+  listReports?(params: ListReportsParams): Promise<Paginated<PostReport>>
+  resolveReport?(id: string): Promise<PostReport>
+}
+
+export type CommunityLimits = {
+  readonly maxImagesPerPost: number
+  readonly dailyLimit: number
+}
+
+/**
+ * Porta do hóspede ("Minhas histórias"): o host implementa sobre `/community/posts` com a sessão do
+ * hóspede. Separada das portas do painel e do site. Rejeita com erro que traga `statusCode`/`code` e,
+ * quando houver, `publicDetails` (`ContentError`).
+ */
+export type CommunityContentProvider = {
+  listOwnPosts(params?: { readonly page?: number; readonly pageSize?: number }): Promise<Paginated<CommunityPost>>
+  getOwnPost(id: string): Promise<CommunityPost>
+  createPost(input: CreateCommunityPostInput): Promise<CommunityPost>
+  updatePost(id: string, input: UpdateCommunityPostInput): Promise<CommunityPost>
+  submitPost(params: { readonly id: string; readonly termsAccepted: boolean }): Promise<CommunityPost>
+  deletePost(id: string): Promise<void>
+  uploadImage(file: File): Promise<{ readonly url: string; readonly key?: string }>
+  /** Ausente: sem teto de fotos no diálogo (o servidor recusa o excesso). */
+  getLimits?(): Promise<CommunityLimits>
+  /** Nome sugerido no campo "como seu nome aparece" (primeiro nome + inicial). */
+  readonly defaultDisplayName?: string
 }
 
 export type ListPublishedPostsParams = {

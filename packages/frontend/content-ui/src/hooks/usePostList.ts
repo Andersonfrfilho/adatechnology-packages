@@ -2,15 +2,17 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import type { PostCounts, PostSortField, TagCount } from '@adatechnology/content-contracts'
+import type { PostCounts, PostOriginFilter, PostSortField, TagCount } from '@adatechnology/content-contracts'
 import { useEffect, useState } from 'react'
 
 import { DEFAULT_LIST_STATE, parseListUrlState, serializeListUrlState, type ListUrlState } from '../lib/listUrlState'
+import { hasCommunityModeration } from '../lib/moderation'
 import { useContentAdminApi } from '../providers/ContentProvider'
 import { useAsyncResource } from './useAsyncResource'
 
 /** Aba da lista: só existe quando a API injetada sabe contar (`countPosts`). */
 export const POST_LIST_TAB = {
+  PENDING_REVIEW: 'pending_review',
   PUBLISHED: 'published',
   SCHEDULED: 'scheduled',
   DRAFT: 'draft',
@@ -39,9 +41,13 @@ export function usePostList(params: {
   const hasTabs = Boolean(api.countPosts)
   const [state, setState] = useState<ListUrlState>(() => initialState(syncUrl))
   const [localReload, setLocalReload] = useState(0)
+  const hasModeration = hasCommunityModeration(api)
+  const [origin, setOrigin] = useState<PostOriginFilter>('all')
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
   const reload = (params.reloadKey ?? 0) + localReload
-  const tab: PostListTab | undefined = hasTabs ? (state.tab ?? POST_LIST_TAB.PUBLISHED) : undefined
+  // Aba de moderação na URL sem a moderação ligada (link antigo ou de outro painel) cai na padrão.
+  const requestedTab = state.tab === POST_LIST_TAB.PENDING_REVIEW && !hasModeration ? undefined : state.tab
+  const tab: PostListTab | undefined = hasTabs ? (requestedTab ?? POST_LIST_TAB.PUBLISHED) : undefined
   const pageSize = state.pageSize ?? params.pageSize
 
   useEffect(() => {
@@ -52,13 +58,16 @@ export function usePostList(params: {
   }, [state, tab, syncUrl])
 
   const tabFilter = !tab ? {} : tab === POST_LIST_TAB.TEMPLATES ? { isTemplate: true } : { status: tab }
-  const key = JSON.stringify({ state, tab, pageSize, reload })
+  const isPendingTab = tab === POST_LIST_TAB.PENDING_REVIEW
+  const effectiveOrigin: PostOriginFilter = isPendingTab ? 'community' : origin
+  const key = JSON.stringify({ state, tab, pageSize, reload, origin: hasModeration ? effectiveOrigin : undefined })
   const posts = useAsyncResource(
     () =>
       api.listPosts({
         ...tabFilter,
         ...(state.search ? { search: state.search } : {}),
         ...(state.tags.length > 0 ? { tag: state.tags.join(',') } : {}),
+        ...(hasModeration ? { origin: effectiveOrigin } : {}),
         sort: state.sort,
         order: state.order,
         page: state.page,
@@ -104,6 +113,12 @@ export function usePostList(params: {
     state,
     tab,
     pageSize,
+    hasModeration,
+    origin: effectiveOrigin,
+    setOrigin: (next: PostOriginFilter) => {
+      setOrigin(next)
+      change({})
+    },
     selectedIds,
     setSelectedIds,
     toggleSelected,

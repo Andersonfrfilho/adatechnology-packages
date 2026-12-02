@@ -29,7 +29,7 @@ export const DEFAULT_LIST_STATE: ListUrlState = {
   order: 'desc',
 }
 
-const TABS: readonly string[] = ['published', 'scheduled', 'draft', 'templates']
+const TABS: readonly string[] = ['pending_review', 'published', 'scheduled', 'draft', 'templates']
 
 function positiveInteger(value: string | null): number | undefined {
   const parsed = Number(value)
