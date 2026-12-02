@@ -69,6 +69,16 @@ describe('condição pública', () => {
     expect(everything.sql).not.toContain('"origin"')
   })
 
+  it('o filtro pending_review é só da comunidade e lê a edição pendente do jsonb (objeto ou string)', () => {
+    const query = render(
+      postAdminListCondition({ companyId: 'company-a', origin: 'all', status: 'pending_review', now }),
+    )
+    expect(query.sql).toContain('company_id')
+    expect(query.sql).toContain('jsonb_typeof')
+    expect(query.sql).toContain("->> 'state'")
+    expect(query.params).toEqual(expect.arrayContaining(['community', 'pending_review', 'pending']))
+  })
+
   it('a busca do painel escapa curinga do LIKE', () => {
     const query = render(postAdminListCondition({ companyId: 'company-a', search: '100%_off', now }))
     expect(query.params).toContain('%100\\%\\_off%')

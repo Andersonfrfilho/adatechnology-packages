@@ -42,7 +42,6 @@ export function usePostList(params: {
   const [state, setState] = useState<ListUrlState>(() => initialState(syncUrl))
   const [localReload, setLocalReload] = useState(0)
   const hasModeration = hasCommunityModeration(api)
-  const [origin, setOrigin] = useState<PostOriginFilter>('all')
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
   const reload = (params.reloadKey ?? 0) + localReload
   // Aba de moderação na URL sem a moderação ligada (link antigo ou de outro painel) cai na padrão.
@@ -59,7 +58,7 @@ export function usePostList(params: {
 
   const tabFilter = !tab ? {} : tab === POST_LIST_TAB.TEMPLATES ? { isTemplate: true } : { status: tab }
   const isPendingTab = tab === POST_LIST_TAB.PENDING_REVIEW
-  const effectiveOrigin: PostOriginFilter = isPendingTab ? 'community' : origin
+  const effectiveOrigin: PostOriginFilter = isPendingTab ? 'community' : (state.origin ?? 'all')
   const key = JSON.stringify({ state, tab, pageSize, reload, origin: hasModeration ? effectiveOrigin : undefined })
   const posts = useAsyncResource(
     () =>
@@ -115,10 +114,7 @@ export function usePostList(params: {
     pageSize,
     hasModeration,
     origin: effectiveOrigin,
-    setOrigin: (next: PostOriginFilter) => {
-      setOrigin(next)
-      change({})
-    },
+    setOrigin: (next: PostOriginFilter) => change({ origin: next }),
     selectedIds,
     setSelectedIds,
     toggleSelected,

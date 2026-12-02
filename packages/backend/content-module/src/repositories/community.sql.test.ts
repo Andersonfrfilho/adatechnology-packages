@@ -143,6 +143,46 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
       expect(stored?.revision).toBeNull()
     })
 
+    it('fila: status pending_review lista em análise e edição pendente (jsonb objeto e string), igual à contagem', async () => {
+      const { useCases } = build()
+      const queueCompany = randomUUID()
+      const queueStaff = { companyId: queueCompany, actorUserId: 'staff-1' }
+      const queueAuthor = { companyId: queueCompany, accountId: 'account-queue', defaultDisplayName: 'Rui Q.' }
+      await useCases.updateContentSettings!.execute({
+        companyId: queueCompany,
+        input: { communityModeration: 'before', communityDailyLimit: 10, maxImagesPerPost: 12 },
+      })
+      const create = async (title: string) => {
+        const draft = await useCases.createCommunityPost!.execute({ author: queueAuthor, input: { title, body: 'x' } })
+        await useCases.submitCommunityPost!.execute({ author: queueAuthor, id: draft.id, termsAccepted: true })
+        return draft
+      }
+      const inReview = await create('Fila em análise')
+      const edited = await create('Fila com edição')
+      await useCases.approveCommunityPost!.execute({ ...queueStaff, id: edited.id })
+      await useCases.updateOwnCommunityPost!.execute({ author: queueAuthor, id: edited.id, input: { body: 'novo' } })
+      const legacy = await create('Fila legado string')
+      await useCases.approveCommunityPost!.execute({ ...queueStaff, id: legacy.id })
+      await useCases.updateOwnCommunityPost!.execute({ author: queueAuthor, id: legacy.id, input: { body: 'novo' } })
+      // Linha antiga: o driver gravava o jsonb como string escalar.
+      await db.execute(
+        sql`update content.posts set pending_revision = to_jsonb(pending_revision::text) where id = ${legacy.id}`,
+      )
+      await create('Publicado limpo').then((post) =>
+        useCases.approveCommunityPost!.execute({ ...queueStaff, id: post.id }),
+      )
+
+      const queue = await useCases.listPosts.execute({
+        companyId: queueCompany,
+        status: 'pending_review',
+        origin: 'community',
+      })
+      expect(queue.data.map((post) => post.id).sort()).toEqual([inReview.id, edited.id, legacy.id].sort())
+      expect((await useCases.countPosts.execute({ companyId: queueCompany })).pendingReview).toBe(3)
+      await db.delete(posts).where(eq(posts.companyId, queueCompany))
+      await db.delete(contentSettings).where(eq(contentSettings.companyId, queueCompany))
+    })
+
     it('denúncias: criar, contar por post numa consulta, listar, resolver (idempotente) e 404 fora do público', async () => {
       const { useCases } = build()
       const draft = await useCases.createCommunityPost!.execute({

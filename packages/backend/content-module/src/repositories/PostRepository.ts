@@ -25,6 +25,7 @@ import {
   postShortIdCondition,
   postPublicSlugCondition,
   postSlugCondition,
+  revisionStateExpression,
 } from './conditions'
 
 const TAG_LIST_LIMIT = 200
@@ -157,8 +158,7 @@ export class PostRepository implements PostStorePort {
     const counted = (condition: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${condition})::int`
     // As abas existentes são da equipe: post da comunidade tem as suas (`pendingReview`, `rejected`).
     const staff = sql`${posts.origin} = ${POST_ORIGIN.STAFF}`
-    // O driver bun-sql grava o jsonb como string JSON (escalar): `->>` direto devolveria null, então desembrulha antes.
-    const revisionState = sql`(case when jsonb_typeof(${posts.pendingRevision}) = 'string' then (${posts.pendingRevision} #>> '{}')::jsonb else ${posts.pendingRevision} end) ->> 'state'`
+    const revisionState = revisionStateExpression()
     const livePublished = sql`(${posts.status} = ${POST_STATUS.PUBLISHED} or (${posts.status} = ${POST_STATUS.SCHEDULED} and ${posts.publishedAt} <= ${now}))`
     const [row] = await this.db
       .select({

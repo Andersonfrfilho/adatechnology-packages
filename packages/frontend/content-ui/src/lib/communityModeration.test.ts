@@ -10,6 +10,7 @@ import type { ContentAdminApi } from '../providers/types'
 import { summarizeBulkResult, pluralMessage } from './bulkSummary'
 import { communityErrorMessage, retryAfterHours } from './communityAuthor'
 import { canSubmitCommunityPost, getCommunityPostView } from './communityStatus'
+import { DEFAULT_LIST_STATE, parseListUrlState, serializeListUrlState } from './listUrlState'
 import { getModerationActions, hasCommunityModeration, isNoteValid } from './moderation'
 
 const ptBR = { messages: resolveContentMessages('pt-BR'), locale: 'pt-BR' }
@@ -174,5 +175,15 @@ describe('moderação', () => {
     expect(isNoteValid('x'.repeat(500), true)).toBe(true)
     expect(isNoteValid('x'.repeat(501), false)).toBe(false)
     expect(isNoteValid('', false)).toBe(true)
+  })
+})
+
+describe('origem na URL da lista', () => {
+  it('ida e volta; "all" é o padrão e fica fora da URL', () => {
+    expect(serializeListUrlState({ ...DEFAULT_LIST_STATE, origin: 'community' })).toBe('origin=community')
+    expect(serializeListUrlState({ ...DEFAULT_LIST_STATE, origin: 'all' })).toBe('')
+    expect(parseListUrlState('?origin=staff').origin).toBe('staff')
+    expect(parseListUrlState('?origin=lixo').origin).toBeUndefined()
+    expect(parseListUrlState('?tab=pending_review').tab).toBe('pending_review')
   })
 })

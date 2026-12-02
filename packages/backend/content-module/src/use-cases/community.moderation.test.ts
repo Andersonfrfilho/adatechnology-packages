@@ -223,6 +223,35 @@ describe('recusar', () => {
   })
 })
 
+describe('fila de moderação (filtro pending_review)', () => {
+  it('lista post em análise e post publicado com edição pendente, igual à contagem', async () => {
+    const t = setup()
+    const inReview = await t.createPending('Em analise')
+    const { published } = await t.createPublishedWithRevision()
+    await t.createPublished('Publicado sem edicao')
+    const queue = await t.useCases.listPosts.execute({
+      companyId: COMPANY,
+      status: POST_STATUS.PENDING_REVIEW,
+      origin: 'community',
+    })
+    expect(queue.data.map((post) => post.id).sort()).toEqual([inReview.id, published.id].sort())
+    const counts = await t.useCases.countPosts.execute({ companyId: COMPANY })
+    expect(counts.pendingReview).toBe(queue.pagination.total)
+  })
+
+  it('edição recusada sai da fila', async () => {
+    const t = setup()
+    const { published } = await t.createPublishedWithRevision()
+    await t.useCases.rejectCommunityPost!.execute({ ...t.staff, id: published.id, input: { note: 'Não' } })
+    const queue = await t.useCases.listPosts.execute({
+      companyId: COMPANY,
+      status: POST_STATUS.PENDING_REVIEW,
+      origin: 'community',
+    })
+    expect(queue.data).toHaveLength(0)
+  })
+})
+
 describe('despublicar e arquivar', () => {
   it('despublicar tira do ar, vira rejected com a nota opcional e leva a revisão aberta', async () => {
     const t = setup()

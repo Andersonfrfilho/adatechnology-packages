@@ -21,6 +21,13 @@ function isPublic(row: PostRow, now: Date): boolean {
 const originMatches = (row: PostRow, origin: string | undefined): boolean =>
   (origin ?? POST_ORIGIN.STAFF) === 'all' || row.origin === (origin ?? POST_ORIGIN.STAFF)
 
+function matchesStatus(row: PostRow, query: PostAdminListQuery): boolean {
+  if (query.status !== POST_STATUS.PENDING_REVIEW) return effectiveStatus(row, query.now) === query.status
+  const isAwaiting =
+    row.status === POST_STATUS.PENDING_REVIEW || row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING
+  return row.origin === POST_ORIGIN.COMMUNITY && isAwaiting
+}
+
 function adminComparator(query: PostAdminListQuery) {
   const sign = query.order === 'asc' ? 1 : -1
   const value = (row: PostRow): number | string => {
@@ -153,7 +160,7 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
       const matched = rows
         .filter((row) => row.companyId === query.companyId && originMatches(row, query.origin))
         .filter((row) => (query.isTemplate ? row.isTemplate && row.status !== POST_STATUS.ARCHIVED : !row.isTemplate))
-        .filter((row) => !query.status || effectiveStatus(row, query.now) === query.status)
+        .filter((row) => !query.status || matchesStatus(row, query))
         .filter((row) => !query.tags?.length || query.tags.some((tag) => row.tags.includes(tag)))
         .filter((row) => !search || row.title.toLowerCase().includes(search) || row.slug.includes(search))
         .sort(adminComparator(query))

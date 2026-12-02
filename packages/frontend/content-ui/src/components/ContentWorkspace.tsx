@@ -5,18 +5,16 @@
  * consumo — o host usa esta tela inteira e customiza por `messages` e callbacks.
  */
 
-import type { Post } from '@adatechnology/content-contracts'
+import type { Post, PostSummary } from '@adatechnology/content-contracts'
 import { useState } from 'react'
 
 import { hasCommunityModeration } from '../lib/moderation'
 import { useContentAdminApi } from '../providers/ContentProvider'
 
 import type { PostDraft } from '../lib/postDraft'
-import type { RenderDateTimeInput, RenderSelect } from '../providers/types'
+import type { ContentAdminApi, RenderDateTimeInput, RenderSelect } from '../providers/types'
 import { CommunityAdminNav } from './CommunityAdminNav'
-import { CommunityPostReview } from './CommunityPostReview'
-import { CommunityReportsPage } from './CommunityReportsPage'
-import { CommunitySettingsPanel } from './CommunitySettingsPanel'
+import { ModerationWorkspaceView } from './ModerationWorkspaceView'
 import { PostEditor } from './PostEditor'
 import { PostList, type PostListProps } from './PostList'
 
@@ -44,6 +42,12 @@ export type ContentWorkspaceProps = {
   readonly showFormattingToolbar?: boolean
 }
 
+/** Post de hóspede abre a revisão (somente leitura) quando há moderação; o resto abre o editor. */
+function viewForPost(post: PostSummary, api: ContentAdminApi): WorkspaceView {
+  const isReviewable = post.origin === 'community' && hasCommunityModeration(api)
+  return isReviewable ? { kind: 'review', postId: post.id } : { kind: 'editor', postId: post.id }
+}
+
 export function ContentWorkspace({
   pageSize,
   newPostDefaults,
@@ -66,19 +70,15 @@ export function ContentWorkspace({
   }
 
   const backToList = () => setView({ kind: 'list' })
-  if (view.kind === 'review') {
+  if (view.kind === 'review' || view.kind === 'settings' || view.kind === 'reports') {
     return (
-      <CommunityPostReview
-        key={view.postId}
-        postId={view.postId}
+      <ModerationWorkspaceView
+        view={view}
         onChanged={() => setReloadKey((value) => value + 1)}
-        onClose={backToList}
+        onReview={(postId) => setView({ kind: 'review', postId })}
+        onBack={backToList}
       />
     )
-  }
-  if (view.kind === 'settings') return <CommunitySettingsPanel onClose={backToList} />
-  if (view.kind === 'reports') {
-    return <CommunityReportsPage onOpenPost={(postId) => setView({ kind: 'review', postId })} onClose={backToList} />
   }
 
   if (view.kind === 'editor') {
@@ -111,13 +111,7 @@ export function ContentWorkspace({
         {...(renderSelect ? { renderSelect } : {})}
         {...(syncUrl ? { syncUrl } : {})}
         {...(pageSize ? { pageSize } : {})}
-        onSelect={(post) =>
-          setView(
-            post.origin === 'community' && hasCommunityModeration(api)
-              ? { kind: 'review', postId: post.id }
-              : { kind: 'editor', postId: post.id },
-          )
-        }
+        onSelect={(post) => setView(viewForPost(post, api))}
         onCreate={() => setView({ kind: 'editor' })}
         {...(renderExport ? { renderExport } : {})}
       />

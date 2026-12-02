@@ -2,10 +2,10 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { Minus, Plus } from 'lucide-react'
 import { useId } from 'react'
 
 import { useContentText } from '../providers/ContentProvider'
+import { StepButton } from './StepButton'
 
 export type NumberStepperProps = {
   readonly label: string
@@ -17,7 +17,7 @@ export type NumberStepperProps = {
 
 /** Número inteiro com − e +, no lugar do `<input type="number">` nativo; digitar também vale e o valor é mantido no intervalo. */
 export function NumberStepper({ label, value, min, max, onChange }: NumberStepperProps) {
-  const { messages, format } = useContentText()
+  const { format } = useContentText()
   const id = useId()
   const clamp = (next: number): number => Math.min(max, Math.max(min, next))
 
@@ -30,15 +30,7 @@ export function NumberStepper({ label, value, min, max, onChange }: NumberSteppe
     <div className="adc-field">
       <label htmlFor={id}>{label}</label>
       <div className="adc-stepper">
-        <button
-          type="button"
-          className="adc-button adc-button--icon"
-          aria-label={messages.stepperDecrease}
-          disabled={value <= min}
-          onClick={() => onChange(clamp(value - 1))}
-        >
-          <Minus aria-hidden="true" className="adc-icon" />
-        </button>
+        <StepButton kind="decrease" isDisabled={value <= min} onClick={() => onChange(clamp(value - 1))} />
         <input
           id={id}
           type="text"
@@ -49,15 +41,7 @@ export function NumberStepper({ label, value, min, max, onChange }: NumberSteppe
           aria-describedby={`${id}-range`}
           onChange={(event) => handleType(event.target.value)}
         />
-        <button
-          type="button"
-          className="adc-button adc-button--icon"
-          aria-label={messages.stepperIncrease}
-          disabled={value >= max}
-          onClick={() => onChange(clamp(value + 1))}
-        >
-          <Plus aria-hidden="true" className="adc-icon" />
-        </button>
+        <StepButton kind="increase" isDisabled={value >= max} onClick={() => onChange(clamp(value + 1))} />
       </div>
       <small id={`${id}-range`} className="adc-hint">
         {format('stepperRange', { min, max })}

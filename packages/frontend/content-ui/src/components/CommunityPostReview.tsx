@@ -10,6 +10,7 @@ import { useAsyncResource } from '../hooks/useAsyncResource'
 import { getModerationActions } from '../lib/moderation'
 import { useContentAdminApi, useContentText } from '../providers/ContentProvider'
 import type { ContentAdminApi } from '../providers/types'
+import { AsyncGate } from './AsyncGate'
 import { CommunityReviewActions, type ReviewDecision } from './CommunityReviewActions'
 import { CommunityReviewBody } from './CommunityReviewBody'
 
@@ -30,11 +31,9 @@ async function decide(api: ContentAdminApi, postId: string, decision: ReviewDeci
   if (decision.kind === 'archive') await api.archivePost(postId)
 }
 
-/** Tela de revisão de um post de hóspede: leitura + Aprovar / Recusar / Despublicar / Arquivar. */
-export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPostReviewProps) {
+function useReviewDecision(postId: string, onDone: () => void) {
   const api = useContentAdminApi()
   const { messages } = useContentText()
-  const post = useAsyncResource<Post>(() => api.getPost(postId), `review-${postId}`)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
 
@@ -43,14 +42,25 @@ export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPos
     setError(undefined)
     try {
       await decide(api, postId, decision)
-      post.reload()
-      onChanged?.()
+      onDone()
     } catch {
       setError(messages.reviewActionError)
     } finally {
       setIsBusy(false)
     }
   }
+  return { isBusy, error, handleDecide }
+}
+
+/** Tela de revisão de um post de hóspede: leitura + Aprovar / Recusar / Despublicar / Arquivar. */
+export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPostReviewProps) {
+  const api = useContentAdminApi()
+  const { messages } = useContentText()
+  const post = useAsyncResource<Post>(() => api.getPost(postId), `review-${postId}`)
+  const { isBusy, error, handleDecide } = useReviewDecision(postId, () => {
+    post.reload()
+    onChanged?.()
+  })
 
   return (
     <section className="adc-root adc-review-page">
@@ -61,30 +71,21 @@ export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPos
         </button>
         <h2 className="adc-title">{messages.reviewTitle}</h2>
       </header>
-      {post.error !== undefined && !post.isLoading ? (
-        <div className="adc-state adc-state--error" role="alert">
-          {messages.loadError}
-          <button type="button" className="adc-button" onClick={post.reload}>
-            {messages.retry}
-          </button>
-        </div>
-      ) : !post.data ? (
-        <p className="adc-state" role="status">
-          {messages.loading}
-        </p>
-      ) : (
-        <CommunityReviewBody
-          post={post.data}
-          actions={
-            <CommunityReviewActions
-              available={getModerationActions(post.data, api)}
-              isBusy={isBusy}
-              error={error}
-              onDecide={(decision) => void handleDecide(decision)}
-            />
-          }
-        />
-      )}
+      <AsyncGate resource={post}>
+        {post.data && (
+          <CommunityReviewBody
+            post={post.data}
+            actions={
+              <CommunityReviewActions
+                available={getModerationActions(post.data, api)}
+                isBusy={isBusy}
+                error={error}
+                onDecide={(decision) => void handleDecide(decision)}
+              />
+            }
+          />
+        )}
+      </AsyncGate>
     </section>
   )
 }

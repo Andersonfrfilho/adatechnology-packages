@@ -5,7 +5,12 @@
  * editor e mandar o link a um colega reabrem a lista exatamente como estava.
  */
 
-import { POST_SORT_FIELDS, type PostSortField } from '@adatechnology/content-contracts'
+import {
+  POST_ORIGIN_FILTERS,
+  POST_SORT_FIELDS,
+  type PostOriginFilter,
+  type PostSortField,
+} from '@adatechnology/content-contracts'
 
 import type { PostListTab } from '../hooks/usePostList'
 
@@ -13,6 +18,8 @@ export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const
 
 export type ListUrlState = {
   readonly tab?: PostListTab
+  /** Só com a moderação ligada; ausente = `all`. */
+  readonly origin?: PostOriginFilter
   readonly search: string
   readonly tags: readonly string[]
   readonly page: number
@@ -42,9 +49,13 @@ export function parseListUrlState(search: string): ListUrlState {
   const sort = params.get('sort')
   const size = positiveInteger(params.get('size'))
   const tab = params.get('tab')
+  const origin = params.get('origin')
   return {
     ...DEFAULT_LIST_STATE,
     ...(tab && TABS.includes(tab) ? { tab: tab as PostListTab } : {}),
+    ...(origin && (POST_ORIGIN_FILTERS as readonly string[]).includes(origin)
+      ? { origin: origin as PostOriginFilter }
+      : {}),
     search: params.get('q') ?? '',
     tags: (params.get('tags') ?? '').split(',').filter(Boolean),
     page: positiveInteger(params.get('page')) ?? 1,
@@ -58,6 +69,7 @@ export function parseListUrlState(search: string): ListUrlState {
 export function serializeListUrlState(state: ListUrlState): string {
   const params = new URLSearchParams()
   if (state.tab && state.tab !== 'published') params.set('tab', state.tab)
+  if (state.origin && state.origin !== 'all') params.set('origin', state.origin)
   if (state.search) params.set('q', state.search)
   if (state.tags.length > 0) params.set('tags', state.tags.join(','))
   if (state.page > 1) params.set('page', String(state.page))

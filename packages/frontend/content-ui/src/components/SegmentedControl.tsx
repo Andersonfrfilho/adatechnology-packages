@@ -18,6 +18,32 @@ export type SegmentedControlProps<TValue extends string> = {
   readonly describedBy?: string
 }
 
+const ARROW_STEPS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+
+function nextRadioIndex(key: string, index: number, length: number): number | undefined {
+  const step = ARROW_STEPS[key]
+  return step === undefined ? undefined : (index + step + length) % length
+}
+
+function SegmentedOptionButton(props: {
+  readonly label: string
+  readonly isSelected: boolean
+  readonly onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={props.isSelected}
+      tabIndex={props.isSelected ? 0 : -1}
+      className="adc-segmented__option"
+      onClick={props.onSelect}
+    >
+      {props.label}
+    </button>
+  )
+}
+
 /** Escolha de uma opção entre poucas, em botões — o visual não depende do `<input type="radio">` do navegador. */
 export function SegmentedControl<TValue extends string>({
   label,
@@ -29,20 +55,16 @@ export function SegmentedControl<TValue extends string>({
   const labelId = useId()
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    const step =
-      event.key === 'ArrowRight' || event.key === 'ArrowDown'
-        ? 1
-        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-          ? -1
-          : 0
-    if (step === 0) return
+    const nextIndex = nextRadioIndex(
+      event.key,
+      options.findIndex((option) => option.id === value),
+      options.length,
+    )
+    const next = nextIndex === undefined ? undefined : options[nextIndex]
+    if (nextIndex === undefined || !next) return
     event.preventDefault()
-    const index = options.findIndex((option) => option.id === value)
-    const next = options[(index + step + options.length) % options.length]
-    if (!next) return
     onChange(next.id)
-    const buttons = event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')
-    buttons[options.indexOf(next)]?.focus()
+    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[nextIndex]?.focus()
   }
 
   return (
@@ -58,17 +80,12 @@ export function SegmentedControl<TValue extends string>({
         onKeyDown={handleKeyDown}
       >
         {options.map((option) => (
-          <button
+          <SegmentedOptionButton
             key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={option.id === value}
-            tabIndex={option.id === value ? 0 : -1}
-            className="adc-segmented__option"
-            onClick={() => onChange(option.id)}
-          >
-            {option.label}
-          </button>
+            label={option.label}
+            isSelected={option.id === value}
+            onSelect={() => onChange(option.id)}
+          />
         ))}
       </div>
     </div>

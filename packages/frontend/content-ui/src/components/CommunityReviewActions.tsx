@@ -2,13 +2,13 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { Archive, CircleCheck, CircleX, EyeOff } from 'lucide-react'
+import { Archive, CircleCheck, CircleX, EyeOff, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import type { ModerationActions } from '../lib/moderation'
+import type { ContentMessages } from '../locales'
 import { useContentText } from '../providers/ContentProvider'
-import { ActionDialog } from './ActionDialog'
-import { ModerationNoteDialog } from './ModerationNoteDialog'
+import { ReviewDecisionDialog, type DecisionDialogKind } from './ReviewDecisionDialog'
 
 export type ReviewDecision =
   | { readonly kind: 'approve' }
@@ -23,93 +23,45 @@ export type CommunityReviewActionsProps = {
   readonly onDecide: (decision: ReviewDecision) => void
 }
 
-type Dialog = 'reject' | 'unpublish' | 'archive'
+type ButtonView = {
+  readonly action: keyof ModerationActions
+  readonly icon: LucideIcon
+  readonly label: keyof ContentMessages
+  readonly className: string
+}
+
+const BUTTONS: readonly ButtonView[] = [
+  { action: 'approve', icon: CircleCheck, label: 'reviewApprove', className: 'adc-button adc-button--primary' },
+  { action: 'reject', icon: CircleX, label: 'reviewReject', className: 'adc-button' },
+  { action: 'unpublish', icon: EyeOff, label: 'reviewUnpublish', className: 'adc-button' },
+  { action: 'archive', icon: Archive, label: 'reviewArchive', className: 'adc-button adc-button--danger' },
+]
 
 export function CommunityReviewActions({ available, isBusy, error, onDecide }: CommunityReviewActionsProps) {
   const { messages } = useContentText()
-  const [dialog, setDialog] = useState<Dialog | undefined>()
-  const close = () => setDialog(undefined)
+  const [dialog, setDialog] = useState<DecisionDialogKind | undefined>()
 
   return (
     <>
-      {available.approve && (
+      {BUTTONS.filter(({ action }) => available[action]).map(({ action, icon: Icon, label, className }) => (
         <button
+          key={action}
           type="button"
-          className="adc-button adc-button--primary"
+          className={className}
           disabled={isBusy}
-          onClick={() => onDecide({ kind: 'approve' })}
+          onClick={() => (action === 'approve' ? onDecide({ kind: 'approve' }) : setDialog(action))}
         >
-          <CircleCheck aria-hidden="true" className="adc-icon" />
-          {messages.reviewApprove}
+          <Icon aria-hidden="true" className="adc-icon" />
+          {messages[label]}
         </button>
-      )}
-      {available.reject && (
-        <button type="button" className="adc-button" disabled={isBusy} onClick={() => setDialog('reject')}>
-          <CircleX aria-hidden="true" className="adc-icon" />
-          {messages.reviewReject}
-        </button>
-      )}
-      {available.unpublish && (
-        <button type="button" className="adc-button" disabled={isBusy} onClick={() => setDialog('unpublish')}>
-          <EyeOff aria-hidden="true" className="adc-icon" />
-          {messages.reviewUnpublish}
-        </button>
-      )}
-      {available.archive && (
-        <button
-          type="button"
-          className="adc-button adc-button--danger"
-          disabled={isBusy}
-          onClick={() => setDialog('archive')}
-        >
-          <Archive aria-hidden="true" className="adc-icon" />
-          {messages.reviewArchive}
-        </button>
-      )}
+      ))}
       {error && (
         <p className="adc-error" role="alert">
           {error}
         </p>
       )}
-      {dialog === 'reject' && (
-        <ModerationNoteDialog
-          title={messages.noteDialogRejectTitle}
-          confirmLabel={messages.reviewReject}
-          isRequired
-          isBusy={isBusy}
-          onConfirm={(note) => {
-            close()
-            onDecide({ kind: 'reject', note })
-          }}
-          onClose={close}
-        />
-      )}
-      {dialog === 'unpublish' && (
-        <ModerationNoteDialog
-          title={messages.noteDialogUnpublishTitle}
-          confirmLabel={messages.reviewUnpublish}
-          isRequired={false}
-          isBusy={isBusy}
-          onConfirm={(note) => {
-            close()
-            onDecide({ kind: 'unpublish', ...(note ? { note } : {}) })
-          }}
-          onClose={close}
-        />
-      )}
-      {dialog === 'archive' && (
-        <ActionDialog
-          title={messages.reviewArchive}
-          confirmLabel={messages.reviewArchive}
-          isBusy={isBusy}
-          onClose={close}
-          onConfirm={() => {
-            close()
-            onDecide({ kind: 'archive' })
-          }}
-        >
-          <p>{messages.reviewArchiveConfirm}</p>
-        </ActionDialog>
+      {dialog && (
+        <ReviewDecisionDialog kind={dialog} isBusy={isBusy} onDecide={onDecide} onClose={() => setDialog(undefined)} />
       )}
     </>
   )

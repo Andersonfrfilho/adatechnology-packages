@@ -7,7 +7,13 @@
  */
 
 import { and, arrayContains, arrayOverlaps, eq, gt, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm'
-import { POST_ORIGIN, POST_STATUS, type PostOriginFilter, type PostStatus } from '@adatechnology/content-contracts'
+import {
+  COMMUNITY_REVISION_STATE,
+  POST_ORIGIN,
+  POST_STATUS,
+  type PostOriginFilter,
+  type PostStatus,
+} from '@adatechnology/content-contracts'
 
 import { posts } from '../schema/schema'
 
@@ -47,6 +53,22 @@ export function postAdminListCondition(params: {
   return and(...conditions) as SQL
 }
 
+/** O driver bun-sql grava o jsonb como string JSON (escalar): `->>` direto devolveria null, então desembrulha antes. */
+export function revisionStateExpression(): SQL {
+  return sql`(case when jsonb_typeof(${posts.pendingRevision}) = 'string' then (${posts.pendingRevision} #>> '{}')::jsonb else ${posts.pendingRevision} end) ->> 'state'`
+}
+
+/** Fila de moderação: post da comunidade em análise ou com edição pendente (a mesma regra da contagem). */
+export function pendingReviewCondition(): SQL {
+  return and(
+    eq(posts.origin, POST_ORIGIN.COMMUNITY),
+    or(
+      eq(posts.status, POST_STATUS.PENDING_REVIEW),
+      sql`${revisionStateExpression()} = ${COMMUNITY_REVISION_STATE.PENDING}`,
+    ),
+  ) as SQL
+}
+
 function templateCondition(isTemplate: boolean | undefined): SQL {
   if (isTemplate) return and(eq(posts.isTemplate, true), ne(posts.status, POST_STATUS.ARCHIVED)) as SQL
   return eq(posts.isTemplate, false)
@@ -57,6 +79,7 @@ function templateCondition(isTemplate: boolean | undefined): SQL {
  * o filtro "publicados" o inclui e o filtro "agendados" o exclui.
  */
 function statusCondition(status: PostStatus, now: Date): SQL {
+  if (status === POST_STATUS.PENDING_REVIEW) return pendingReviewCondition()
   if (status === POST_STATUS.PUBLISHED) {
     return or(
       eq(posts.status, POST_STATUS.PUBLISHED),
