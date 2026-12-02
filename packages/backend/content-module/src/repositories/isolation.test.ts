@@ -14,6 +14,7 @@ import {
   postDueCondition,
   postOwnedByCondition,
   postPublicCondition,
+  postPublicIdCondition,
   postPublicListCondition,
   postPublicSlugCondition,
   postSlugCondition,
@@ -37,6 +38,7 @@ describe('toda condição escopa por company_id', () => {
     postPublicCondition: postPublicCondition({ companyId: 'company-a', now, tag: 'x' }),
     postPublicListCondition: postPublicListCondition({ companyId: 'company-a', now, origin: 'community' }),
     postPublicSlugCondition: postPublicSlugCondition({ companyId: 'company-a', slug: 'a', now }),
+    postPublicIdCondition: postPublicIdCondition({ companyId: 'company-a', id: 'post-1', now }),
   }
 
   for (const [name, condition] of Object.entries(conditions)) {

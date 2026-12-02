@@ -10,6 +10,7 @@ import type {
   ContentHooks,
   ContentImageStoragePort,
   ContentModuleConfig,
+  LoggerPort,
 } from '@adatechnology/content-contracts'
 
 import { createContentModule, type ContentModule } from '../ContentModule'
@@ -38,6 +39,7 @@ export function buildTestModule(
     hooks?: ContentHooks
     imageStorage?: ContentImageStoragePort
     communityAuthor?: CommunityAuthorPort
+    logger?: LoggerPort
   } = {},
 ): {
   module: ContentModule
@@ -60,6 +62,7 @@ export function buildTestModule(
       clock,
       ...(params.imageStorage ? { imageStorage: params.imageStorage } : {}),
       ...(params.communityAuthor ? { communityAuthor: params.communityAuthor } : {}),
+      ...(params.logger ? { logger: params.logger } : {}),
     },
   })
   return { module, store, recurrenceStore, communityStore, clock }

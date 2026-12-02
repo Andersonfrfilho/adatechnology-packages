@@ -14,10 +14,11 @@ import type {
   PostOriginFilter,
   PostSortField,
   PostStatus,
+  ReportStatus,
   TagCount,
 } from '@adatechnology/content-contracts'
 
-import type { NewPostRow, PostRow, NewRecurrenceRow, RecurrenceRow } from '../schema/schema'
+import type { NewPostRow, PostReportRow, PostRow, NewRecurrenceRow, RecurrenceRow } from '../schema/schema'
 
 export type PostPage = { readonly rows: readonly PostRow[]; readonly total: number }
 
@@ -65,6 +66,12 @@ export interface PostStorePort {
   findPublicByFormerSlug(params: {
     readonly companyId: string
     readonly slug: string
+    readonly now: Date
+  }): Promise<PostRow | undefined>
+  /** Mesma condição pública dos outros `findPublic*`: rascunho, em análise e recusado respondem `undefined`. */
+  findPublicById(params: {
+    readonly companyId: string
+    readonly id: string
     readonly now: Date
   }): Promise<PostRow | undefined>
   recordFormerSlug(params: {
@@ -161,6 +168,36 @@ export interface CommunityStorePort {
     readonly accountId: string
     readonly since: Date
   }): Promise<readonly Date[]>
+  upsertSettings(params: {
+    readonly companyId: string
+    readonly settings: ContentSettings
+    readonly now: Date
+  }): Promise<ContentSettings>
+  createReport(params: {
+    readonly companyId: string
+    readonly postId: string
+    readonly reason: string
+    readonly now: Date
+  }): Promise<PostReportRow>
+  /** Mais recentes primeiro. */
+  listReports(params: {
+    readonly companyId: string
+    readonly status: ReportStatus
+    readonly page: number
+    readonly pageSize: number
+  }): Promise<{ readonly rows: readonly PostReportRow[]; readonly total: number }>
+  /** Idempotente: denúncia já resolvida volta como está, sem trocar quem resolveu. `undefined` = não existe. */
+  resolveReport(params: {
+    readonly companyId: string
+    readonly id: string
+    readonly actorUserId: string
+    readonly now: Date
+  }): Promise<PostReportRow | undefined>
+  /** Denúncias abertas por post, numa consulta só; post sem denúncia não aparece no mapa. */
+  countOpenReports(params: {
+    readonly companyId: string
+    readonly postIds: readonly string[]
+  }): Promise<ReadonlyMap<string, number>>
 }
 
 export type ContentDependencies = {

@@ -113,6 +113,10 @@ export function postShortIdCondition(params: { companyId: string; shortId: strin
   return and(eq(posts.companyId, params.companyId), eq(posts.shortId, params.shortId)) as SQL
 }
 
+export function postPublicIdCondition(params: { companyId: string; id: string; now: Date }): SQL {
+  return and(postPublicCondition(params), eq(posts.id, params.id)) as SQL
+}
+
 export function postPublicShortIdCondition(params: { companyId: string; shortId: string; now: Date }): SQL {
   return and(postPublicCondition(params), eq(posts.shortId, params.shortId)) as SQL
 }

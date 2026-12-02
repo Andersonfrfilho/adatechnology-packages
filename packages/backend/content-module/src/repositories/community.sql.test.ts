@@ -17,7 +17,7 @@ import { CONTENT_ERROR_CODES } from '@adatechnology/content-contracts'
 
 import { createContentModule } from '../ContentModule'
 import { runContentMigrations } from '../runMigrations'
-import { posts } from '../schema/schema'
+import { contentSettings, postReports, posts } from '../schema/schema'
 
 const url = process.env.CONTENT_TEST_DATABASE_URL
 const PARALLEL_CREATES = 10
@@ -33,6 +33,8 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
   })
 
   afterAll(async () => {
+    await db.delete(postReports).where(eq(postReports.companyId, companyId))
+    await db.delete(contentSettings).where(eq(contentSettings.companyId, companyId))
     await db.delete(posts).where(eq(posts.companyId, companyId))
     await client.close()
   })
@@ -81,5 +83,95 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
       input: { title: 'Relato de outra conta', body: '' },
     })
     expect(post.status).toBe('draft')
+  })
+
+  describe('moderação, configuração e denúncias', () => {
+    const staff = { companyId, actorUserId: 'staff-1' }
+    const moderationAuthor = { companyId, accountId: 'account-moderation', defaultDisplayName: 'Ana M.' }
+    const build = () =>
+      createContentModule({
+        db,
+        providers: {
+          communityAuthor: { resolveAuthor: async () => undefined, checkEligibility: async () => ({ eligible: true }) },
+        },
+      })
+
+    it('configuração: sem linha é o padrão e atualizar duas vezes é upsert', async () => {
+      const { useCases } = build()
+      expect((await useCases.getContentSettings!.execute({ companyId })).communityDailyLimit).toBe(3)
+      const input = { communityModeration: 'after', communityDailyLimit: 7, maxImagesPerPost: 5 } as const
+      await useCases.updateContentSettings!.execute({ companyId, input })
+      await useCases.updateContentSettings!.execute({ companyId, input: { ...input, communityDailyLimit: 9 } })
+      expect(await useCases.getContentSettings!.execute({ companyId })).toEqual({ ...input, communityDailyLimit: 9 })
+      const stored = await db.select().from(contentSettings).where(eq(contentSettings.companyId, companyId))
+      expect(stored).toHaveLength(1)
+      await useCases.updateContentSettings!.execute({
+        companyId,
+        input: { communityModeration: 'before', communityDailyLimit: 50, maxImagesPerPost: 12 },
+      })
+    })
+
+    it('revisão: aprovar copia o texto novo para as colunas vivas, aprovar post em análise publica', async () => {
+      const { useCases } = build()
+      const draft = await useCases.createCommunityPost!.execute({
+        author: moderationAuthor,
+        input: { title: 'Relato com revisão', body: 'texto antigo' },
+      })
+      await useCases.submitCommunityPost!.execute({ author: moderationAuthor, id: draft.id, termsAccepted: true })
+      const approved = await useCases.approveCommunityPost!.execute({ ...staff, id: draft.id })
+      expect(approved.status).toBe('published')
+
+      await useCases.updateOwnCommunityPost!.execute({
+        author: moderationAuthor,
+        id: draft.id,
+        input: { title: 'Título revisado', body: 'texto novo' },
+      })
+      const live = await useCases.getPublishedPostBySlug.execute({ companyId, slug: approved.slug })
+      expect(live.body).toBe('texto antigo')
+      expect((await useCases.countPosts.execute({ companyId })).pendingReview).toBeGreaterThanOrEqual(1)
+
+      const merged = await useCases.approveCommunityPost!.execute({ ...staff, id: draft.id })
+      expect(merged.pendingRevision).toBeNull()
+      const after = await useCases.getPublishedPostBySlug.execute({ companyId, slug: approved.slug })
+      expect(after).toMatchObject({ title: 'Título revisado', body: 'texto novo' })
+
+      const [stored] = await db.select({ revision: posts.pendingRevision }).from(posts).where(eq(posts.id, draft.id))
+      expect(stored?.revision).toBeNull()
+    })
+
+    it('denúncias: criar, contar por post numa consulta, listar, resolver (idempotente) e 404 fora do público', async () => {
+      const { useCases } = build()
+      const draft = await useCases.createCommunityPost!.execute({
+        author: moderationAuthor,
+        input: { title: 'Relato denunciado', body: '' },
+      })
+      await expect(
+        useCases.createPostReport!.execute({ companyId, postId: draft.id, input: { reason: 'ainda rascunho' } }),
+      ).rejects.toMatchObject({ statusCode: 404 })
+      await useCases.submitCommunityPost!.execute({ author: moderationAuthor, id: draft.id, termsAccepted: true })
+      await useCases.approveCommunityPost!.execute({ ...staff, id: draft.id })
+
+      const first = await useCases.createPostReport!.execute({
+        companyId,
+        postId: draft.id,
+        input: { reason: 'motivo um' },
+      })
+      await useCases.createPostReport!.execute({ companyId, postId: draft.id, input: { reason: 'motivo dois' } })
+      expect((await useCases.getPost.execute({ companyId, id: draft.id })).openReportCount).toBe(2)
+
+      const resolved = await useCases.resolvePostReport!.execute({ ...staff, id: first.id })
+      const again = await useCases.resolvePostReport!.execute({ companyId, actorUserId: 'outro', id: first.id })
+      expect(again).toEqual(resolved)
+      expect(resolved.resolvedBy).toBe('staff-1')
+      const list = await useCases.listPosts.execute({ companyId, origin: 'community' })
+      expect(list.data.find((post) => post.id === draft.id)?.openReportCount).toBe(1)
+      const open = await useCases.listPostReports!.execute({ companyId })
+      expect(open.pagination.total).toBe(1)
+      const done = await useCases.listPostReports!.execute({ companyId, status: 'resolved' })
+      expect(done.data.map((report) => report.id)).toEqual([first.id])
+      await expect(
+        useCases.resolvePostReport!.execute({ companyId: randomUUID(), actorUserId: 'x', id: first.id }),
+      ).rejects.toMatchObject({ statusCode: 404 })
+    })
   })
 })

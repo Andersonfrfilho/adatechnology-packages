@@ -12,4 +12,13 @@ export const ANONYMIZED_TITLE = '—'
 
 export const COMMUNITY_ACTION = {
   SUBMIT: 'submit',
+  APPROVE: 'approve',
+  REJECT: 'reject',
+  UNPUBLISH: 'unpublish',
+} as const
+
+/** Falha de um item do lote que não é `ContentError`: a mensagem original pode ter dado interno. */
+export const BULK_UNEXPECTED_FAILURE = {
+  code: 'CONTENT_UNEXPECTED',
+  message: 'Não foi possível concluir esta ação.',
 } as const

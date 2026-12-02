@@ -5,6 +5,7 @@
  * prova no Postgres real — ver `repositories/community.sql.test.ts`; aqui vale a regra de contagem.
  */
 
+import { randomUUID } from 'node:crypto'
 import {
   DEFAULT_CONTENT_SETTINGS,
   POST_ORIGIN,
@@ -12,7 +13,7 @@ import {
   type ContentSettings,
 } from '@adatechnology/content-contracts'
 
-import type { PostRow } from '../schema/schema'
+import type { PostReportRow, PostRow } from '../schema/schema'
 import { COMMUNITY_WINDOW_MS } from '../shared/community.constant'
 import type { CommunityStorePort, PostStorePort } from '../use-cases/contentModule.types'
 
@@ -20,6 +21,7 @@ type StoredImage = { companyId: string; accountId: string; storageKey: string; u
 
 export type InMemoryCommunityStore = CommunityStorePort & {
   readonly images: StoredImage[]
+  readonly reports: PostReportRow[]
   setSettings(companyId: string, settings: Partial<ContentSettings>): void
 }
 
@@ -27,10 +29,12 @@ export function createInMemoryCommunityStore(
   postStore: PostStorePort & { readonly rows: PostRow[] },
 ): InMemoryCommunityStore {
   const images: StoredImage[] = []
+  const reports: PostReportRow[] = []
   const settingsByCompany = new Map<string, ContentSettings>()
 
   return {
     images,
+    reports,
 
     setSettings(companyId, settings) {
       settingsByCompany.set(companyId, {
@@ -90,6 +94,52 @@ export function createInMemoryCommunityStore(
         .filter((image) => image.companyId === companyId && image.accountId === accountId && image.createdAt > since)
         .map((image) => image.createdAt)
         .sort((left, right) => left.getTime() - right.getTime())
+    },
+
+    async upsertSettings({ companyId, settings }) {
+      settingsByCompany.set(companyId, { ...settings })
+      return settings
+    },
+
+    async createReport({ companyId, postId, reason, now }) {
+      const row: PostReportRow = {
+        id: randomUUID(),
+        companyId,
+        postId,
+        reason,
+        createdAt: now,
+        resolvedAt: null,
+        resolvedBy: null,
+      }
+      reports.push(row)
+      return { ...row }
+    },
+
+    async listReports({ companyId, status, page, pageSize }) {
+      const matched = reports
+        .filter((row) => row.companyId === companyId && (status === 'open') === (row.resolvedAt === null))
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime() || left.id.localeCompare(right.id))
+      return {
+        rows: matched.slice((page - 1) * pageSize, page * pageSize).map((row) => ({ ...row })),
+        total: matched.length,
+      }
+    },
+
+    async resolveReport({ companyId, id, actorUserId, now }) {
+      const row = reports.find((candidate) => candidate.companyId === companyId && candidate.id === id)
+      if (!row) return undefined
+      row.resolvedAt ??= now
+      row.resolvedBy ??= actorUserId
+      return { ...row }
+    },
+
+    async countOpenReports({ companyId, postIds }) {
+      const counts = new Map<string, number>()
+      for (const row of reports) {
+        if (row.companyId !== companyId || row.resolvedAt !== null || !postIds.includes(row.postId)) continue
+        counts.set(row.postId, (counts.get(row.postId) ?? 0) + 1)
+      }
+      return counts
     },
   }
 }

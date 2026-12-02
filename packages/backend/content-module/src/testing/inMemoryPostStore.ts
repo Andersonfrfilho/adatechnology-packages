@@ -69,6 +69,13 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
       return row ? { ...row } : undefined
     },
 
+    async findPublicById({ companyId, id, now }) {
+      const row = rows.find(
+        (candidate) => candidate.companyId === companyId && candidate.id === id && isPublic(candidate, now),
+      )
+      return row ? { ...row } : undefined
+    },
+
     async findPublicByFormerSlug({ companyId, slug, now }) {
       const former = formerSlugs.find((entry) => entry.companyId === companyId && entry.slug === slug)
       const row = rows.find((candidate) => candidate.id === former?.postId && isPublic(candidate, now))

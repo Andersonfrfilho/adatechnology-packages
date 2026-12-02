@@ -12,13 +12,14 @@ import {
   type Pagination,
   type Post,
   type PostOrigin,
+  type PostReport,
   type PostStatus,
   type PostSummary,
   type PublicPost,
   type PublicPostSummary,
 } from '@adatechnology/content-contracts'
 
-import type { PostRow } from '../schema/schema'
+import type { PostReportRow, PostRow } from '../schema/schema'
 
 /** Agendado cuja hora já passou é publicado: o painel mostra o estado que o leitor vê. */
 export function effectiveStatus(row: PostRow, now: Date): PostStatus {
@@ -125,5 +126,16 @@ export function toCommunityPost(row: PostRow): CommunityPost {
     publishedAt: row.publishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+export function toPostReport(row: PostReportRow): PostReport {
+  return {
+    id: row.id,
+    postId: row.postId,
+    reason: row.reason,
+    createdAt: row.createdAt.toISOString(),
+    resolvedAt: row.resolvedAt?.toISOString() ?? null,
+    resolvedBy: row.resolvedBy,
   }
 }

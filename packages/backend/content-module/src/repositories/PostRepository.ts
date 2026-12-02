@@ -19,6 +19,7 @@ import {
   postDueCondition,
   postOwnedByCondition,
   postPublicCondition,
+  postPublicIdCondition,
   postPublicListCondition,
   postPublicShortIdCondition,
   postShortIdCondition,
@@ -78,6 +79,11 @@ export class PostRepository implements PostStorePort {
 
   async findPublicByShortId(params: { companyId: string; shortId: string; now: Date }): Promise<PostRow | undefined> {
     const [row] = await this.db.select().from(posts).where(postPublicShortIdCondition(params)).limit(1)
+    return row
+  }
+
+  async findPublicById(params: { companyId: string; id: string; now: Date }): Promise<PostRow | undefined> {
+    const [row] = await this.db.select().from(posts).where(postPublicIdCondition(params)).limit(1)
     return row
   }
 
@@ -151,6 +157,8 @@ export class PostRepository implements PostStorePort {
     const counted = (condition: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${condition})::int`
     // As abas existentes são da equipe: post da comunidade tem as suas (`pendingReview`, `rejected`).
     const staff = sql`${posts.origin} = ${POST_ORIGIN.STAFF}`
+    // O driver bun-sql grava o jsonb como string JSON (escalar): `->>` direto devolveria null, então desembrulha antes.
+    const revisionState = sql`(case when jsonb_typeof(${posts.pendingRevision}) = 'string' then (${posts.pendingRevision} #>> '{}')::jsonb else ${posts.pendingRevision} end) ->> 'state'`
     const livePublished = sql`(${posts.status} = ${POST_STATUS.PUBLISHED} or (${posts.status} = ${POST_STATUS.SCHEDULED} and ${posts.publishedAt} <= ${now}))`
     const [row] = await this.db
       .select({
@@ -162,7 +170,7 @@ export class PostRepository implements PostStorePort {
         archived: counted(sql`${staff} and not ${posts.isTemplate} and ${posts.status} = ${POST_STATUS.ARCHIVED}`),
         templates: counted(sql`${posts.isTemplate} and ${posts.status} <> ${POST_STATUS.ARCHIVED}`),
         pendingReview: counted(
-          sql`${posts.status} = ${POST_STATUS.PENDING_REVIEW} or ${posts.pendingRevision} ->> 'state' = ${COMMUNITY_REVISION_STATE.PENDING}`,
+          sql`${posts.status} = ${POST_STATUS.PENDING_REVIEW} or ${revisionState} = ${COMMUNITY_REVISION_STATE.PENDING}`,
         ),
         rejected: counted(sql`${posts.status} = ${POST_STATUS.REJECTED}`),
       })

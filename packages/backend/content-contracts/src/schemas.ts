@@ -221,6 +221,16 @@ export const createPostReportSchema = z
   .strict()
 export type CreatePostReportInput = z.input<typeof createPostReportSchema>
 
+export const REPORT_STATUSES = ['open', 'resolved'] as const
+export type ReportStatus = (typeof REPORT_STATUSES)[number]
+
+export const listPostReportsQuerySchema = z.object({
+  page: pageSchema,
+  pageSize: z.coerce.number().int().min(1).max(POST_LIMITS.ADMIN_PAGE_SIZE).default(20),
+  status: z.enum(REPORT_STATUSES).default('open'),
+})
+export type ListPostReportsQuery = z.output<typeof listPostReportsQuerySchema>
+
 /** Lida do jsonb `pending_revision`: valida na leitura porque a coluna não tem forma garantida pelo banco. */
 export const communityRevisionSchema = z.object({
   title: z.string(),

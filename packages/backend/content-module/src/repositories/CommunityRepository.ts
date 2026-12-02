@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { and, asc, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import {
   COMMUNITY_MODERATIONS,
   DEFAULT_CONTENT_SETTINGS,
@@ -13,7 +13,7 @@ import {
 } from '@adatechnology/content-contracts'
 
 import type { ContentDatabase } from '../database.types'
-import { communityImages, contentSettings, posts } from '../schema/schema'
+import { communityImages, contentSettings, postReports, posts, type PostReportRow } from '../schema/schema'
 import { COMMUNITY_WINDOW_MS } from '../shared/community.constant'
 import type { CommunityCreateOutcome, CommunityStorePort, PostPage } from '../use-cases/contentModule.types'
 
@@ -130,5 +130,78 @@ export class CommunityRepository implements CommunityStorePort {
       )
       .orderBy(asc(communityImages.createdAt))
     return rows.map((row) => row.createdAt)
+  }
+
+  async upsertSettings(params: Parameters<CommunityStorePort['upsertSettings']>[0]): Promise<ContentSettings> {
+    const { companyId, settings, now } = params
+    const values = { ...settings, updatedAt: now }
+    await this.db
+      .insert(contentSettings)
+      .values({ companyId, ...values })
+      .onConflictDoUpdate({ target: contentSettings.companyId, set: values })
+    return settings
+  }
+
+  async createReport(params: Parameters<CommunityStorePort['createReport']>[0]): Promise<PostReportRow> {
+    const { now, ...values } = params
+    const [row] = await this.db
+      .insert(postReports)
+      .values({ ...values, createdAt: now })
+      .returning()
+    if (!row) throw new Error('content-module: insert em post_reports não retornou linha')
+    return row
+  }
+
+  async listReports(
+    params: Parameters<CommunityStorePort['listReports']>[0],
+  ): ReturnType<CommunityStorePort['listReports']> {
+    const where = and(
+      eq(postReports.companyId, params.companyId),
+      params.status === 'open' ? isNull(postReports.resolvedAt) : isNotNull(postReports.resolvedAt),
+    )
+    const [rows, [counted]] = await Promise.all([
+      this.db
+        .select()
+        .from(postReports)
+        .where(where)
+        .orderBy(desc(postReports.createdAt), asc(postReports.id))
+        .limit(params.pageSize)
+        .offset((params.page - 1) * params.pageSize),
+      this.db
+        .select({ value: sql<number>`count(*)::int` })
+        .from(postReports)
+        .where(where),
+    ])
+    return { rows, total: counted?.value ?? 0 }
+  }
+
+  async resolveReport(params: Parameters<CommunityStorePort['resolveReport']>[0]): Promise<PostReportRow | undefined> {
+    const [row] = await this.db
+      .update(postReports)
+      .set({
+        resolvedAt: sql`coalesce(${postReports.resolvedAt}, ${params.now.toISOString()}::timestamptz)`,
+        resolvedBy: sql`coalesce(${postReports.resolvedBy}, ${params.actorUserId})`,
+      })
+      .where(and(eq(postReports.companyId, params.companyId), eq(postReports.id, params.id)))
+      .returning()
+    return row
+  }
+
+  async countOpenReports(
+    params: Parameters<CommunityStorePort['countOpenReports']>[0],
+  ): Promise<ReadonlyMap<string, number>> {
+    if (params.postIds.length === 0) return new Map()
+    const rows = await this.db
+      .select({ postId: postReports.postId, value: sql<number>`count(*)::int` })
+      .from(postReports)
+      .where(
+        and(
+          eq(postReports.companyId, params.companyId),
+          isNull(postReports.resolvedAt),
+          inArray(postReports.postId, [...params.postIds]),
+        ),
+      )
+      .groupBy(postReports.postId)
+    return new Map(rows.map((row) => [row.postId, row.value]))
   }
 }

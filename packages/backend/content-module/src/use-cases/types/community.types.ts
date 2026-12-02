@@ -3,8 +3,14 @@
  */
 
 import type {
+  BulkModerationInput,
   CommunityAuthorPort,
+  ContentSettingsInput,
   CreateCommunityPostInput,
+  CreatePostReportInput,
+  ListPostReportsQuery,
+  RejectPostInput,
+  UnpublishCommunityPostInput,
   UpdateCommunityPostInput,
 } from '@adatechnology/content-contracts'
 
@@ -59,3 +65,38 @@ export type UploadCommunityImageParams = {
 }
 
 export type UploadCommunityImageResult = { readonly url: string; readonly key: string }
+
+/** Ações da equipe: `companyId` e `actorUserId` vêm do `auth` da rota, nunca do corpo. */
+export type ModerateCommunityPostParams = {
+  readonly companyId: string
+  readonly id: string
+  readonly actorUserId: string
+}
+
+export type RejectCommunityPostParams = ModerateCommunityPostParams & { readonly input: RejectPostInput }
+
+export type UnpublishCommunityPostParams = ModerateCommunityPostParams & {
+  readonly input?: UnpublishCommunityPostInput
+}
+
+export type ModerateCommunityPostsInBulkParams = {
+  readonly companyId: string
+  readonly actorUserId: string
+  readonly input: BulkModerationInput
+}
+
+export type UpdateContentSettingsParams = { readonly companyId: string; readonly input: ContentSettingsInput }
+
+export type CreatePostReportParams = {
+  readonly companyId: string
+  readonly postId: string
+  readonly input: CreatePostReportInput
+}
+
+export type ListPostReportsParams = { readonly companyId: string } & Partial<ListPostReportsQuery>
+
+export type ResolvePostReportParams = {
+  readonly companyId: string
+  readonly id: string
+  readonly actorUserId: string
+}

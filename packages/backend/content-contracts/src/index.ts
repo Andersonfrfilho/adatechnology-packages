@@ -91,6 +91,8 @@ export {
   bulkModerationSchema,
   contentSettingsSchema,
   createPostReportSchema,
+  REPORT_STATUSES,
+  listPostReportsQuerySchema,
   communityRevisionSchema,
 } from './schemas'
 export type {
@@ -115,6 +117,8 @@ export type {
   BulkModerationInput,
   ContentSettingsInput,
   CreatePostReportInput,
+  ReportStatus,
+  ListPostReportsQuery,
 } from './schemas'
 
 export { POST_EVENT, DEFAULT_ADMIN_SCOPES, DEFAULT_PUBLIC_CACHE_CONTROL } from './providers'
