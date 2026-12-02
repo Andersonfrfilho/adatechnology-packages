@@ -26,6 +26,13 @@ describe('contentOpenApiPaths', () => {
     }
   })
 
+  it('lista POST /posts/images com o operationId uploadPostImage', () => {
+    const paths = contentOpenApiPaths({ routes, basePath: '/v1' })
+    expect((paths['/v1/posts/images'] as Record<string, { operationId: string }> | undefined)?.post?.operationId).toBe(
+      'uploadPostImage',
+    )
+  })
+
   it('operationIds são únicos e a tag é content', () => {
     const ids = routes.map((route) => route.operationId)
     expect(new Set(ids).size).toBe(ids.length)
@@ -37,6 +44,7 @@ describe('contentOpenApiPaths', () => {
     const paths = routes.map((route) => route.path)
     expect(paths.indexOf('/posts/tags')).toBeLessThan(paths.indexOf('/posts/:id'))
     expect(paths.indexOf('/posts/cover-images')).toBeLessThan(paths.indexOf('/posts/:id'))
+    expect(paths.indexOf('/posts/images')).toBeLessThan(paths.indexOf('/posts/:id'))
     expect(paths.indexOf('/posts/counts')).toBeLessThan(paths.indexOf('/posts/:id'))
   })
 })

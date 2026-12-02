@@ -42,6 +42,7 @@ import {
 import { PublishDueUseCase, RepublishPostUseCase } from './use-cases/Scheduling.use-cases'
 import { CountPostsUseCase, CreateFromTemplateUseCase, SaveAsTemplateUseCase } from './use-cases/Template.use-cases'
 import { UploadCoverImageUseCase } from './use-cases/UploadCoverImage.use-case'
+import { UploadImageUseCase } from './use-cases/UploadImage.use-case'
 
 export type ContentModuleProviders = {
   /** Sem storage, a capa é só por URL e a rota de upload não sobe. */
@@ -85,6 +86,8 @@ export type ContentModule = {
     readonly publishDue: PublishDueUseCase
     /** Capacidade por ausência: sem `providers.imageStorage`, não existe. */
     readonly uploadCoverImage?: UploadCoverImageUseCase
+    /** Foto no corpo do post: mesmas regras da capa. */
+    readonly uploadImage?: UploadImageUseCase
     /** Sem `config.feed`, feed e sitemap não existem. */
     readonly buildFeed?: BuildFeedUseCase
     readonly listSitemapEntries?: ListSitemapEntriesUseCase
@@ -145,7 +148,12 @@ export function createContentModule(params: CreateContentModuleParams): ContentM
       updateRecurrence: new UpdateRecurrenceUseCase(dependencies),
       removeRecurrence: new RemoveRecurrenceUseCase(dependencies),
       publishDue: new PublishDueUseCase(dependencies),
-      ...(dependencies.imageStorage ? { uploadCoverImage: new UploadCoverImageUseCase(dependencies) } : {}),
+      ...(dependencies.imageStorage
+        ? {
+            uploadCoverImage: new UploadCoverImageUseCase(dependencies),
+            uploadImage: new UploadImageUseCase(dependencies),
+          }
+        : {}),
       ...(config.feed
         ? {
             buildFeed: new BuildFeedUseCase(dependencies, config.feed),

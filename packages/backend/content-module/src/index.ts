@@ -45,9 +45,11 @@ export {
 export type { TagScope } from './use-cases/PublicPost.use-cases'
 export { UploadCoverImageUseCase } from './use-cases/UploadCoverImage.use-case'
 export type { UploadCoverImageParams, UploadCoverImageResult } from './use-cases/UploadCoverImage.use-case'
+export { UploadImageUseCase } from './use-cases/UploadImage.use-case'
+export type { UploadImageParams, UploadImageResult } from './use-cases/UploadImage.use-case'
 export { BuildFeedUseCase, ListSitemapEntriesUseCase, FEED_FORMAT } from './use-cases/Feed.use-cases'
 export type { FeedFormat } from './use-cases/Feed.use-cases'
-export { COVER_IMAGE } from './shared/coverImage.constant'
+export { CONTENT_IMAGE, COVER_IMAGE } from './shared/coverImage.constant'
 
 export { createInMemoryPostStore } from './testing/inMemoryPostStore'
 

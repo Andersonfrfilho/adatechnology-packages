@@ -62,6 +62,28 @@ export function buildAdminRoutes(module: ContentModule): ModuleRoute[] {
       ]
     : []
 
+  const imageRoutes: ModuleRoute[] = useCases.uploadImage
+    ? [
+        {
+          ...admin,
+          method: 'POST',
+          path: '/posts/images',
+          operationId: 'uploadPostImage',
+          summary: 'Envia uma foto do corpo do post (bytes crus, Content-Type jpeg/png/webp) e devolve a URL',
+          async handler(context) {
+            const upload = useCases.uploadImage
+            if (!upload) return { kind: 'empty', status: 404 }
+            const result = await upload.execute({
+              companyId: requireCompany(context),
+              bytes: context.rawBody ?? new Uint8Array(),
+              mimeType: context.headers['content-type'] ?? '',
+            })
+            return json(201, result)
+          },
+        },
+      ]
+    : []
+
   return [
     {
       ...admin,
@@ -119,6 +141,7 @@ export function buildAdminRoutes(module: ContentModule): ModuleRoute[] {
     },
     ...recurrenceRoutes(module),
     ...uploadRoutes,
+    ...imageRoutes,
     {
       ...admin,
       method: 'GET',

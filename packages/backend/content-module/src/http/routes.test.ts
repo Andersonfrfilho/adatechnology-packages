@@ -9,7 +9,7 @@ import { describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { createModuleFetchRouter } from '@adatechnology/module-http/fetch'
 import type { AuthContextResolverPort } from '@adatechnology/module-http'
-import type { ContentModuleConfig } from '@adatechnology/content-contracts'
+import type { ContentImageStoragePort, ContentModuleConfig } from '@adatechnology/content-contracts'
 
 import { buildTestModule } from '../testing/buildTestModule'
 import { createContentRoutes } from './routes'
@@ -18,8 +18,18 @@ const COMPANY_A = randomUUID()
 const COMPANY_B = randomUUID()
 const FEED: ContentModuleConfig = { feed: { siteUrl: 'https://example.com', title: 'Novidades', language: 'pt-BR' } }
 
-function setup(params: { scopes?: string[]; config?: ContentModuleConfig; withPublic?: boolean } = {}) {
-  const { module, store, clock } = buildTestModule(params.config ? { config: params.config } : {})
+function setup(
+  params: {
+    scopes?: string[]
+    config?: ContentModuleConfig
+    withPublic?: boolean
+    imageStorage?: ContentImageStoragePort
+  } = {},
+) {
+  const { module, store, clock } = buildTestModule({
+    ...(params.config ? { config: params.config } : {}),
+    ...(params.imageStorage ? { imageStorage: params.imageStorage } : {}),
+  })
   const authResolver: AuthContextResolverPort = {
     async resolve({ headers }) {
       const companyId = headers['x-company']
@@ -37,12 +47,12 @@ function setup(params: { scopes?: string[]; config?: ContentModuleConfig; withPu
         }),
   })
   const router = createModuleFetchRouter({ routes, basePath: '/v1', authResolver })
-  const call = (path: string, init: RequestInit & { company?: string; host?: string } = {}) =>
+  const call = (path: string, init: RequestInit & { company?: string; host?: string; contentType?: string } = {}) =>
     router.handle(
       new Request(`http://localhost/v1${path}`, {
         ...init,
         headers: {
-          'content-type': 'application/json',
+          'content-type': init.contentType ?? 'application/json',
           ...(init.company ? { 'x-company': init.company } : {}),
           ...(init.host ? { host: init.host } : {}),
         },
@@ -144,6 +154,34 @@ describe('admin', () => {
   it('rota de upload só existe com storage', async () => {
     const { routes } = setup()
     expect(routes.some((route) => route.operationId === 'uploadPostCoverImage')).toBe(false)
+    expect(routes.some((route) => route.operationId === 'uploadPostImage')).toBe(false)
+
+    const withStorage = setup({ imageStorage: { upload: async ({ key }) => ({ url: key, key }) } }).routes
+    expect(withStorage.some((route) => route.operationId === 'uploadPostImage')).toBe(true)
+    expect(withStorage.find((route) => route.operationId === 'uploadPostImage')?.path).toBe('/posts/images')
+  })
+
+  it('foto do corpo: png vira URL e chave; svg é recusado com 400', async () => {
+    const storage = { upload: async ({ key }: { key: string }) => ({ url: `https://cdn.example.com/${key}`, key }) }
+    const { call } = setup({ imageStorage: storage })
+    const png = await call('/posts/images', {
+      method: 'POST',
+      company: COMPANY_A,
+      contentType: 'image/png',
+      body: new Uint8Array([137, 80, 78, 71]),
+    })
+    expect(png.status).toBe(201)
+    const { data } = (await png.json()) as { data: { url: string; key: string } }
+    expect(data.key).toMatch(new RegExp(`^content/posts/${COMPANY_A}/[0-9a-f-]{36}\\.png$`))
+    expect(data.url).toBe(`https://cdn.example.com/${data.key}`)
+
+    const svg = await call('/posts/images', {
+      method: 'POST',
+      company: COMPANY_A,
+      contentType: 'image/svg+xml',
+      body: new Uint8Array([60, 115, 118, 103, 62]),
+    })
+    expect(svg.status).toBe(400)
   })
 })
 
