@@ -230,6 +230,17 @@ describe('capa', () => {
 
   it('sem storage, o use-case não existe', () => {
     expect(buildTestModule().module.useCases.uploadCoverImage).toBeUndefined()
+    expect(buildTestModule().module.useCases.uploadImage).toBeUndefined()
+  })
+
+  it('foto do corpo usa a mesma regra da capa', async () => {
+    const upload = buildTestModule({ imageStorage: storage }).module.useCases.uploadImage
+    if (!upload) throw new Error('upload ausente')
+    const result = await upload.execute({ companyId: COMPANY_B, bytes: new Uint8Array([1]), mimeType: 'image/webp' })
+    expect(result.key).toMatch(new RegExp(`^content/posts/${COMPANY_B}/[0-9a-f-]{36}\\.webp$`))
+    await expect(
+      upload.execute({ companyId: COMPANY_B, bytes: new Uint8Array([1]), mimeType: 'image/svg+xml' }),
+    ).rejects.toMatchObject({ details: { reason: 'unsupported_type' } })
   })
 
   it('aceita jpeg/png/webp com chave sem nome de arquivo; recusa svg, vazio e grande', async () => {

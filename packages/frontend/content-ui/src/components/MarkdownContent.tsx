@@ -15,7 +15,11 @@ import {
   type MarkdownBlock,
   type MarkdownInline,
 } from '@adatechnology/content-contracts'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+
+import { collectViewerImages } from '../lib/imageGallery'
+import { ImageLightbox } from './ImageLightbox'
+import { ZoomableImage } from './ZoomableImage'
 
 export type MarkdownContentProps = {
   readonly markdown: string
@@ -24,7 +28,13 @@ export type MarkdownContentProps = {
   readonly className?: string
 }
 
-type RenderContext = { readonly offset: number; readonly nextHeadingId: (text: string) => string }
+type RenderContext = {
+  readonly offset: number
+  readonly nextHeadingId: (text: string) => string
+  readonly nextImageIndex: () => number
+  readonly imageCount: number
+  readonly onOpenImage: (index: number) => void
+}
 
 function renderInline(nodes: readonly MarkdownInline[]): ReactNode[] {
   return nodes.map((node, index) => {
@@ -87,6 +97,34 @@ function renderBlock(block: MarkdownBlock, key: number, context: RenderContext, 
       )
     case 'thematicBreak':
       return <hr key={key} />
+    case 'figure':
+      return (
+        <figure key={key} className="adc-figure">
+          <ZoomableImage
+            image={block.image}
+            index={context.nextImageIndex()}
+            total={context.imageCount}
+            onOpen={context.onOpenImage}
+          />
+          <figcaption>{block.caption}</figcaption>
+        </figure>
+      )
+    case 'gallery':
+      return (
+        <div key={key} className="adc-gallery" data-count={block.images.length}>
+          {block.images.map((image, index) => (
+            <figure key={index} className="adc-figure">
+              <ZoomableImage
+                image={image}
+                index={context.nextImageIndex()}
+                total={context.imageCount}
+                onOpen={context.onOpenImage}
+              />
+              {image.caption ? <figcaption>{image.caption}</figcaption> : null}
+            </figure>
+          ))}
+        </div>
+      )
     case 'list': {
       const items = block.items.map((item, index) => (
         <li key={index}>{item.map((child, childIndex) => renderBlock(child, childIndex, context, block.tight))}</li>
@@ -104,10 +142,22 @@ function renderBlock(block: MarkdownBlock, key: number, context: RenderContext, 
 
 export function MarkdownContent({ markdown, headingLevelOffset = 0, className }: MarkdownContentProps) {
   const document = useMemo(() => parseMarkdown(markdown), [markdown])
-  const context: RenderContext = { offset: headingLevelOffset, nextHeadingId: createHeadingIdGenerator() }
+  const images = useMemo(() => collectViewerImages(document), [document])
+  const [openIndex, setOpenIndex] = useState<number | null>(null)
+  let imageCursor = 0
+  const context: RenderContext = {
+    offset: headingLevelOffset,
+    nextHeadingId: createHeadingIdGenerator(),
+    nextImageIndex: () => imageCursor++,
+    imageCount: images.length,
+    onOpenImage: setOpenIndex,
+  }
   return (
     <div className={['adc-prose', className].filter(Boolean).join(' ')}>
       {document.children.map((block, index) => renderBlock(block, index, context))}
+      {openIndex !== null && (
+        <ImageLightbox images={images} initialIndex={openIndex} onClose={() => setOpenIndex(null)} />
+      )}
     </div>
   )
 }

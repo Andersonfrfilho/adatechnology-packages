@@ -34,7 +34,10 @@ function blockToPlainText(block: MarkdownBlock): string {
       return block.children.map(blockToPlainText).join('\n\n')
     case 'list':
       return block.items.map((item) => item.map(blockToPlainText).join('\n')).join('\n')
+    case 'figure':
+      return block.caption
     case 'thematicBreak':
+    case 'gallery':
       return ''
   }
 }

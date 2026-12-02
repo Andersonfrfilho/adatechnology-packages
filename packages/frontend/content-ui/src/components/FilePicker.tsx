@@ -9,14 +9,15 @@ import { ImageUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 export type FilePickerProps = {
-  readonly buttonLabel: string
-  readonly emptyLabel: string
+  readonly labels: { readonly button: string; readonly empty: string }
   readonly accept: string
   readonly isBusy?: boolean
-  readonly onPick: (file: File) => void
+  /** Com vários, o `onPick` recebe todos de uma vez e o campo mantém o texto vazio (dica). */
+  readonly isMultiple?: boolean
+  readonly onPick: (files: readonly File[]) => void
 }
 
-export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, onPick }: FilePickerProps) {
+export function FilePicker({ labels, accept, isBusy = false, isMultiple = false, onPick }: FilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [fileName, setFileName] = useState('')
 
@@ -24,22 +25,24 @@ export function FilePicker({ buttonLabel, emptyLabel, accept, isBusy = false, on
     <div className="adc-file-picker">
       <button type="button" className="adc-button" disabled={isBusy} onClick={() => inputRef.current?.click()}>
         <ImageUp aria-hidden="true" className="adc-icon" />
-        {buttonLabel}
+        {labels.button}
       </button>
       <span className="adc-file-name" aria-live="polite">
-        {fileName || emptyLabel}
+        {fileName || labels.empty}
       </span>
       <input
         ref={inputRef}
         hidden
         type="file"
         accept={accept}
+        multiple={isMultiple}
         onChange={(event) => {
-          const file = event.target.files?.[0]
+          const files = Array.from(event.target.files ?? [])
           event.target.value = ''
+          const [file] = files
           if (!file) return
-          setFileName(file.name)
-          onPick(file)
+          if (!isMultiple) setFileName(file.name)
+          onPick(files)
         }}
       />
     </div>

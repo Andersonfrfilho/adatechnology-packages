@@ -7,7 +7,7 @@
  * cumpre. O `content-ui` avisa antes de enviar; o servidor recusa de novo porque o cliente não é
  * fonte de verdade.
  */
-export const COVER_IMAGE = {
+export const CONTENT_IMAGE = {
   MAX_BYTES: 1024 * 1024,
   KEY_PREFIX: 'content/posts',
   EXTENSION_BY_MIME: {
@@ -16,3 +16,5 @@ export const COVER_IMAGE = {
     'image/webp': 'webp',
   } as Readonly<Record<string, string | undefined>>,
 } as const
+
+export const COVER_IMAGE = CONTENT_IMAGE

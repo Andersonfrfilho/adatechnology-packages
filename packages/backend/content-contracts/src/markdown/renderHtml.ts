@@ -8,7 +8,7 @@
  */
 
 import { createHeadingIdGenerator } from './headingIds'
-import type { MarkdownBlock, MarkdownDocument, MarkdownInline } from './markdown.types'
+import type { MarkdownBlock, MarkdownDocument, MarkdownGalleryImage, MarkdownInline } from './markdown.types'
 import { parseMarkdown } from './parseMarkdown'
 import { inlineToPlainText } from './plainText'
 import { isAbsoluteHttpUrl } from './sanitizeUrl'
@@ -80,6 +80,12 @@ function renderInlineNode(node: MarkdownInline, context: RenderContext): string 
   }
 }
 
+function renderFigure(image: MarkdownGalleryImage, caption: string | undefined): string {
+  const img = `<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" loading="lazy" decoding="async">`
+  const figcaption = caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''
+  return `<figure class="adc-figure">${img}${figcaption}</figure>`
+}
+
 function renderBlock(block: MarkdownBlock, context: RenderContext, tight = false): string {
   switch (block.type) {
     case 'heading': {
@@ -100,6 +106,12 @@ function renderBlock(block: MarkdownBlock, context: RenderContext, tight = false
     }
     case 'thematicBreak':
       return '<hr>'
+    case 'figure':
+      return renderFigure(block.image, block.caption)
+    case 'gallery':
+      return `<div class="adc-gallery" data-count="${block.images.length}">${block.images
+        .map((image) => renderFigure(image, image.caption))
+        .join('')}</div>`
     case 'list': {
       const tag = block.ordered ? 'ol' : 'ul'
       const start = block.ordered && block.start !== undefined && block.start !== 1 ? ` start="${block.start}"` : ''

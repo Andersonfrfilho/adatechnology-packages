@@ -62,6 +62,8 @@ export type ContentAdminApi = {
   removeRecurrence?(id: string): Promise<void>
   /** Ausente: o filtro de tag vira campo livre e o editor não sugere tags. */
   listTags?(): Promise<readonly TagCount[]>
+  /** Upload genérico de foto; ausente, o editor cai em `uploadCoverImage`. */
+  uploadImage?(file: File): Promise<{ readonly url: string; readonly key: string }>
   /** Ausente: a capa é só por URL — sem alvo de upload que sempre falharia. */
   uploadCoverImage?(file: File): Promise<{ readonly url: string; readonly key: string }>
 }

@@ -8,6 +8,7 @@
 
 import type { MarkdownBlock, MarkdownDocument } from './markdown.types'
 import { parseInline } from './parseInline'
+import { paragraphToBlock } from './paragraphToBlock'
 
 const MAX_BLOCK_DEPTH = 6
 
@@ -118,7 +119,7 @@ function parseParagraph(lines: readonly string[], index: number, depth: number):
     content.push(line.trimStart())
     cursor += 1
   }
-  return { block: { type: 'paragraph', children: parseInline(content.join('\n').trimEnd()) }, next: cursor }
+  return { block: paragraphToBlock(parseInline(content.join('\n').trimEnd())), next: cursor }
 }
 
 function readMarker(
