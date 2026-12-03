@@ -19,7 +19,8 @@ export type ReviewDecision =
 export type CommunityReviewActionsProps = {
   readonly available: ModerationActions
   readonly isBusy: boolean
-  readonly error: string | undefined
+  /** Erro fixo ao lado dos botões; a tela de revisão avisa por `Toast`. */
+  readonly error?: string | undefined
   readonly onDecide: (decision: ReviewDecision) => void
 }
 

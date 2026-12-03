@@ -10,6 +10,7 @@ import { useContentText } from '../providers/ContentProvider'
 import { CommunityReportsList } from './CommunityReportsList'
 import { ReportsPager } from './ReportsPager'
 import { SegmentedControl } from './SegmentedControl'
+import { Toast } from './Toast'
 
 export type CommunityReportsPageProps = {
   /** Abre o post denunciado (o host leva à revisão ou à página pública). */
@@ -49,11 +50,6 @@ export function CommunityReportsPage({
           { id: 'resolved', label: messages.reportsFilterResolved },
         ]}
       />
-      {state.error && (
-        <p className="adc-error" role="alert">
-          {state.error}
-        </p>
-      )}
       <CommunityReportsList
         state={state}
         onOpenPost={onOpenPost}
@@ -61,6 +57,7 @@ export function CommunityReportsPage({
         {...(getPostSiteHref ? { getPostSiteHref } : {})}
       />
       <ReportsPager page={state.page} totalPages={state.totalPages} onPage={state.setPage} />
+      <Toast toast={state.toast.toast} onDismiss={state.toast.dismiss} />
     </section>
   )
 }

@@ -17,8 +17,10 @@ import { CommunityReviewBody } from './CommunityReviewBody'
 import { ContentWorkspace } from './ContentWorkspace'
 import { ModerationBatchBar } from './ModerationBatchBar'
 import { ModerationNoteDialog } from './ModerationNoteDialog'
+import type { ToastState } from '../hooks/useToast'
 import { NumberStepper } from './NumberStepper'
 import { SegmentedControl } from './SegmentedControl'
+import { Toast } from './Toast'
 
 const adminApi = (extra: Partial<ContentAdminApi> = {}): ContentAdminApi => ({
   listPosts: async () => ({ data: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } }),
@@ -250,6 +252,29 @@ describe('controles de configuração', () => {
     expect(html).toMatch(/aria-label="Diminuir" disabled=""/)
     expect(html).not.toMatch(/aria-label="Aumentar" disabled=""/)
     expect(html).toContain('De 1 a 50')
+  })
+})
+
+describe('aviso de ação (toast)', () => {
+  const render = (toast: ToastState | undefined) =>
+    renderToStaticMarkup(
+      <ContentProvider>
+        <Toast toast={toast} onDismiss={() => undefined} />
+      </ContentProvider>,
+    )
+
+  it('sucesso é status educado; erro é alert; ambos com botão Fechar', () => {
+    const success = render({ id: 1, kind: 'success', text: 'Post aprovado.' })
+    expect(success).toContain('role="status"')
+    expect(success).toContain('Post aprovado.')
+    expect(success).toContain('aria-label="Fechar"')
+    const failure = render({ id: 2, kind: 'error', text: 'Não foi possível concluir a ação. Tente de novo.' })
+    expect(failure).toContain('role="alert"')
+    expect(failure).toContain('adc-toast--error')
+  })
+
+  it('sem aviso não renderiza nada', () => {
+    expect(render(undefined)).toBe('')
   })
 })
 

@@ -13,6 +13,8 @@ export function useBulkModeration(params: {
   readonly ids: readonly string[]
   /** `updatedAt` lido na lista, por id: o servidor recusa (409) o que mudou desde então. */
   readonly expectedUpdatedAt?: Readonly<Record<string, string>>
+  /** Título por id, para o resumo dizer quais posts falharam. */
+  readonly titlesById?: Readonly<Record<string, string>>
   readonly onDone: () => void
 }) {
   const api = useContentAdminApi()
@@ -30,7 +32,7 @@ export function useBulkModeration(params: {
         ...(note ? { note } : {}),
         ...(params.expectedUpdatedAt ? { expectedUpdatedAt: params.expectedUpdatedAt } : {}),
       })
-      setSummary(summarizeBulkResult(result, action, text))
+      setSummary(summarizeBulkResult(result, action, text, params.titlesById))
     } catch {
       setSummary(text.messages.reviewActionError)
     }

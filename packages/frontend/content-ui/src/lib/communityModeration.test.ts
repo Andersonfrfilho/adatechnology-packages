@@ -114,6 +114,18 @@ describe('resumo do lote', () => {
     expect(summarizeBulkResult(result([], failed), 'reject', ptBR)).toBe('2 falharam: Estado inválido.')
   })
 
+  it('com títulos, lista cada post que falhou pelo nome', () => {
+    const failed = [
+      { id: 'a', code: 'X', message: 'Estado inválido.' },
+      { id: 'b', code: 'X', message: 'Estado inválido.' },
+      { id: 'z', code: 'X', message: 'Sumiu.' },
+    ]
+    const summary = summarizeBulkResult(result(['c'], failed), 'reject', ptBR, { a: 'Trilha do rio', b: 'Pôr do sol' })
+    expect(summary).toBe(
+      '1 recusado, 3 falharam: Trilha do rio: Estado inválido.; Pôr do sol: Estado inválido.; Sumiu.',
+    )
+  })
+
   it('escolhe a forma pelo idioma', () => {
     expect(pluralMessage('{count} um|{count} vários', 1, 'pt-BR')).toBe('1 um')
     expect(pluralMessage('{count} um|{count} vários', 2, 'en')).toBe('2 vários')

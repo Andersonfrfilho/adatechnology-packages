@@ -16,6 +16,7 @@ export type ModerationBatchBarProps = {
   readonly ids: readonly string[]
   readonly tab: PostListTab | undefined
   readonly expectedUpdatedAt?: Readonly<Record<string, string>>
+  readonly titlesById?: Readonly<Record<string, string>>
   readonly onClearSelection: () => void
   readonly onDone: () => void
 }
@@ -25,6 +26,7 @@ export function ModerationBatchBar({
   ids,
   tab,
   expectedUpdatedAt,
+  titlesById,
   onClearSelection,
   onDone,
 }: ModerationBatchBarProps): ReactNode {
@@ -33,6 +35,7 @@ export function ModerationBatchBar({
   const bulk = useBulkModeration({
     ids,
     ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+    ...(titlesById ? { titlesById } : {}),
     onDone: () => {
       setPending(undefined)
       onDone()
