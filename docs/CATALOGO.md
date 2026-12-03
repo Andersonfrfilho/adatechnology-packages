@@ -309,6 +309,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 | [`web-booking-widget`](#adatechnologyweb-booking-widget) | reserva em página externa | `<ada-booking-widget>` |
 | [`google-calendar-provider`](#adatechnologygoogle-calendar-provider) | sincronizar com Google Agenda | `createGoogleCalendarProvider` |
 | [`beds24-channel-provider`](#adatechnologybeds24-channel-provider) | portais (Booking.com, Airbnb, Expedia, Decolar) pela Beds24: disponibilidade, diária e restrições saem, reservas entram por webhook e reconciliação | `createBeds24ChannelProvider` (porta `ChannelSyncPort` do `scheduling-contracts`) |
+| [`channel-sync-module`](#adatechnologychannel-sync-module) | estadias do produto → diária, estadia mín./máx., sem entrada/saída e fechado, com as divergências de preço | `buildChannelInventory` |
 
 Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Decolar", "reserva do portal entra na agenda" → `beds24-channel-provider` atrás do `ChannelSyncPort`. Não fale com a API dos portais nem escreva iCal à mão; a regra de preço do produto (pacote → diária) fica no app.
 
@@ -1066,6 +1067,17 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Precisa de:** Nenhuma.
 - **Compatibilidade:** Isomórfico.
 - **Usado por:** `ada-technology`, `comandada`
+
+### @adatechnology/channel-sync-module
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/channel-sync-module`
+- **Para quê:** Parte genérica da sincronização com channel manager, sem fornecedor. O produto informa as estadias que vende (uma por dia de entrada, com o total); o módulo devolve o inventário por dia do `ChannelSyncPort`.
+- **O que você ganha:**
+  - `buildChannelInventory`: diária = total da menor estadia que cobre a noite ÷ noites; estadia mínima/máxima por entrada; sem entrada, sem saída (inclui folga de saída) e fechado; unidades livres por noite
+  - `priceMismatches`: entradas cujo total no portal difere do preço do produto (mostrar à equipe antes de ligar o canal)
+- **Entradas:** `buildChannelInventory` em `src/buildChannelInventory.ts`
+- **Precisa de:** Nenhuma (funções puras). Fila, webhook e reconciliação entram nas próximas versões.
+- **Compatibilidade:** Isomórfico.
+- **Usado por:** nenhum ainda (previsto: `reservada`).
 
 ### @adatechnology/beds24-channel-provider
 - **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/beds24-channel-provider`
