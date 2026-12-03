@@ -10,6 +10,15 @@ import { useState } from 'react'
 import { describeError } from '../lib/apiError'
 import { usePaymentsContext, usePaymentsText } from '../providers/PaymentsProvider'
 
+function isWebUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 export function ReceiptButton({ chargeId }: { readonly chargeId: string }) {
   const { adminApi } = usePaymentsContext()
   const { messages } = usePaymentsText()
@@ -30,7 +39,8 @@ export function ReceiptButton({ chargeId }: { readonly chargeId: string }) {
     if (tab) tab.opener = null
     try {
       const url = await getReceiptUrl(chargeId)
-      if (tab) tab.location.href = url
+      if (!isWebUrl(url)) throw new Error('receipt url is not http(s)')
+      if (tab && !tab.closed) tab.location.href = url
       else setBlockedUrl(url)
     } catch (error) {
       tab?.close()

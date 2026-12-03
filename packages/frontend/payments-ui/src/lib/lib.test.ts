@@ -247,3 +247,19 @@ describe('paginação', () => {
     expect(items.filter((item) => item.kind === 'page').length).toBeLessThanOrEqual(7)
   })
 })
+
+describe('chave de idempotência', () => {
+  it('sem randomUUID (host sem HTTPS) gera UUID v4 diferente a cada chamada', async () => {
+    const { createIdempotencyKey } = await import('./refunds')
+    const original = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const first = createIdempotencyKey()
+      const second = createIdempotencyKey()
+      expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+      expect(second).not.toBe(first)
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true })
+    }
+  })
+})

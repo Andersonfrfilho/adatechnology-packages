@@ -229,6 +229,34 @@ describe('comprovante: clique', () => {
     unmount()
   })
 
+  it('aba fechada pelo usuário antes da URL: mostra o link em vez de navegar', async () => {
+    const tab = { location: { href: '' }, opener: {} as unknown, closed: false, close: () => undefined }
+    const stub = stubOpen(tab)
+    const { container, unmount } = mountReceipt(createFakePaymentsApi())
+    click(buttonByText(container, 'Ver comprovante'))
+    tab.closed = true
+    await wait(0)
+    stub.restore()
+    expect(tab.location.href).toBe('')
+    expect(container.querySelector('a.apy-link')).not.toBeNull()
+    unmount()
+  })
+
+  it('URL que não é http(s) vira erro e fecha a aba', async () => {
+    let closed = 0
+    const api: PaymentsAdminApi = { ...createFakePaymentsApi(), getReceiptUrl: async () => 'javascript:alert(1)' }
+    const tab = { location: { href: '' }, opener: {} as unknown, close: () => (closed += 1) }
+    const stub = stubOpen(tab)
+    const { container, unmount } = mountReceipt(api)
+    click(buttonByText(container, 'Ver comprovante'))
+    await wait(0)
+    stub.restore()
+    expect(tab.location.href).toBe('')
+    expect(closed).toBe(1)
+    expect(container.querySelector('[role="alert"]')).not.toBeNull()
+    unmount()
+  })
+
   it('popup bloqueado: mostra o link do comprovante sem referrer', async () => {
     const stub = stubOpen(null)
     const { container, unmount } = mountReceipt(createFakePaymentsApi())

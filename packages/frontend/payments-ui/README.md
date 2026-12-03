@@ -44,6 +44,8 @@ JSON que o módulo entrega é a única fonte. Só os tipos de tela (`Paginated`,
   (resumo do que falhou e por quê) e exportação (página atual ou todos do filtro). Celular: cartões.
 - Erro do estorno: a tela mostra o texto do `lastErrorCode` (pt-BR/en); código desconhecido vira a mensagem genérica, nunca texto cru do servidor.
 - Comprovante: `hasReceipt` + `getReceiptUrl(chargeId)` do host (URL assinada); sem o método, só o aviso "Comprovante anexado".
+  A aba abre no clique (popup não é bloqueado) e só aceita URL `http(s)`. O bucket recebe no `Referer` só a origem do
+  painel com a política `strict-origin-when-cross-origin`; nunca sirva o painel com `unsafe-url`.
 - Estorno: propor (com teto e saldo), aprovar, enviar, tentar de novo e reconciliar `outcome_unknown`. Quem propôs não
   aprova; sem `actorId` a aprovação fica bloqueada.
 - `recordDeskCharge`: só débito, dinheiro e transferência; Pix, cartão e boleto não se registram à mão.
