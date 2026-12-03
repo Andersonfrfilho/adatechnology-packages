@@ -119,6 +119,8 @@ menos `2 × maxConcurrentLocks` conexões.
 **Rotas** (`createChargeRoutes`): só o webhook público (`POST /charges/webhooks/:provider`, exige `rawBody`) e leitura de status com o escopo `payments:read`. `tenantKeyOf` escolhe a empresa do webhook E da leitura, que só enxerga cobrança dessa empresa (outra empresa: 404); sem ele vale a `defaultTenantKey`, então num produto com várias empresas passe `tenantKeyOf`. Criar, cancelar e estornar não têm rota: o host
 checa permissão e de quem é a cobrança (BOLA) e chama os casos de uso.
 
+**Resposta das rotas = DTO** (`ChargeDto`, `RefundDto`, `ChargeWithRefundsDto` de `@adatechnology/payment-contracts`, datas em ISO), montado campo a campo por `toChargeDto`/`toRefundDto`/`toChargeWithRefundsDto`. Nunca saem `tenantKey`, `idempotencyKey`, `providerChargeId`, `providerPaymentId` nem `providerRefundId`. O host que expõe os casos de uso em rota própria deve usar os mesmos mapeadores em vez de devolver `StoredCharge`/`StoredRefund`. `paymentMethod` vai no DTO para distinguir crédito de débito no link de pagamento.
+
 Testes: `createInMemoryChargeStore` e `createFakeChargeProvider` em `@adatechnology/payment-module/testing`.
 `PAYMENT_TEST_DATABASE_URL` liga os testes de integração contra Postgres.
 
