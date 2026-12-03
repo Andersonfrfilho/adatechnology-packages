@@ -132,3 +132,28 @@ export {
   CalendarSyncDisabledError,
   BookingNotModifiableError,
 } from './errors'
+
+export {
+  CHANNEL_BOOKING_STATUS,
+  BOOKING_CHANNEL,
+  CHANNEL_SYNC_ERROR_CODES,
+  ChannelSyncError,
+  ChannelSyncRateLimitedError,
+  ChannelWebhookRejectedError,
+} from './channel-sync'
+export type {
+  CivilDate,
+  ChannelBookingStatus,
+  BookingChannel,
+  ChannelRoom,
+  ChannelDayInventory,
+  ChannelInventoryUpdate,
+  ChannelCreditStatus,
+  ChannelPushResult,
+  ChannelBooking,
+  ChannelWebhookRequest,
+  ChannelWebhookOutcome,
+  ChannelSyncPort,
+  ChannelSyncErrorCode,
+  ChannelSyncErrorParams,
+} from './channel-sync'
