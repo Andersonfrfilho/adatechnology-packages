@@ -73,6 +73,27 @@ chama dentro da própria rota, depois de checar permissão e de quem é a cobran
 
 Os métodos são opcionais: o que o host não implementa some da tela.
 
+### Contrato do host para `listWebhookEvents`
+
+O `payment-module` não serve rota de avisos: o host monta o DTO e **é ele quem produz o motivo**. A tela nunca mostra texto
+cru do servidor (`lastError` fica para o log), então o motivo só aparece se vier estruturado:
+
+- `lastErrorCode`: o host deve enviar o código quando o aviso falhou. Códigos conhecidos: `AMOUNT_MISMATCH` (com
+  `expectedAmountCents` e `receivedAmountCents` em centavos; sem os dois cai no motivo genérico) e `CHARGE_NOT_FOUND`.
+- Sem `lastErrorCode` (ou com código desconhecido), o painel mostra o motivo genérico ("sem detalhes"), mesmo com `lastError`.
+- `providerEventType` conhecido (`payment.approved`, `refund.updated`, ...) vira rótulo; desconhecido vira "Aviso do provedor".
+
+Para outros códigos e tipos, o host troca o texto por `labels` (já localizado; `undefined` cai no padrão do pacote):
+
+```tsx
+<PaymentsProvider
+  labels={{
+    webhookType: (providerEventType) => (providerEventType === 'pix.received' ? 'Pix recebido' : undefined),
+    webhookReason: (event) => (event.lastErrorCode === 'EXPIRED' ? 'Cobrança expirada' : undefined),
+  }}
+/>
+```
+
 ## Quem paga
 
 ```tsx
@@ -117,14 +138,18 @@ Campo secreto nunca volta preenchido: mostra "Configurado" e só segue no `onSav
 - Sem controle nativo de select, checkbox ou número: seleção própria (`listbox`) e máscara de moeda. `renderSelect` troca
   pelo componente do design system do host.
 - Caixa de seleção da casa (`Checkbox`): o `input[type=checkbox]` real cobre a área de toque (32px no desktop, 44px no
-  celular) sem aparência própria e a caixa desenhada usa as cores do tema. Grupos curtos (Débito/Dinheiro/Transferência)
+  celular) sem aparência própria e a caixa desenhada usa as cores do tema. Aceita `isIndeterminate` (o "selecionar todos"
+  com só alguns marcados mostra o traço, o leitor anuncia "parcialmente marcado" e o clique limpa a seleção), `isDisabled`,
+  `id` e `name`. `onChange` não recebe o evento: o valor novo é de quem controla `isChecked`. Grupos curtos (Débito/Dinheiro/Transferência)
   são `role="radiogroup"` com botões separados por 4px, não um bloco colado.
 - Texto técnico nunca vai à tela: `labels.provider` dá o nome do provedor (`manual` vira "Balcão (manual)", id sem rótulo
   vira "Provedor de pagamento"); o tipo do aviso do provedor vira rótulo ("Pagamento atualizado", desconhecido vira "Aviso do
   provedor"); o motivo do aviso é montado de `lastErrorCode` (`AMOUNT_MISMATCH` com `expectedAmountCents` e
   `receivedAmountCents`, `CHARGE_NOT_FOUND`), e o `lastError` do servidor não é exibido.
-- Contraste AA: texto de pílula, de aviso e de legenda é derivado dos tokens (`color-mix` com `--apy-text`), então o host só
-  fornece as cores base.
+- Contraste: AA com a paleta padrão da prévia (`preview/preview.css`, medido em teste nos três temas). Texto de pílula, de
+  aviso e de legenda é derivado dos tokens (`color-mix` com `--apy-text`), então o host fornece só as cores base, mas elas
+  precisam manter **pelo menos 4,5:1 para texto depois da mistura de 75%** (cor do status sobre o fundo de 12% da pílula) e
+  **3:1 para a borda da caixa de seleção** (`--apy-muted` sobre `--apy-surface`). Token que não cumpre quebra o AA.
 - Pílula para todo valor categórico, tooltip por teclado (`aria-describedby` no próprio botão), foco visível, `role="alert"` nos erros.
 - Confirmação (`ConfirmDialog`): foco no "Manter", Tab circula só dentro do diálogo, Esc fecha e o foco volta ao botão que abriu.
 - Ação em massa roda no máximo 5 por vez (`BULK_CONCURRENCY`).

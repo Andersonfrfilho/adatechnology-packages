@@ -43,7 +43,10 @@ type WebhookReasonEvent = Pick<
 >
 
 /** O motivo vem do código e dos valores estruturados; `lastError` (texto do servidor) nunca é exibido. */
-export function webhookReasonText(event: WebhookReasonEvent, text: PaymentsText): string {
+export function webhookReasonText(
+  event: WebhookReasonEvent,
+  text: Pick<PaymentsText, 'messages' | 'format' | 'locale'>,
+): string {
   const { messages, format, locale } = text
   const currency = event.currency ?? 'BRL'
   if (event.lastErrorCode === WEBHOOK_REASON_CODE.AMOUNT_MISMATCH) {

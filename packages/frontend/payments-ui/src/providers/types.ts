@@ -103,6 +103,10 @@ export type PaymentsLabels = {
   readonly provider?: (providerId: string) => string
   /** Id de quem propôs/aprovou → nome. Padrão: o id como veio. */
   readonly actor?: (actorId: string) => string
+  /** Tipo do aviso do provedor → rótulo já localizado. `undefined` cai no rótulo do pacote. */
+  readonly webhookType?: (providerEventType: string) => string | undefined
+  /** Motivo do aviso → texto já localizado. `undefined` cai no motivo montado de `lastErrorCode`. */
+  readonly webhookReason?: (event: WebhookEvent) => string | undefined
 }
 
 export type SelectOption = { readonly id: string; readonly label: string }

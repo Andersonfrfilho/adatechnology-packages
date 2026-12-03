@@ -312,13 +312,30 @@
   opacity: 0;
 }
 
-.apy-checkbox-input:checked + .apy-checkbox-box {
+.apy-checkbox-input:checked + .apy-checkbox-box,
+.apy-checkbox-input:indeterminate + .apy-checkbox-box {
   border-color: var(--apy-color-accent);
   background: var(--apy-color-accent);
 }
 
-.apy-checkbox-input:checked + .apy-checkbox-box .apy-icon {
+.apy-checkbox-input:checked + .apy-checkbox-box .apy-icon,
+.apy-checkbox-input:indeterminate + .apy-checkbox-box .apy-icon {
   opacity: 1;
+}
+
+/* Sem opacity: a borda segue com o contraste cheio do token e o fundo apagado marca o bloqueio. */
+.apy-checkbox-input:disabled {
+  cursor: not-allowed;
+}
+
+.apy-checkbox-input:disabled + .apy-checkbox-box {
+  border-color: var(--apy-color-muted);
+  background: color-mix(in srgb, var(--apy-color-muted) 18%, var(--apy-color-surface));
+}
+
+.apy-checkbox-input:disabled:checked + .apy-checkbox-box,
+.apy-checkbox-input:disabled:indeterminate + .apy-checkbox-box {
+  background: var(--apy-color-muted);
 }
 
 .apy-checkbox-input:focus-visible + .apy-checkbox-box {

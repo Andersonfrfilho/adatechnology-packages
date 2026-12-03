@@ -28,6 +28,7 @@ export type ChargeRowsTableProps = Omit<ChargeRowActionsProps, 'charge'> & {
 export function ChargeRowsTable(props: ChargeRowsTableProps) {
   const { messages, format, locale, timeZone, labelReference, labelPurpose } = usePaymentsText()
   const allSelected = props.charges.length > 0 && props.charges.every((charge) => props.selectedIds.has(charge.id))
+  const isPartiallySelected = props.selectedIds.size > 0 && !allSelected
   const direction = (sort: ChargeSortKey) => (props.state.sort === sort ? props.state.order : undefined)
 
   return (
@@ -40,8 +41,11 @@ export function ChargeRowsTable(props: ChargeRowsTableProps) {
                 <Checkbox
                   label={messages.selectAll}
                   isChecked={allSelected}
+                  isIndeterminate={isPartiallySelected}
                   onChange={() =>
-                    props.onSelectAll(allSelected ? new Set() : new Set(props.charges.map((charge) => charge.id)))
+                    props.onSelectAll(
+                      props.selectedIds.size > 0 ? new Set() : new Set(props.charges.map((charge) => charge.id)),
+                    )
                   }
                 />
               </th>

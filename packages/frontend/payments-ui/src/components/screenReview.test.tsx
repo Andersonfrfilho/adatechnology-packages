@@ -130,6 +130,108 @@ describe('aviso do estorno proposto', () => {
   })
 })
 
+describe('caixa de seleção: parcial, bloqueada e contrato de estilo', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8')
+
+  it('`checked` acompanha `isChecked` a cada renderização', () => {
+    const { container } = dom.mount(<Checkbox label="Selecionar" isChecked={false} onChange={noop} />)
+    expect(container.querySelector('input')!.checked).toBe(false)
+    const second = dom.mount(<Checkbox label="Selecionar" isChecked onChange={noop} />)
+    expect(second.container.querySelector('input')!.checked).toBe(true)
+  })
+
+  it('parcial liga a propriedade `indeterminate` do input e desenha o traço no lugar do check', () => {
+    const partial = dom.mount(<Checkbox label="Todos" isChecked={false} isIndeterminate onChange={noop} />)
+    expect(partial.container.querySelector('input')!.indeterminate).toBe(true)
+    expect(partial.container.querySelector('.apy-checkbox-box svg')!.getAttribute('class')).toContain('lucide-minus')
+    const plain = dom.mount(<Checkbox label="Um" isChecked onChange={noop} />)
+    expect(plain.container.querySelector('input')!.indeterminate).toBe(false)
+    expect(plain.container.querySelector('.apy-checkbox-box svg')!.getAttribute('class')).toContain('lucide-check')
+  })
+
+  it('o "selecionar todos" fica parcial com alguns marcados e o clique limpa a seleção', () => {
+    const events = FIXTURE_WEBHOOK_EVENTS.slice(0, 3)
+    const calls: ReadonlySet<string>[] = []
+    const { container } = dom.mount(
+      <Providers>
+        <WebhookEventRows
+          events={events}
+          selectedIds={new Set([events[0]!.id])}
+          canReprocess
+          onToggleSelected={noop}
+          onSelectAll={(ids) => calls.push(ids)}
+          onReprocess={noop}
+        />
+      </Providers>,
+    )
+    const header = container.querySelector('thead input[type="checkbox"]') as HTMLInputElement
+    expect(header.indeterminate).toBe(true)
+    expect(header.checked).toBe(false)
+    act(() => header.click())
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.size).toBe(0)
+  })
+
+  it('isDisabled, id e name chegam ao input; bloqueado não dispara onChange', () => {
+    const calls: number[] = []
+    const { container } = dom.mount(
+      <Checkbox
+        label="Bloqueada"
+        isChecked={false}
+        isDisabled
+        id="caixa-1"
+        name="selecao"
+        onChange={() => calls.push(1)}
+      />,
+    )
+    const input = container.querySelector('input')!
+    expect(input.disabled).toBe(true)
+    expect(input.id).toBe('caixa-1')
+    expect(input.name).toBe('selecao')
+    act(() => input.click())
+    expect(calls).toHaveLength(0)
+    const html = render(<Checkbox label="Sem extras" isChecked={false} onChange={noop} />)
+    expect(html).not.toMatch(/ id=| name=|disabled/)
+  })
+
+  it('o input cobre a área de toque (32px, 44px no celular) e o foco e o bloqueio têm regra própria', () => {
+    expect(css).toMatch(/\.apy-checkbox \{[^}]*width: 2rem;[^}]*height: 2rem;/)
+    expect(css).toMatch(
+      /\.apy-checkbox-input \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;/,
+    )
+    expect(css).toMatch(/\.apy-checkbox-input:focus-visible \+ \.apy-checkbox-box \{[^}]*outline: 2px solid/)
+    expect(css).toMatch(/\.apy-checkbox-input:indeterminate \+ \.apy-checkbox-box/)
+    expect(css).toMatch(
+      /\.apy-checkbox-input:disabled \+ \.apy-checkbox-box \{[^}]*border-color: var\(--apy-color-muted\)/,
+    )
+  })
+})
+
+describe('rótulos do host para o aviso do provedor', () => {
+  const event = FIXTURE_WEBHOOK_EVENTS[1] as WebhookEvent
+
+  it('webhookType e webhookReason do host vencem; `undefined` cai no padrão do pacote', () => {
+    const rows = (
+      <WebhookEventRows
+        events={[event]}
+        selectedIds={new Set()}
+        canReprocess={false}
+        onToggleSelected={noop}
+        onSelectAll={noop}
+        onReprocess={noop}
+      />
+    )
+    const hosted = render(rows, {
+      labels: { webhookType: () => 'Pago no PIX', webhookReason: () => 'Valor divergente (host)' },
+    })
+    expect(hosted).toContain('Pago no PIX')
+    expect(hosted).toContain('Valor divergente (host)')
+    const fallback = render(rows, { labels: { webhookType: () => undefined, webhookReason: () => undefined } })
+    expect(fallback).toContain('Pagamento recusado')
+    expect(fallback).not.toContain('Pago no PIX')
+  })
+})
+
 describe('estilos da revisão de telas', () => {
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8')
 

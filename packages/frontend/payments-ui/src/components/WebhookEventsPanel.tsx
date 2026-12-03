@@ -12,7 +12,6 @@ import { useBulkRun } from '../hooks/useBulkRun'
 import { useWebhookEventList } from '../hooks/useWebhookEventList'
 import { describeError } from '../lib/apiError'
 import { WEBHOOK_STATUS_LABEL_KEY } from '../lib/labels'
-import { webhookTypeLabel } from '../lib/webhookLabels'
 import { usePaymentsContext, usePaymentsText } from '../providers/PaymentsProvider'
 import { WEBHOOK_ATTENTION_STATUSES, type WebhookEvent } from '../types/payments.types'
 import { BulkResultPanel } from './BulkResultPanel'
@@ -28,7 +27,7 @@ export type WebhookEventsPanelProps = {
 
 export function WebhookEventsPanel({ reloadKey, isTitleHidden = false }: WebhookEventsPanelProps) {
   const { adminApi } = usePaymentsContext()
-  const { messages, format } = usePaymentsText()
+  const { messages, format, labelWebhookType } = usePaymentsText()
   const list = useWebhookEventList(reloadKey === undefined ? {} : { reloadKey })
   const bulk = useBulkRun()
   const [statusMessage, setStatusMessage] = useState<string>()
@@ -57,7 +56,7 @@ export function WebhookEventsPanel({ reloadKey, isTitleHidden = false }: Webhook
       ids: [...list.selectedIds],
       labelOf: (id) => {
         const event = byId.get(id)
-        return event ? webhookTypeLabel(event, messages) : id
+        return event ? labelWebhookType(event) : id
       },
       action: (id) => reprocess(id),
     })

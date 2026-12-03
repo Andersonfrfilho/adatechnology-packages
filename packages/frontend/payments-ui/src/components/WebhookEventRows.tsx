@@ -7,7 +7,6 @@
 import { RotateCw } from 'lucide-react'
 
 import { formatDateTime } from '../lib/format'
-import { webhookReasonText, webhookTypeLabel } from '../lib/webhookLabels'
 import { usePaymentsText } from '../providers/PaymentsProvider'
 import type { WebhookEvent } from '../types/payments.types'
 import { Checkbox } from './Checkbox'
@@ -24,11 +23,12 @@ export type WebhookEventRowsProps = {
 }
 
 export function WebhookEventRows(props: WebhookEventRowsProps) {
-  const text = usePaymentsText()
-  const { messages, format, locale, timeZone, labelReference, labelProvider } = text
-  const eventName = (event: WebhookEvent) => webhookTypeLabel(event, messages)
+  const { messages, format, locale, timeZone, labelReference, labelProvider, labelWebhookType, labelWebhookReason } =
+    usePaymentsText()
+  const eventName = labelWebhookType
   const allSelected = props.events.length > 0 && props.events.every((event) => props.selectedIds.has(event.id))
-  const reasonOf = (event: WebhookEvent) => webhookReasonText(event, text)
+  const isPartiallySelected = props.selectedIds.size > 0 && !allSelected
+  const reasonOf = labelWebhookReason
   const referenceOf = (event: WebhookEvent) => (event.reference ? labelReference(event.reference) : '—')
   const reprocessButton = (event: WebhookEvent) =>
     props.canReprocess ? (
@@ -46,8 +46,11 @@ export function WebhookEventRows(props: WebhookEventRowsProps) {
                   <Checkbox
                     label={messages.selectAll}
                     isChecked={allSelected}
+                    isIndeterminate={isPartiallySelected}
                     onChange={() =>
-                      props.onSelectAll(allSelected ? new Set() : new Set(props.events.map((event) => event.id)))
+                      props.onSelectAll(
+                        props.selectedIds.size > 0 ? new Set() : new Set(props.events.map((event) => event.id)),
+                      )
                     }
                   />
                 </th>
