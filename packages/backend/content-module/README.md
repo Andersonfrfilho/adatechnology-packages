@@ -33,11 +33,11 @@ await runContentMigrations({ db, migrate })
 const content = createContentModule({
   db,
   config: {
-    adminScopes: ['content:admin'], // padrão; [] = qualquer identidade com ao menos um escopo
+    adminScopes: ['content:admin'],          // padrão; [] = qualquer identidade com ao menos um escopo
     feed: { siteUrl: 'https://exemplo.com', title: 'Novidades', language: 'pt-BR', postPathTemplate: '/blog/{slug}' },
   },
   providers: {
-    imageStorage, // opcional — mesma forma do ProductImageStoragePort do catálogo
+    imageStorage,                            // opcional — mesma forma do ProductImageStoragePort do catálogo
     logger,
   },
   hooks: {
@@ -52,7 +52,7 @@ const http = createModuleFetchRouter({
     publicCompanyResolver: { resolve: async ({ headers }) => companyIdByHost(headers.host) },
   }),
   basePath: '/v1/content',
-  authResolver, // { companyId, userId?, scopes } já validado pelo host
+  authResolver,                              // { companyId, userId?, scopes } já validado pelo host
 })
 
 if (http.match(request)) return http.handle(request)
@@ -64,29 +64,29 @@ Também há `@adatechnology/content-module/http/uws` para uWebSockets.js.
 
 ## Rotas
 
-| Método       | Caminho                                      | Escopo  | O que faz                                                                                                                 |
-| ------------ | -------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| GET          | `/posts`                                     | admin   | lista (filtros `status`, `tag`, `search`; `page`, `pageSize` ≤ 100)                                                       |
-| POST         | `/posts`                                     | admin   | cria rascunho (slug gerado do título se omitido)                                                                          |
-| GET          | `/posts/tags`                                | admin   | tags de todos os posts, com contagem                                                                                      |
-| POST         | `/posts/cover-images`                        | admin   | envia capa (bytes crus, `Content-Type` jpeg/png/webp, ≤ 1 MiB) — só com `imageStorage`                                    |
-| GET          | `/posts/:id`                                 | admin   | lê                                                                                                                        |
-| PATCH        | `/posts/:id`                                 | admin   | edita (trocar título não troca o slug)                                                                                    |
-| DELETE       | `/posts/:id`                                 | admin   | arquiva (sai do site; slug continua reservado)                                                                            |
-| POST         | `/posts/:id/publish`                         | admin   | publica agora, ou agenda com `{ publishedAt }` futuro                                                                     |
-| POST         | `/posts/:id/unpublish`                       | admin   | volta a rascunho / cancela agendamento                                                                                    |
-| GET          | `/posts/counts?origin=staff\|community\|all` | admin   | contagem por aba: `published`, `scheduled`, `draft`, `archived`, `templates` (padrão `staff`; `all` soma as duas origens) |
-| POST         | `/posts/:id/republish`                       | admin   | muda a data de um post no ar **mantendo o mesmo endereço**; data futura é recusada (422)                                  |
-| POST         | `/posts/:id/save-as-template`                | admin   | copia o post para um modelo (`{ title? }`); o original não muda                                                           |
-| POST         | `/posts/:id/from-template`                   | admin   | cria rascunho novo a partir do modelo `:id` (`{ title?, slug? }`)                                                         |
-| GET/POST     | `/recurrences`                               | admin   | lista / cria regra (`{ templateId, frequency: weekly\|monthly, startsAt }`)                                               |
-| PATCH/DELETE | `/recurrences/:id`                           | admin   | pausa, retoma (`isActive`), remarca (`nextRunAt`) / apaga a regra (os posts ficam)                                        |
-| GET          | `/public/posts`                              | público | publicados, mais recentes primeiro (`tag`, `page`, `pageSize` ≤ 50)                                                       |
-| GET          | `/public/posts/:ref`                         | público | `:ref` = `<shortId>-<slug>` (canônico), slug atual ou slug antigo; rascunho, agendado futuro e arquivado = 404            |
-| GET          | `/public/tags`                               | público | tags dos publicados                                                                                                       |
-| GET          | `/public/feed.xml`                           | público | RSS 2.0 — só com `config.feed`                                                                                            |
-| GET          | `/public/atom.xml`                           | público | Atom 1.0 — só com `config.feed`                                                                                           |
-| GET          | `/public/sitemap-entries`                    | público | `{ loc, lastmod }[]` para o host juntar ao sitemap dele — só com `config.feed`                                            |
+| Método | Caminho | Escopo | O que faz |
+|---|---|---|---|
+| GET | `/posts` | admin | lista (filtros `status`, `tag`, `search`; `page`, `pageSize` ≤ 100) |
+| POST | `/posts` | admin | cria rascunho (slug gerado do título se omitido) |
+| GET | `/posts/tags` | admin | tags de todos os posts, com contagem |
+| POST | `/posts/cover-images` | admin | envia capa (bytes crus, `Content-Type` jpeg/png/webp, ≤ 1 MiB) — só com `imageStorage` |
+| GET | `/posts/:id` | admin | lê |
+| PATCH | `/posts/:id` | admin | edita (trocar título não troca o slug) |
+| DELETE | `/posts/:id` | admin | arquiva (sai do site; slug continua reservado) |
+| POST | `/posts/:id/publish` | admin | publica agora, ou agenda com `{ publishedAt }` futuro |
+| POST | `/posts/:id/unpublish` | admin | volta a rascunho / cancela agendamento |
+| GET | `/posts/counts?origin=staff\|community\|all` | admin | contagem por aba: `published`, `scheduled`, `draft`, `archived`, `templates` (padrão `staff`; `all` soma as duas origens) |
+| POST | `/posts/:id/republish` | admin | muda a data de um post no ar **mantendo o mesmo endereço**; data futura é recusada (422) |
+| POST | `/posts/:id/save-as-template` | admin | copia o post para um modelo (`{ title? }`); o original não muda |
+| POST | `/posts/:id/from-template` | admin | cria rascunho novo a partir do modelo `:id` (`{ title?, slug? }`) |
+| GET/POST | `/recurrences` | admin | lista / cria regra (`{ templateId, frequency: weekly\|monthly, startsAt }`) |
+| PATCH/DELETE | `/recurrences/:id` | admin | pausa, retoma (`isActive`), remarca (`nextRunAt`) / apaga a regra (os posts ficam) |
+| GET | `/public/posts` | público | publicados, mais recentes primeiro (`tag`, `page`, `pageSize` ≤ 50) |
+| GET | `/public/posts/:ref` | público | `:ref` = `<shortId>-<slug>` (canônico), slug atual ou slug antigo; rascunho, agendado futuro e arquivado = 404 |
+| GET | `/public/tags` | público | tags dos publicados |
+| GET | `/public/feed.xml` | público | RSS 2.0 — só com `config.feed` |
+| GET | `/public/atom.xml` | público | Atom 1.0 — só com `config.feed` |
+| GET | `/public/sitemap-entries` | público | `{ loc, lastmod }[]` para o host juntar ao sitemap dele — só com `config.feed` |
 
 Respostas públicas saem com `Cache-Control` (`config.publicCacheControl`, padrão
 `public, max-age=60, s-maxage=300, stale-while-revalidate=600`). Post de outra empresa responde 404
@@ -98,17 +98,17 @@ Hóspedes escrevem; a equipe modera. Sem `providers.communityAuthor`, nada disso
 igual à de antes). A porta `CommunityAuthorPort` (`resolveAuthor({ headers })` e `checkEligibility`) é chamada em **toda**
 requisição `/community/*`: sem sessão 401, sem elegibilidade 403. O upload de foto também exige `imageStorage`.
 
-| Método           | Caminho                                                 | Escopo            | `operationId`                                                                                        |
-| ---------------- | ------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
-| GET/POST         | `/community/posts`                                      | sessão do hóspede | `listOwnCommunityPosts`, `createCommunityPost`                                                       |
-| GET/PATCH/DELETE | `/community/posts/:id`                                  | sessão do hóspede | `getOwnCommunityPost`, `updateOwnCommunityPost`, `deleteOwnCommunityPost`                            |
-| POST             | `/community/posts/:id/submit`                           | sessão do hóspede | `submitCommunityPost` (`{ termsAccepted: true }`)                                                    |
-| POST             | `/community/images`                                     | sessão do hóspede | `uploadCommunityImage`                                                                               |
-| POST             | `/public/posts/:id/reports`                             | público           | `createPostReport` (202; só post da comunidade no ar)                                                |
-| POST             | `/posts/:id/approve`, `/reject`, `/unpublish-community` | admin             | `approveCommunityPost`, `rejectCommunityPost`, `unpublishCommunityPost`                              |
-| POST             | `/posts/moderation`                                     | admin             | `moderateCommunityPostsInBulk` (resumo por item)                                                     |
-| GET/PUT          | `/settings`                                             | admin             | `getContentSettings`, `updateContentSettings`                                                        |
-| GET              | `/reports`, POST `/reports/:id/resolve`                 | admin             | `listPostReports` (cada denúncia traz `post: { id, title, slug }`, num join só), `resolvePostReport` |
+| Método           | Caminho                                                 | Escopo            | `operationId`                                                             |
+| ---------------- | ------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------- |
+| GET/POST         | `/community/posts`                                      | sessão do hóspede | `listOwnCommunityPosts`, `createCommunityPost`                            |
+| GET/PATCH/DELETE | `/community/posts/:id`                                  | sessão do hóspede | `getOwnCommunityPost`, `updateOwnCommunityPost`, `deleteOwnCommunityPost` |
+| POST             | `/community/posts/:id/submit`                           | sessão do hóspede | `submitCommunityPost` (`{ termsAccepted: true }`)                         |
+| POST             | `/community/images`                                     | sessão do hóspede | `uploadCommunityImage`                                                    |
+| POST             | `/public/posts/:id/reports`                             | público           | `createPostReport` (202; só post da comunidade no ar)                     |
+| POST             | `/posts/:id/approve`, `/reject`, `/unpublish-community` | admin             | `approveCommunityPost`, `rejectCommunityPost`, `unpublishCommunityPost`   |
+| POST             | `/posts/moderation`                                     | admin             | `moderateCommunityPostsInBulk` (resumo por item)                          |
+| GET/PUT          | `/settings`                                             | admin             | `getContentSettings`, `updateContentSettings`                             |
+| GET              | `/reports`, POST `/reports/:id/resolve`                 | admin             | `listPostReports` (cada denúncia traz `post: { id, title, slug }`), `resolvePostReport` |
 
 `GET /public/posts?origin=staff|community|all` (padrão `staff`) e `GET /posts?origin=` filtram a origem. Respostas da
 comunidade saem com `Cache-Control: no-store`. No OpenAPI elas aparecem como `public` sem bloco de segurança (limite do
@@ -172,14 +172,14 @@ preenchido a partir do texto digitado ou de `tagLabels` no corpo. Sem rótulo, a
 
 ## Portas
 
-| Porta                                   | Para quê                                                                    | Ausente                                            |
-| --------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------- |
-| `imageStorage: ContentImageStoragePort` | upload da capa                                                              | capa só por URL; rota de upload não sobe           |
-| `clock: ClockPort`                      | relógio do agendamento                                                      | relógio do sistema                                 |
-| `logger: LoggerPort`                    | falha de gancho                                                             | silêncio                                           |
-| `recurrenceStore: RecurrenceStorePort`  | trocar a persistência das regras (teste: `createInMemoryRecurrenceStore()`) | Drizzle sobre `db`                                 |
-| `postStore: PostStorePort`              | trocar a persistência (testes do host: `createInMemoryPostStore()`)         | Drizzle sobre `db`                                 |
-| `hooks.onPostChanged`                   | purgar CDN, revalidar página estática                                       | — (erro no gancho é logado e não desfaz a escrita) |
+| Porta | Para quê | Ausente |
+|---|---|---|
+| `imageStorage: ContentImageStoragePort` | upload da capa | capa só por URL; rota de upload não sobe |
+| `clock: ClockPort` | relógio do agendamento | relógio do sistema |
+| `logger: LoggerPort` | falha de gancho | silêncio |
+| `recurrenceStore: RecurrenceStorePort` | trocar a persistência das regras (teste: `createInMemoryRecurrenceStore()`) | Drizzle sobre `db` |
+| `postStore: PostStorePort` | trocar a persistência (testes do host: `createInMemoryPostStore()`) | Drizzle sobre `db` |
+| `hooks.onPostChanged` | purgar CDN, revalidar página estática | — (erro no gancho é logado e não desfaz a escrita) |
 
 ## Testes
 
