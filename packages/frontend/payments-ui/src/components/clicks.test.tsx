@@ -379,11 +379,12 @@ describe('lista: reenvio, resumo em massa e cancelamento', () => {
 
   it('reenviar uma cobrança: clique repetido durante a chamada reenvia uma vez só', async () => {
     let resends = 0
+    let finishResend: () => void = () => undefined
     const api: PaymentsAdminApi = {
       ...createFakePaymentsApi({ charges: [pending('ch-a')] }),
       resendCharge: async () => {
         resends += 1
-        await new Promise((resolve) => setTimeout(resolve, 20))
+        await new Promise<void>((resolve) => (finishResend = resolve))
       },
     }
     const { container, unmount } = mountTable(api)
@@ -393,7 +394,9 @@ describe('lista: reenvio, resumo em massa e cancelamento', () => {
     click(button!)
     await wait(0)
     expect(button!.getAttribute('aria-disabled')).toBe('true')
-    await wait(40)
+    finishResend()
+    await wait(0)
+    await wait(0)
     expect(resends).toBe(1)
     expect(container.textContent).toContain('Cobrança reenviada.')
     unmount()
