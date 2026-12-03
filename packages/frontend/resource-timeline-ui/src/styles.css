@@ -296,6 +296,7 @@ button.rtl-cell {
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+  overflow: hidden;
   padding: 0 0.5rem;
   border: 1px solid color-mix(in srgb, var(--rtl-status-color) 60%, var(--rtl-color-surface));
   border-left: 4px solid var(--rtl-status-color);
@@ -337,7 +338,12 @@ button.rtl-cell {
 }
 
 .rtl-countdown {
-  flex: none;
+  /* Encolhe com reticências: a barra curta não deixa o texto vazar para o dia seguinte (a dica tem o texto inteiro). */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--rtl-color-muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
