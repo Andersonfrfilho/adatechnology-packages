@@ -1534,6 +1534,9 @@ importers:
 
   packages/backend/payment-module:
     dependencies:
+      '@adatechnology/job-queue-contracts':
+        specifier: workspace:*
+        version: link:../job-queue-contracts
       '@adatechnology/module-http':
         specifier: workspace:*
         version: link:../module-http

@@ -25,3 +25,31 @@ export type {
 } from './PaymentModule'
 export { createPaymentRoutes, PAYMENT_SCOPE, PAYMENT_WEBHOOK_MAX_BYTES } from './http/routes'
 export type { CreatePaymentRoutesParams } from './http/routes'
+
+export { createChargeModule } from './charges/ChargeModule'
+export type { ChargeModule, CreateChargeModuleParams } from './charges/ChargeModule'
+export { DrizzleChargeStore } from './charges/DrizzleChargeStore'
+export type { ChargeStore } from './charges/ChargeStore'
+export {
+  CHARGE_JOB_KIND,
+  MANUAL_CHARGE_METHOD,
+  REFUND_RECORD_STATUS,
+  WEBHOOK_EVENT_STATUS,
+} from './charges/charge.constant'
+export type { ManualChargeMethod, RefundRecordStatus, WebhookEventStatus } from './charges/charge.constant'
+export * from './charges/charge.errors'
+export type {
+  ChargeHookParams,
+  ChargeHooks,
+  ChargeQueue,
+  ResolveChargeProvider,
+  StoredCharge,
+  StoredRefund,
+  StoredWebhookEvent,
+} from './charges/charge.types'
+export type { CreateChargeInput, PreAuthorizeInput, RecordManualChargeInput, ChargeResult } from './charges/charges'
+export type { ProposeRefundInput, RefundResult } from './charges/refunds'
+export type { IngestWebhookInput, IngestWebhookResult, ProcessWebhookOutcome, RecoveryResult } from './charges/webhooks'
+export { canAdvanceChargeStatus } from './charges/chargeStatus'
+export { createChargeRoutes } from './http/chargeRoutes'
+export type { CreateChargeRoutesParams } from './http/chargeRoutes'

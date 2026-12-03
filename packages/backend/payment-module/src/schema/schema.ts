@@ -10,7 +10,7 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { index, integer, pgSchema, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgSchema, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 
 export const paymentSchema = pgSchema('payment')
 
@@ -80,3 +80,141 @@ export const paymentEvents = paymentSchema.table(
 
 export type SubscriptionRow = typeof subscriptions.$inferSelect
 export type PaymentEventRow = typeof paymentEvents.$inferSelect
+
+/**
+ * Cobrança avulsa. `reference` é opaca (o host põe `reservation:<id>`, `order:<id>`): o módulo nunca
+ * interpreta. Do pagador guarda só nome e e-mail, sem documento nem telefone (`security.md` §1).
+ * Valor em centavos inteiros; status só avança (ver `chargeStatus.ts`).
+ */
+export const charges = paymentSchema.table(
+  'charges',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantKey: varchar('tenant_key', { length: 200 }).notNull(),
+    reference: varchar('reference', { length: 200 }).notNull(),
+    purpose: varchar('purpose', { length: 60 }).notNull(),
+    /** `pix`, `payment_link`, `boleto` (provedor) ou `desk` (balcão). */
+    kind: varchar('kind', { length: 20 }).notNull(),
+    /** Débito, dinheiro ou transferência, só quando `kind = 'desk'`. */
+    manualMethod: varchar('manual_method', { length: 20 }),
+    amountCents: integer('amount_cents').notNull(),
+    currency: varchar('currency', { length: 3 }).notNull(),
+    refundedCents: integer('refunded_cents').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull(),
+    /** Por que está nesse status quando o nome não diz (`cancelled`, `expired`). */
+    statusReason: varchar('status_reason', { length: 60 }),
+    provider: varchar('provider', { length: 40 }).notNull(),
+    providerChargeId: varchar('provider_charge_id', { length: 200 }),
+    providerPaymentId: varchar('provider_payment_id', { length: 200 }),
+    paymentMethod: varchar('payment_method', { length: 20 }),
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
+    payerName: varchar('payer_name', { length: 255 }),
+    payerEmail: varchar('payer_email', { length: 320 }),
+    pixCopyPaste: text('pix_copy_paste'),
+    pixQrCodeBase64: text('pix_qr_code_base64'),
+    pixTicketUrl: text('pix_ticket_url'),
+    paymentUrl: text('payment_url'),
+    boletoUrl: text('boleto_url'),
+    boletoIdentificationField: varchar('boleto_identification_field', { length: 100 }),
+    boletoBarCode: varchar('boleto_bar_code', { length: 100 }),
+    recordedBy: varchar('recorded_by', { length: 200 }),
+    /** Chave do comprovante no bucket do host; nunca dado pessoal no nome da chave. */
+    receiptObjectKey: varchar('receipt_object_key', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_charges_idempotency_key').on(table.tenantKey, table.idempotencyKey),
+    check('charges_amount_positive', sql`${table.amountCents} > 0`),
+    check(
+      'charges_refunded_range',
+      sql`${table.refundedCents} >= 0 AND ${table.refundedCents} <= ${table.amountCents}`,
+    ),
+    check(
+      'charges_status_known',
+      sql`${table.status} IN ('pending', 'authorized', 'approved', 'failed', 'refunded', 'chargeback')`,
+    ),
+    index('idx_charges_reference').on(table.tenantKey, table.reference),
+    index('idx_charges_provider_charge').on(table.provider, table.providerChargeId),
+    index('idx_charges_provider_payment').on(table.provider, table.providerPaymentId),
+    index('idx_charges_status').on(table.tenantKey, table.status),
+  ],
+)
+
+/** Estorno em duas mãos: proposto por uma pessoa, aprovado por outra, só então enviado ao provedor. */
+export const chargeRefunds = paymentSchema.table(
+  'charge_refunds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chargeId: uuid('charge_id')
+      .notNull()
+      .references(() => charges.id, { onDelete: 'restrict' }),
+    tenantKey: varchar('tenant_key', { length: 200 }).notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    reason: varchar('reason', { length: 500 }).notNull(),
+    /** `proposed`, `approved`, `sent`, `failed` ou `outcome_unknown`. */
+    status: varchar('status', { length: 20 }).notNull(),
+    proposedBy: varchar('proposed_by', { length: 200 }).notNull(),
+    approvedBy: varchar('approved_by', { length: 200 }),
+    providerRefundId: varchar('provider_refund_id', { length: 200 }),
+    lastError: varchar('last_error', { length: 500 }),
+    idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('idx_charge_refunds_idempotency_key').on(table.tenantKey, table.idempotencyKey),
+    check('charge_refunds_amount_positive', sql`${table.amountCents} > 0`),
+    check(
+      'charge_refunds_status_known',
+      sql`${table.status} IN ('proposed', 'approved', 'sent', 'failed', 'outcome_unknown')`,
+    ),
+    index('idx_charge_refunds_charge').on(table.chargeId),
+  ],
+)
+
+/**
+ * Webhook de cobrança recebido, uma vez só (`provider` + `event_id`). Guarda o evento já traduzido e o
+ * hash do corpo cru; o corpo em si não, porque traz documento e telefone de quem pagou.
+ */
+export const paymentWebhookEvents = paymentSchema.table(
+  'payment_webhook_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantKey: varchar('tenant_key', { length: 200 }).notNull(),
+    provider: varchar('provider', { length: 40 }).notNull(),
+    eventId: varchar('event_id', { length: 200 }).notNull(),
+    payloadHash: varchar('payload_hash', { length: 64 }).notNull(),
+    type: varchar('type', { length: 40 }).notNull(),
+    providerEventType: varchar('provider_event_type', { length: 120 }).notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    providerObjectId: varchar('provider_object_id', { length: 200 }),
+    transactionId: varchar('transaction_id', { length: 200 }),
+    reference: varchar('reference', { length: 200 }),
+    paymentMethod: varchar('payment_method', { length: 20 }),
+    amountCents: integer('amount_cents'),
+    currency: varchar('currency', { length: 3 }),
+    /** `received`, `applied`, `ignored`, `unmatched` ou `failed`. */
+    status: varchar('status', { length: 20 }).notNull(),
+    chargeId: uuid('charge_id').references(() => charges.id, { onDelete: 'set null' }),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: varchar('last_error', { length: 500 }),
+    receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    /** Quando o gancho do host rodou sem erro para este evento. */
+    hookedAt: timestamp('hooked_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('idx_payment_webhook_events_provider_event').on(table.provider, table.eventId),
+    index('idx_payment_webhook_events_status').on(table.status, table.receivedAt),
+    check(
+      'payment_webhook_events_status_known',
+      sql`${table.status} IN ('received', 'applied', 'ignored', 'unmatched', 'failed')`,
+    ),
+  ],
+)
+
+export type ChargeRow = typeof charges.$inferSelect
+export type ChargeRefundRow = typeof chargeRefunds.$inferSelect
+export type PaymentWebhookEventRow = typeof paymentWebhookEvents.$inferSelect

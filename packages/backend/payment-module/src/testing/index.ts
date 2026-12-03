@@ -313,3 +313,6 @@ export function createFakePaymentProvider(params: {
       : {}),
   }
 }
+
+export { createInMemoryChargeStore, createFakeChargeProvider } from './chargeTesting'
+export type { FakeChargeProvider, FakeRefundBehavior } from './chargeTesting'
