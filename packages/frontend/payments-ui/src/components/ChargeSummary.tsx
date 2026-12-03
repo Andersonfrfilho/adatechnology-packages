@@ -17,7 +17,7 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
 }
 
 export function ChargeSummary({ charge }: { readonly charge: Charge }) {
-  const { messages, locale, timeZone, labelReference, labelPurpose } = usePaymentsText()
+  const { messages, locale, timeZone, labelReference, labelPurpose, labelProvider } = usePaymentsText()
   return (
     <section className="apy-section" aria-labelledby="apy-summary-title">
       <h3 id="apy-summary-title" className="apy-section-title">
@@ -26,7 +26,7 @@ export function ChargeSummary({ charge }: { readonly charge: Charge }) {
       <dl className="apy-facts">
         <Fact label={messages.fieldReference}>{labelReference(charge.reference)}</Fact>
         <Fact label={messages.fieldPurpose}>{labelPurpose(charge.purpose)}</Fact>
-        <Fact label={messages.fieldProvider}>{charge.provider}</Fact>
+        <Fact label={messages.fieldProvider}>{labelProvider(charge.provider)}</Fact>
         <Fact label={messages.fieldAmount}>{formatCents(charge.amountCents, locale, charge.currency)}</Fact>
         <Fact label={messages.fieldRefunded}>{formatCents(charge.refundedCents, locale, charge.currency)}</Fact>
         <Fact label={messages.fieldDueAt}>

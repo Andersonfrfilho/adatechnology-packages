@@ -9,6 +9,7 @@ import { chargeKindLabelKey } from '../lib/labels'
 import { usePaymentsText } from '../providers/PaymentsProvider'
 import type { Charge } from '../types/payments.types'
 import { ChargeAmount } from './ChargeAmount'
+import { Checkbox } from './Checkbox'
 import { ChargeRowActions, type ChargeRowActionsProps } from './ChargeRowActions'
 import { ChargeStatusPill } from './StatusPills'
 
@@ -27,10 +28,9 @@ export function ChargeCards(props: ChargeCardsProps) {
         <li key={charge.id} className="apy-card">
           <div className="apy-card-head">
             {props.isSelectable ? (
-              <input
-                type="checkbox"
-                aria-label={format('selectRow', { name: labelReference(charge.reference) })}
-                checked={props.selectedIds.has(charge.id)}
+              <Checkbox
+                label={format('selectRow', { name: labelReference(charge.reference) })}
+                isChecked={props.selectedIds.has(charge.id)}
                 onChange={() => props.onToggleSelected(charge.id)}
               />
             ) : null}

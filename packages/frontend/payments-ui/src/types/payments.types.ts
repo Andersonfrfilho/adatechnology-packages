@@ -26,6 +26,9 @@ export type RefundStatus = RefundRecordStatus
 export type PixPayment = NonNullable<Charge['pix']>
 export type BoletoPayment = NonNullable<Charge['boleto']>
 
+/** Id que o módulo grava nas cobranças registradas à mão (balcão). */
+export const MANUAL_PROVIDER_ID = 'manual'
+
 export const CHARGE_STATUS = {
   PENDING: 'pending',
   AUTHORIZED: 'authorized',
@@ -104,7 +107,12 @@ export type WebhookEvent = {
   readonly currency: string | null
   readonly status: WebhookEventStatus
   readonly attempts: number
+  /** Texto do servidor: fica para o log do host, a tela mostra o motivo montado de `lastErrorCode`. */
   readonly lastError: string | null
+  /** Motivo estruturado ("AMOUNT_MISMATCH", "CHARGE_NOT_FOUND"); outro valor vira o motivo genérico. */
+  readonly lastErrorCode?: string | null
+  readonly expectedAmountCents?: number | null
+  readonly receivedAmountCents?: number | null
   readonly occurredAt: string
   readonly receivedAt: string
 }

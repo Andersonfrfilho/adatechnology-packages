@@ -20,6 +20,7 @@ const NAV = [
 const LABELS = {
   reference: (reference: string) => `Pedido ${reference.split(':')[1] ?? reference}`,
   purpose: (purpose: string) => (purpose === 'deposit' ? 'Sinal' : 'Saldo'),
+  provider: (providerId: string) => (providerId === 'manual' ? 'Balcão (manual)' : 'Provedor Exemplo'),
   actor: (actorId: string) => (actorId === FIXTURE_ACTOR ? 'Ana (você)' : actorId === 'user-bruno' ? 'Bruno' : actorId),
 }
 

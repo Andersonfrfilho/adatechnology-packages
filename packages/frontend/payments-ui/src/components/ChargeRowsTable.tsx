@@ -10,6 +10,7 @@ import { usePaymentsText } from '../providers/PaymentsProvider'
 import { chargeKindLabelKey } from '../lib/labels'
 import type { Charge, ChargeSortKey } from '../types/payments.types'
 import { ChargeAmount } from './ChargeAmount'
+import { Checkbox } from './Checkbox'
 import { ChargeRowActions, type ChargeRowActionsProps } from './ChargeRowActions'
 import { ChargeStatusPill } from './StatusPills'
 import { SortHeader } from './SortHeader'
@@ -36,10 +37,9 @@ export function ChargeRowsTable(props: ChargeRowsTableProps) {
           <tr>
             {props.isSelectable ? (
               <th scope="col" className="apy-check-cell">
-                <input
-                  type="checkbox"
-                  aria-label={messages.selectAll}
-                  checked={allSelected}
+                <Checkbox
+                  label={messages.selectAll}
+                  isChecked={allSelected}
                   onChange={() =>
                     props.onSelectAll(allSelected ? new Set() : new Set(props.charges.map((charge) => charge.id)))
                   }
@@ -77,10 +77,9 @@ export function ChargeRowsTable(props: ChargeRowsTableProps) {
             <tr key={charge.id}>
               {props.isSelectable ? (
                 <td className="apy-check-cell">
-                  <input
-                    type="checkbox"
-                    aria-label={format('selectRow', { name: labelReference(charge.reference) })}
-                    checked={props.selectedIds.has(charge.id)}
+                  <Checkbox
+                    label={format('selectRow', { name: labelReference(charge.reference) })}
+                    isChecked={props.selectedIds.has(charge.id)}
                     onChange={() => props.onToggleSelected(charge.id)}
                   />
                 </td>

@@ -116,6 +116,15 @@ Campo secreto nunca volta preenchido: mostra "Configurado" e só segue no `onSav
   Única cor fixa: o fundo branco do QR (precisa de contraste para ler). `preview/preview.css` mostra um conjunto completo.
 - Sem controle nativo de select, checkbox ou número: seleção própria (`listbox`) e máscara de moeda. `renderSelect` troca
   pelo componente do design system do host.
+- Caixa de seleção da casa (`Checkbox`): o `input[type=checkbox]` real cobre a área de toque (32px no desktop, 44px no
+  celular) sem aparência própria e a caixa desenhada usa as cores do tema. Grupos curtos (Débito/Dinheiro/Transferência)
+  são `role="radiogroup"` com botões separados por 4px, não um bloco colado.
+- Texto técnico nunca vai à tela: `labels.provider` dá o nome do provedor (`manual` vira "Balcão (manual)", id sem rótulo
+  vira "Provedor de pagamento"); o tipo do aviso do provedor vira rótulo ("Pagamento atualizado", desconhecido vira "Aviso do
+  provedor"); o motivo do aviso é montado de `lastErrorCode` (`AMOUNT_MISMATCH` com `expectedAmountCents` e
+  `receivedAmountCents`, `CHARGE_NOT_FOUND`), e o `lastError` do servidor não é exibido.
+- Contraste AA: texto de pílula, de aviso e de legenda é derivado dos tokens (`color-mix` com `--apy-text`), então o host só
+  fornece as cores base.
 - Pílula para todo valor categórico, tooltip por teclado (`aria-describedby` no próprio botão), foco visível, `role="alert"` nos erros.
 - Confirmação (`ConfirmDialog`): foco no "Manter", Tab circula só dentro do diálogo, Esc fecha e o foco volta ao botão que abriu.
 - Ação em massa roda no máximo 5 por vez (`BULK_CONCURRENCY`).

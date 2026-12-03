@@ -7,8 +7,10 @@
 import { RotateCw } from 'lucide-react'
 
 import { formatDateTime } from '../lib/format'
+import { webhookReasonText, webhookTypeLabel } from '../lib/webhookLabels'
 import { usePaymentsText } from '../providers/PaymentsProvider'
 import type { WebhookEvent } from '../types/payments.types'
+import { Checkbox } from './Checkbox'
 import { IconButton } from './IconButton'
 import { WebhookStatusPill } from './StatusPills'
 
@@ -21,14 +23,12 @@ export type WebhookEventRowsProps = {
   readonly onReprocess: (event: WebhookEvent) => void
 }
 
-function eventName(event: WebhookEvent): string {
-  return event.providerEventType || event.type
-}
-
 export function WebhookEventRows(props: WebhookEventRowsProps) {
-  const { messages, format, locale, timeZone, labelReference } = usePaymentsText()
+  const text = usePaymentsText()
+  const { messages, format, locale, timeZone, labelReference, labelProvider } = text
+  const eventName = (event: WebhookEvent) => webhookTypeLabel(event, messages)
   const allSelected = props.events.length > 0 && props.events.every((event) => props.selectedIds.has(event.id))
-  const reasonOf = (event: WebhookEvent) => event.lastError ?? messages.webhookNoReason
+  const reasonOf = (event: WebhookEvent) => webhookReasonText(event, text)
   const referenceOf = (event: WebhookEvent) => (event.reference ? labelReference(event.reference) : '—')
   const reprocessButton = (event: WebhookEvent) =>
     props.canReprocess ? (
@@ -43,10 +43,9 @@ export function WebhookEventRows(props: WebhookEventRowsProps) {
             <tr>
               {props.canReprocess ? (
                 <th scope="col" className="apy-check-cell">
-                  <input
-                    type="checkbox"
-                    aria-label={messages.selectAll}
-                    checked={allSelected}
+                  <Checkbox
+                    label={messages.selectAll}
+                    isChecked={allSelected}
                     onChange={() =>
                       props.onSelectAll(allSelected ? new Set() : new Set(props.events.map((event) => event.id)))
                     }
@@ -70,16 +69,15 @@ export function WebhookEventRows(props: WebhookEventRowsProps) {
               <tr key={event.id}>
                 {props.canReprocess ? (
                   <td className="apy-check-cell">
-                    <input
-                      type="checkbox"
-                      aria-label={format('selectRow', { name: eventName(event) })}
-                      checked={props.selectedIds.has(event.id)}
+                    <Checkbox
+                      label={format('selectRow', { name: eventName(event) })}
+                      isChecked={props.selectedIds.has(event.id)}
                       onChange={() => props.onToggleSelected(event.id)}
                     />
                   </td>
                 ) : null}
                 <td>{eventName(event)}</td>
-                <td>{event.provider}</td>
+                <td>{labelProvider(event.provider)}</td>
                 <td>{referenceOf(event)}</td>
                 <td>
                   <WebhookStatusPill status={event.status} />
@@ -98,10 +96,9 @@ export function WebhookEventRows(props: WebhookEventRowsProps) {
           <li key={event.id} className="apy-card">
             <div className="apy-card-head">
               {props.canReprocess ? (
-                <input
-                  type="checkbox"
-                  aria-label={format('selectRow', { name: eventName(event) })}
-                  checked={props.selectedIds.has(event.id)}
+                <Checkbox
+                  label={format('selectRow', { name: eventName(event) })}
+                  isChecked={props.selectedIds.has(event.id)}
                   onChange={() => props.onToggleSelected(event.id)}
                 />
               ) : null}
@@ -111,7 +108,7 @@ export function WebhookEventRows(props: WebhookEventRowsProps) {
             <dl className="apy-card-facts">
               <div>
                 <dt>{messages.columnProvider}</dt>
-                <dd>{event.provider}</dd>
+                <dd>{labelProvider(event.provider)}</dd>
               </div>
               <div>
                 <dt>{messages.columnWebhookReference}</dt>

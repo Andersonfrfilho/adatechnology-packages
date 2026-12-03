@@ -373,7 +373,8 @@ describe('avisos do provedor', () => {
 
   it('motivo à vista, situação em pílula e reprocesso por item', () => {
     const html = render(<WebhookEventRows {...props} />)
-    expect(html).toContain('valor divergente')
+    expect(html).toContain('Valor divergente: esperado R$')
+    expect(html).not.toContain('valor divergente: esperado 5000')
     expect(html).toContain('Sem motivo registrado.')
     expect(html).toContain('Sem cobrança')
     expect(html).toContain('aria-label="Reprocessar"')

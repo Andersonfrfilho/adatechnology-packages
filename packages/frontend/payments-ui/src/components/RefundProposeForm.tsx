@@ -86,11 +86,7 @@ export function RefundProposeForm({ chargeId, currency, remainingCents, onPropos
           {errorMessage}
         </p>
       ) : null}
-      {doneMessage ? (
-        <p role="status" className="apy-status apy-status--success">
-          {doneMessage}
-        </p>
-      ) : null}
+      <div role="status">{doneMessage ? <p className="apy-status apy-status--success">{doneMessage}</p> : null}</div>
       <div className="apy-form-actions">
         <button type="submit" className="apy-button" disabled={isBusy}>
           {messages.refundSubmit}

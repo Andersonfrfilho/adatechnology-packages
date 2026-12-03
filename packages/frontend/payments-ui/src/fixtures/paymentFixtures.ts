@@ -156,6 +156,9 @@ export const FIXTURE_WEBHOOK_EVENTS: readonly WebhookEvent[] = Array.from({ leng
   status: index % 3 === 0 ? 'unmatched' : 'failed',
   attempts: index + 1,
   lastError: index % 3 === 0 ? null : 'valor divergente: esperado 5000, recebido 4000',
+  lastErrorCode: index % 3 === 0 ? null : 'AMOUNT_MISMATCH',
+  expectedAmountCents: index % 3 === 0 ? null : 5_000,
+  receivedAmountCents: index % 3 === 0 ? null : 4_000,
   occurredAt: '2026-12-02T10:00:00.000Z',
   receivedAt: '2026-12-02T10:00:05.000Z',
 }))

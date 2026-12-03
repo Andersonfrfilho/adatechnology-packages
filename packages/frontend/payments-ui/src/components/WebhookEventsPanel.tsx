@@ -12,6 +12,7 @@ import { useBulkRun } from '../hooks/useBulkRun'
 import { useWebhookEventList } from '../hooks/useWebhookEventList'
 import { describeError } from '../lib/apiError'
 import { WEBHOOK_STATUS_LABEL_KEY } from '../lib/labels'
+import { webhookTypeLabel } from '../lib/webhookLabels'
 import { usePaymentsContext, usePaymentsText } from '../providers/PaymentsProvider'
 import { WEBHOOK_ATTENTION_STATUSES, type WebhookEvent } from '../types/payments.types'
 import { BulkResultPanel } from './BulkResultPanel'
@@ -54,7 +55,10 @@ export function WebhookEventsPanel({ reloadKey, isTitleHidden = false }: Webhook
     const byId = new Map(events.map((event) => [event.id, event]))
     await bulk.run({
       ids: [...list.selectedIds],
-      labelOf: (id) => byId.get(id)?.providerEventType || byId.get(id)?.type || id,
+      labelOf: (id) => {
+        const event = byId.get(id)
+        return event ? webhookTypeLabel(event, messages) : id
+      },
       action: (id) => reprocess(id),
     })
     list.events.reload()

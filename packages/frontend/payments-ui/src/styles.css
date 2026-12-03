@@ -19,12 +19,17 @@
   --apy-color-refunded: var(--apy-refunded);
   --apy-color-chargeback: var(--apy-chargeback);
   --apy-color-stripe: var(--apy-stripe, color-mix(in srgb, var(--apy-color-accent) 4%, var(--apy-color-surface)));
+  --apy-color-muted-text: color-mix(in srgb, var(--apy-color-muted) 85%, var(--apy-color-text));
+  --apy-ink-warning: color-mix(in srgb, var(--apy-color-warning) 75%, var(--apy-color-text));
+  --apy-ink-success: color-mix(in srgb, var(--apy-color-success) 75%, var(--apy-color-text));
+  --apy-ink-danger: color-mix(in srgb, var(--apy-color-danger) 75%, var(--apy-color-text));
   --apy-color-accent-soft: color-mix(in srgb, var(--apy-color-accent) 10%, var(--apy-color-surface));
   --apy-radius: var(--apy-radius-base, 0.5rem);
   --apy-space: var(--apy-space-base, 0.25rem);
   --apy-font: var(--apy-font-body, inherit);
   --apy-font-heading: var(--apy-font-title, inherit);
   --apy-motion: var(--apy-motion-fast, 150ms);
+  position: relative;
   color: var(--apy-color-text);
   font-family: var(--apy-font);
 }
@@ -46,7 +51,11 @@
   width: 1px;
   height: 1px;
   overflow: hidden;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
@@ -107,7 +116,7 @@
 }
 
 .apy-total {
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-size: 0.875rem;
   white-space: nowrap;
 }
@@ -225,6 +234,7 @@
 
 /* Tabela: rolagem horizontal no celular, zebra, números à direita. */
 .apy-table-wrap {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--apy-color-border);
   border-radius: var(--apy-radius);
@@ -249,7 +259,7 @@
 }
 
 .apy-table th {
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-weight: 600;
   font-size: 0.8125rem;
 }
@@ -261,6 +271,59 @@
 
 .apy-check-cell {
   width: 2.5rem;
+}
+
+/* Caixa da casa: o input nativo cobre a área de toque (sem aparência), a caixa desenhada fica por baixo. */
+.apy-checkbox {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+}
+
+.apy-checkbox-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+
+.apy-checkbox-box {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--apy-color-muted);
+  border-radius: calc(var(--apy-radius) / 3);
+  background: var(--apy-color-surface);
+  color: var(--apy-color-on-accent);
+  pointer-events: none;
+}
+
+.apy-checkbox-box .apy-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  opacity: 0;
+}
+
+.apy-checkbox-input:checked + .apy-checkbox-box {
+  border-color: var(--apy-color-accent);
+  background: var(--apy-color-accent);
+}
+
+.apy-checkbox-input:checked + .apy-checkbox-box .apy-icon {
+  opacity: 1;
+}
+
+.apy-checkbox-input:focus-visible + .apy-checkbox-box {
+  outline: 2px solid var(--apy-color-accent);
+  outline-offset: 2px;
 }
 
 .apy-sort {
@@ -310,7 +373,7 @@
 
 .apy-page-gap {
   align-self: center;
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
 }
 
 .apy-section {
@@ -370,13 +433,13 @@
 
 .apy-hint {
   margin: 0;
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-size: 0.8125rem;
 }
 
 .apy-error {
   margin: 0;
-  color: var(--apy-color-danger);
+  color: var(--apy-ink-danger);
   font-size: 0.8125rem;
 }
 
@@ -389,16 +452,19 @@
 }
 
 .apy-status--success {
-  color: var(--apy-color-success);
+  color: var(--apy-ink-success);
 }
 
 .apy-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--apy-space) * 3);
   justify-content: flex-end;
 }
 
 .apy-empty {
   padding: calc(var(--apy-space) * 8);
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   text-align: center;
 }
 
@@ -433,26 +499,21 @@
 .apy-segmented {
   display: inline-flex;
   flex-wrap: wrap;
-  border: 1px solid var(--apy-color-border);
-  border-radius: var(--apy-radius);
-  overflow: hidden;
+  gap: max(4px, calc(var(--apy-space) * 1));
 }
 
 .apy-segment {
   padding: calc(var(--apy-space) * 2) calc(var(--apy-space) * 3.5);
-  border: 0;
-  border-inline-end: 1px solid var(--apy-color-border);
+  border: 1px solid var(--apy-color-border);
+  border-radius: var(--apy-radius);
   background: var(--apy-color-surface);
   color: var(--apy-color-text);
   font: inherit;
   cursor: pointer;
 }
 
-.apy-segment:last-child {
-  border-inline-end: 0;
-}
-
 .apy-segment--on {
+  border-color: var(--apy-color-accent);
   background: var(--apy-color-accent);
   color: var(--apy-color-on-accent);
 }
@@ -583,8 +644,8 @@
   display: inline-block;
   padding: calc(var(--apy-space) * 0.5) calc(var(--apy-space) * 2.5);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--apy-pill-color) 14%, var(--apy-color-surface));
-  color: var(--apy-pill-color);
+  background: color-mix(in srgb, var(--apy-pill-color) 12%, var(--apy-color-surface));
+  color: color-mix(in srgb, var(--apy-pill-color) 75%, var(--apy-color-text));
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
@@ -744,7 +805,7 @@
 }
 
 .apy-card-facts dt {
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-size: 0.8125rem;
 }
 
@@ -828,7 +889,7 @@
 }
 
 .apy-fact dt {
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-size: 0.8125rem;
 }
 
@@ -894,8 +955,6 @@
 .apy-copy-value {
   flex: 1 1 12rem;
   min-width: 0;
-  max-height: 5.5rem;
-  overflow: auto;
   padding: calc(var(--apy-space) * 2) calc(var(--apy-space) * 3);
   border: 1px solid var(--apy-color-border);
   border-radius: var(--apy-radius);
@@ -903,13 +962,14 @@
   font-family: ui-monospace, monospace;
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
+  word-break: break-all;
   user-select: all;
 }
 
 .apy-copy-feedback {
   min-height: 1.125rem;
   margin: 0;
-  color: var(--apy-color-success);
+  color: var(--apy-ink-success);
   font-size: 0.8125rem;
 }
 
@@ -970,12 +1030,12 @@
 .apy-receipt-name {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-size: 0.875rem;
 }
 
 .apy-status--error {
-  color: var(--apy-color-danger);
+  color: var(--apy-ink-danger);
 }
 
 .apy-provider-field {
@@ -1000,7 +1060,7 @@
 .apy-payer-label,
 .apy-payer .apy-hint {
   margin: 0;
-  color: var(--apy-color-muted);
+  color: var(--apy-color-muted-text);
   font-size: 0.875rem;
 }
 
@@ -1020,17 +1080,17 @@
   padding: calc(var(--apy-space) * 3) calc(var(--apy-space) * 4);
   border-radius: var(--apy-radius);
   background: color-mix(in srgb, var(--apy-color-warning) 10%, var(--apy-color-surface));
-  color: var(--apy-color-warning);
+  color: var(--apy-ink-warning);
 }
 
 .apy-payer--approved .apy-payer-state {
   background: color-mix(in srgb, var(--apy-color-success) 10%, var(--apy-color-surface));
-  color: var(--apy-color-success);
+  color: var(--apy-ink-success);
 }
 
 .apy-payer--expired .apy-payer-state {
   background: color-mix(in srgb, var(--apy-color-danger) 8%, var(--apy-color-surface));
-  color: var(--apy-color-danger);
+  color: var(--apy-ink-danger);
 }
 
 .apy-payer-state p {
@@ -1095,10 +1155,17 @@
     align-items: stretch;
   }
 
-  .apy-card input[type='checkbox'],
-  .apy-check-cell input[type='checkbox'] {
-    width: 1.375rem;
-    height: 1.375rem;
+  .apy-checkbox {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .apy-search-input {
+    min-height: 2.75rem;
+  }
+
+  .apy-link {
+    min-height: 2.75rem;
   }
 
   .apy-payer {

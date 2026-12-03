@@ -11,6 +11,7 @@ import {
   type PaymentsLocale,
   type PaymentsMessages,
 } from '../locales'
+import { MANUAL_PROVIDER_ID } from '../types/payments.types'
 import type { PaymentsAdminApi, PaymentsLabels, RenderSelect } from './types'
 
 type PaymentsContextValue = {
@@ -94,6 +95,7 @@ export type PaymentsText = {
   readonly labelReference: (reference: string) => string
   readonly labelPurpose: (purpose: string) => string
   readonly labelActor: (actorId: string) => string
+  readonly labelProvider: (providerId: string) => string
 }
 
 export function usePaymentsText(): PaymentsText {
@@ -107,6 +109,9 @@ export function usePaymentsText(): PaymentsText {
       labelReference: (reference) => labels.reference?.(reference) ?? reference,
       labelPurpose: (purpose) => labels.purpose?.(purpose) ?? purpose,
       labelActor: (actorId) => labels.actor?.(actorId) ?? actorId,
+      labelProvider: (providerId) =>
+        labels.provider?.(providerId) ??
+        (providerId === MANUAL_PROVIDER_ID ? messages.providerManual : messages.providerGeneric),
     }),
     [messages, locale, timeZone, labels],
   )

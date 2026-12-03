@@ -99,6 +99,8 @@ export type PaymentsLabels = {
   readonly reference?: (reference: string) => string
   /** "deposit" → "Sinal". Padrão: o texto como veio. */
   readonly purpose?: (purpose: string) => string
+  /** "mercado-pago" → "Mercado Pago". Padrão: "Balcão (manual)" para `manual`, senão "Provedor de pagamento" (o id nunca vai à tela). */
+  readonly provider?: (providerId: string) => string
   /** Id de quem propôs/aprovou → nome. Padrão: o id como veio. */
   readonly actor?: (actorId: string) => string
 }
