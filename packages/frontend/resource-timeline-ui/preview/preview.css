@@ -1,0 +1,57 @@
+/* Só da prévia: moldura, tema e as cores de status/marcador que o host definiria. */
+:root {
+  --page-bg: #f1f5f9;
+  --rtl-surface: #ffffff;
+  --rtl-text: #0f172a;
+  --rtl-muted: #475569;
+  --rtl-accent: #2f4bd8;
+  --rtl-on-accent: #ffffff;
+  --rtl-border: #cbd5e1;
+}
+
+[data-theme='verde'] {
+  --page-bg: #f3f6f1;
+  --rtl-accent: #1f6f4a;
+  --rtl-border: #b7c6ba;
+  --rtl-text: #1b2a1f;
+  --rtl-muted: #4a5b4f;
+  --rtl-radius-base: 14px;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg, #f1f5f9);
+  font-family: system-ui, sans-serif;
+}
+
+.page {
+  padding: 1rem;
+  background: var(--page-bg);
+}
+
+.page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.rtl-status--confirmed {
+  --rtl-status-color: #15803d;
+}
+.rtl-status--pending {
+  --rtl-status-color: #b45309;
+}
+.rtl-status--blocked {
+  --rtl-status-color: #475569;
+}
+.rtl-status--maintenance {
+  --rtl-status-color: #9d174d;
+}
+.rtl-marker--holiday {
+  --rtl-marker-color: #2563eb;
+}
+.rtl-marker--closed {
+  --rtl-marker-color: #dc2626;
+}
