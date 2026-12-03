@@ -308,6 +308,9 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 | [`resource-timeline-ui`](#adatechnologyresource-timeline-ui) | grade recursos x dias com barras de reserva e bloqueio (faixas, marcadores, contagem regressiva, mês/semana, lista por dia no celular) | `ResourceTimeline` |
 | [`web-booking-widget`](#adatechnologyweb-booking-widget) | reserva em página externa | `<ada-booking-widget>` |
 | [`google-calendar-provider`](#adatechnologygoogle-calendar-provider) | sincronizar com Google Agenda | `createGoogleCalendarProvider` |
+| [`beds24-channel-provider`](#adatechnologybeds24-channel-provider) | portais (Booking.com, Airbnb, Expedia, Decolar) pela Beds24: disponibilidade, diária e restrições saem, reservas entram por webhook e reconciliação | `createBeds24ChannelProvider` (porta `ChannelSyncPort` do `scheduling-contracts`) |
+
+Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Decolar", "reserva do portal entra na agenda" → `beds24-channel-provider` atrás do `ChannelSyncPort`. Não fale com a API dos portais nem escreva iCal à mão; a regra de preço do produto (pacote → diária) fica no app.
 
 ### Calendários
 
@@ -1057,11 +1060,27 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 - **Para quê:** Contratos do trio de agendamento: recursos, serviços, reservas, disponibilidade, eventos e portas.
 - **O que você ganha:**
   - Portas `VideoMeetingPort` e `CalendarSyncPort`
+  - Porta `ChannelSyncPort` (channel manager): inventário por dia (`ChannelDayInventory`: livres, fechado, diária em centavos, estadia mín./máx., sem entrada/sem saída), reservas dos portais sem dado pessoal (`ChannelBooking`), webhook como aviso, erros `ChannelSyncError` com `isTemporary` e `ChannelSyncRateLimitedError`
   - Sete eventos de ciclo de vida e hooks opcionais para regra comercial
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
 - **Compatibilidade:** Isomórfico.
 - **Usado por:** `ada-technology`, `comandada`
+
+### @adatechnology/beds24-channel-provider
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0` pelo changeset) · `packages/backend/beds24-channel-provider`
+- **Para quê:** Channel manager pela API V2 da Beds24, atrás do `ChannelSyncPort`. A Beds24 já é parceira do Booking.com, Airbnb e Expedia e tem conexão bidirecional com a Despegar/Decolar.
+- **O que você ganha:**
+  - `pushInventory`: junta dias iguais em faixas (`from`–`to`) e grava `numAvail`, `override` (fechado, sem entrada, sem saída), diária num dos 16 preços e estadia mín./máx.; devolve aceitos, recusados e a cota que sobrou
+  - `listBookingsModifiedSince` (reconciliação, inclui cancelados e bloqueios) e `getBooking`, sem nenhum campo pessoal do hóspede
+  - `handleBookingWebhook`: confere o segredo (cabeçalho `x-beds24-webhook-secret` ou `?secret=`, tempo constante, fail-closed) e relê a reserva na API: a Beds24 não assina o webhook
+  - Credencial de organização do Marketplace (um token da Ada para todo cliente que ativou) ou refresh token por conta; token de 24 h renovado sozinho, com cache opcional (`Beds24TokenCachePort`)
+  - Erros classificados: credencial (permanente), cota de 100 créditos/5 min (`ChannelSyncRateLimitedError` com `retryAfterSeconds`), fora do ar (temporário), dado recusado (permanente)
+- **Entradas:** `createBeds24ChannelProvider` em `src/Beds24ChannelProvider.ts`
+- **Precisa de:** conta Beds24 do cliente com os portais conectados e preço diário configurado; fila do host (`job-queue-module`) para coalescer e espaçar os envios.
+- **Compatibilidade:** Node e Bun (usa `node:crypto`).
+- **Limites da Beds24 (dez/2026):** sem sandbox; regra de preço não se cria pela API; webhook chega com ~1 min de atraso; Decolar importa reservas em ~15 min e não aceita "fechado para entrada/saída".
+- **Usado por:** nenhum ainda (previsto: `reservada`).
 
 ### @adatechnology/scheduling-module
 - **Versão:** `0.1.1` · `packages/backend/scheduling-module` · subpaths: `./http/fetch`, `./http/uws`, `./openapi`
