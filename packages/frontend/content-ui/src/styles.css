@@ -1835,3 +1835,36 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Alvos de toque de 44 px em tela de toque ou estreita; a densidade do desktop não muda */
+@media (pointer: coarse), (max-width: 600px) {
+  .adc-button--icon,
+  .adc-button--compact {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .adc-tag-toggle,
+  .adc-sort,
+  .adc-report__post-link {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .adc-sort,
+  .adc-report__post-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* A caixa continua com 20 px; o toque vale 44 px pela área invisível ao redor. */
+  .adc-checkbox {
+    position: relative;
+  }
+
+  .adc-checkbox::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
+  }
+}
