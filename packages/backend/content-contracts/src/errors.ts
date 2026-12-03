@@ -13,6 +13,8 @@ export class ContentError extends Error {
     public readonly details?: Record<string, unknown>,
     /** Vai na resposta HTTP (`details` não vai): só valores que o cliente pode ver, nunca ids de conta. */
     public readonly publicDetails?: Record<string, unknown>,
+    /** Cabeçalhos da resposta HTTP (ex.: `Retry-After`). */
+    public readonly publicHeaders?: Record<string, string>,
   ) {
     super(message)
     this.name = 'ContentError'
@@ -147,10 +149,14 @@ export class CommunityDailyLimitError extends ContentError {
     public readonly limit: number,
     public readonly retryAfterSeconds: number,
   ) {
-    super('Limite de posts nas últimas 24 horas atingido.', 429, CONTENT_ERROR_CODES.COMMUNITY_DAILY_LIMIT, undefined, {
-      limit,
-      retryAfterSeconds,
-    })
+    super(
+      'Limite de posts nas últimas 24 horas atingido.',
+      429,
+      CONTENT_ERROR_CODES.COMMUNITY_DAILY_LIMIT,
+      undefined,
+      { limit, retryAfterSeconds },
+      { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterSeconds))) },
+    )
   }
 }
 

@@ -129,6 +129,20 @@ describe('rotas /community/*', () => {
     expect((await call(`/community/posts/${data.id}`, { method: 'DELETE' })).status).toBe(204)
   })
 
+  it('limite diário: 429 com Retry-After (segundos) no cabeçalho e retryAfterSeconds no corpo', async () => {
+    const { call, communityStore } = setup()
+    communityStore.setSettings(COMPANY, { communityDailyLimit: 1 })
+    expect((await call('/community/posts', { method: 'POST', body: BODY })).status).toBe(201)
+    const limited = await call('/community/posts', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Outro', body: 'x' }),
+    })
+    expect(limited.status).toBe(429)
+    const { error } = await jsonOf<{ error: { details: { retryAfterSeconds: number } } }>(limited)
+    expect(limited.headers.get('retry-after')).toBe(String(error.details.retryAfterSeconds))
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+  })
+
   it('/community/settings devolve as regras de moderação e limites ao hóspede, com no-store', async () => {
     const { call } = setup()
     const response = await call('/community/settings')

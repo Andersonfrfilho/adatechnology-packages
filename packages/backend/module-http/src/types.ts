@@ -166,6 +166,8 @@ export type DomainErrorShape = {
    * `error.details` na resposta. `details` continua só no log.
    */
   readonly publicDetails?: Readonly<Record<string, unknown>>
+  /** Cabeçalhos que o erro manda na resposta (ex.: `Retry-After` do 429). */
+  readonly publicHeaders?: Readonly<Record<string, string>>
 }
 
 export function isDomainErrorShape(error: unknown): error is DomainErrorShape {

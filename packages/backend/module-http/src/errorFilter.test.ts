@@ -33,4 +33,23 @@ describe('erro de domínio', () => {
     })
     expect(result.body).toEqual({ error: { code: 'X_NOT_FOUND', message: 'x', issues: undefined } })
   })
+
+  it('`publicHeaders` do erro vão como cabeçalho da resposta (ex.: Retry-After do 429)', () => {
+    const result = toErrorResult({
+      error: Object.assign(new Error('Devagar.'), {
+        statusCode: 429,
+        code: 'X_LIMIT',
+        publicHeaders: { 'Retry-After': '60' },
+      }),
+    })
+    expect(result.status).toBe(429)
+    expect(result.headers).toEqual({ 'Retry-After': '60' })
+  })
+
+  it('sem `publicHeaders`, a resposta não ganha cabeçalhos', () => {
+    const result = toErrorResult({
+      error: Object.assign(new Error('x'), { statusCode: 404, code: 'X_NOT_FOUND' }),
+    })
+    expect(result.headers).toBeUndefined()
+  })
 })
