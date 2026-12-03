@@ -238,7 +238,9 @@ describe('comprovante: clique', () => {
     await wait(0)
     stub.restore()
     expect(tab.location.href).toBe('')
-    expect(container.querySelector('a.apy-link')).not.toBeNull()
+    expect(container.querySelector('a.apy-link')?.getAttribute('href')).toBe(
+      'https://arquivos.exemplo/comprovante/ch-4?assinatura=abc',
+    )
     unmount()
   })
 
