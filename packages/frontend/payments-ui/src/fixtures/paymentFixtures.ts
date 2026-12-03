@@ -73,7 +73,7 @@ function buildCharge(seed: ChargeSeed): Charge {
     paymentUrl: seed.kind === 'payment_link' ? 'https://pagamentos.exemplo/link/abc' : null,
     boleto: seed.kind === 'boleto' ? baseBoleto : null,
     recordedBy: isDesk ? FIXTURE_OTHER_ACTOR : null,
-    receiptObjectKey: isDesk ? 'receipts/1.jpg' : null,
+    hasReceipt: isDesk,
     createdAt: created,
     updatedAt: seed.status === 'pending' ? created : new Date(Date.parse(created) + 1_800_000).toISOString(),
   }
@@ -98,7 +98,7 @@ export function buildRefund(overrides: Partial<Refund> & Pick<Refund, 'id' | 'st
     reason: 'Cliente desistiu da reserva',
     proposedBy: FIXTURE_OTHER_ACTOR,
     approvedBy: null,
-    lastError: null,
+    lastErrorCode: null,
     createdAt: '2026-12-01T12:00:00.000Z',
     updatedAt: '2026-12-01T12:00:00.000Z',
     ...overrides,
@@ -132,9 +132,15 @@ export const FIXTURE_REFUNDS: readonly Refund[] = [
     status: 'failed',
     amountCents: 500,
     approvedBy: FIXTURE_ACTOR,
-    lastError: 'Saldo insuficiente na conta do provedor.',
+    lastErrorCode: 'PAYMENT_PROVIDER_REJECTED',
   }),
-  buildRefund({ id: 'rf-5', status: 'outcome_unknown', amountCents: 800, approvedBy: FIXTURE_ACTOR }),
+  buildRefund({
+    id: 'rf-5',
+    status: 'outcome_unknown',
+    amountCents: 800,
+    approvedBy: FIXTURE_ACTOR,
+    lastErrorCode: 'PAYMENT_OUTCOME_UNKNOWN',
+  }),
   buildRefund({ id: 'rf-6', status: 'sent', amountCents: 700, approvedBy: FIXTURE_ACTOR }),
 ]
 

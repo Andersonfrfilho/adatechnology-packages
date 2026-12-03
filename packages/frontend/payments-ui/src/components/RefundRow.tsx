@@ -75,7 +75,9 @@ export function RefundRow({ charge, refund, onChanged }: RefundRowProps) {
         {format('refundProposedBy', { actor: labelActor(refund.proposedBy) })}
         {refund.approvedBy ? ` · ${format('refundApprovedBy', { actor: labelActor(refund.approvedBy) })}` : ''}
       </p>
-      {refund.lastError ? <p className="apy-error">{refund.lastError}</p> : null}
+      {refund.lastErrorCode ? (
+        <p className="apy-error">{describeError(messages, { code: refund.lastErrorCode })}</p>
+      ) : null}
       {actions.canReconcile ? <p className="apy-notice">{messages.refundReconcileExplain}</p> : null}
       <div className="apy-row-buttons">
         {actions.canApprove && api.approveRefund ? (

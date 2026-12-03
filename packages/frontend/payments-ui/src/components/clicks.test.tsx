@@ -20,6 +20,7 @@ import { PaymentsProvider } from '../providers/PaymentsProvider'
 import type { PaymentsAdminApi } from '../providers/types'
 import type { Charge } from '../types/payments.types'
 import { ChargesTable } from './ChargesTable'
+import { ReceiptButton } from './ReceiptButton'
 import { RefundProposeForm } from './RefundProposeForm'
 import { RefundRow } from './RefundRow'
 
@@ -191,6 +192,52 @@ describe('estorno: cliques nas ações', () => {
       unmount()
     },
   )
+})
+
+describe('comprovante: clique', () => {
+  function mountReceipt(api: PaymentsAdminApi) {
+    return dom.mount(
+      <PaymentsProvider adminApi={api} actorId={FIXTURE_ACTOR}>
+        <ReceiptButton chargeId="ch-4" />
+      </PaymentsProvider>,
+    )
+  }
+
+  it('pede a URL ao host no clique e abre sem referrer', async () => {
+    const api = createFakePaymentsApi()
+    const opened: unknown[][] = []
+    const originalOpen = window.open
+    window.open = ((...args: unknown[]) => {
+      opened.push(args)
+      return null
+    }) as typeof window.open
+    const { container, unmount } = mountReceipt(api)
+    expect(api.calls).toEqual([])
+    click(buttonByText(container, 'Ver comprovante'))
+    await wait(0)
+    window.open = originalOpen
+    expect(api.calls).toEqual(['receipt:ch-4'])
+    expect(opened).toEqual([
+      ['https://arquivos.exemplo/comprovante/ch-4?assinatura=abc', '_blank', 'noopener,noreferrer'],
+    ])
+    unmount()
+  })
+
+  it('falha do host aparece em alerta sem texto cru', async () => {
+    const api: PaymentsAdminApi = {
+      ...createFakePaymentsApi(),
+      getReceiptUrl: async () => {
+        throw new Error('s3 SignatureDoesNotMatch')
+      },
+    }
+    const { container, unmount } = mountReceipt(api)
+    click(buttonByText(container, 'Ver comprovante'))
+    await wait(0)
+    const alert = container.querySelector('[role="alert"]')?.textContent ?? ''
+    expect(alert).toContain('Não foi possível concluir')
+    expect(alert).not.toContain('SignatureDoesNotMatch')
+    unmount()
+  })
 })
 
 describe('estorno: proposta', () => {

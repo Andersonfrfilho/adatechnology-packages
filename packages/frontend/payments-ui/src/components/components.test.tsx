@@ -23,7 +23,7 @@ import {
 } from '../fixtures/paymentFixtures'
 import { PaymentsProvider, type PaymentsProviderProps } from '../providers/PaymentsProvider'
 import type { PaymentsAdminApi } from '../providers/types'
-import { CHARGE_STATUS_VALUES, type Charge } from '../types/payments.types'
+import { CHARGE_STATUS_VALUES, type Charge, type Refund } from '../types/payments.types'
 import { ChargeCards } from './ChargeCards'
 import { ChargePaymentSection } from './ChargePaymentSection'
 import { ChargeRowsTable } from './ChargeRowsTable'
@@ -195,7 +195,7 @@ describe('como pagar', () => {
           pix: null,
           manualMethod: 'cash',
           recordedBy: FIXTURE_OTHER_ACTOR,
-          receiptObjectKey: 'r/1.jpg',
+          hasReceipt: true,
         })}
       />,
       {
@@ -204,8 +204,21 @@ describe('como pagar', () => {
     )
     expect(html).toContain('Dinheiro')
     expect(html).toContain('Registrado por Bruno')
-    expect(html).toContain('Comprovante anexado')
+    expect(html).toContain('Ver comprovante')
     expect(html).not.toContain('Pix copia e cola')
+  })
+
+  it('comprovante: botão com getReceiptUrl, só o aviso sem ele, nada sem comprovante', () => {
+    const desk = chargeWith({ kind: 'desk', pix: null, manualMethod: 'cash', hasReceipt: true })
+    expect(render(<ChargePaymentSection charge={desk} />)).toContain('Ver comprovante')
+    const withoutMethod = render(<ChargePaymentSection charge={desk} />, {
+      adminApi: { listCharges: api.listCharges, getCharge: api.getCharge },
+    })
+    expect(withoutMethod).not.toContain('Ver comprovante')
+    expect(withoutMethod).toContain('Comprovante anexado')
+    const noReceipt = render(<ChargePaymentSection charge={{ ...desk, hasReceipt: false }} />)
+    expect(noReceipt).not.toContain('Ver comprovante')
+    expect(noReceipt).not.toContain('Comprovante anexado')
   })
 
   it('o pagador sai mascarado', () => {
@@ -248,11 +261,23 @@ describe('estornos', () => {
   it('cada estado mostra só a sua ação', () => {
     expect(row('rf-3')).toContain('Enviar ao provedor')
     expect(row('rf-4')).toContain('Tentar de novo')
-    expect(row('rf-4')).toContain('Saldo insuficiente')
+    expect(row('rf-4')).toContain('O provedor recusou o estorno')
     const sent = row('rf-6')
     for (const label of ['Aprovar', 'Enviar ao provedor', 'Tentar de novo', 'Conferir e reconciliar']) {
       expect(sent).not.toContain(label)
     }
+  })
+
+  it('erro do estorno mostra a mensagem do código, nunca texto cru', () => {
+    expect(row('rf-5')).toContain('O provedor não confirmou o resultado')
+    const unknownCode: Refund = { ...refund('rf-4'), lastErrorCode: 'CODIGO_QUE_NAO_EXISTE' }
+    const html = render(<RefundRow charge={charge} refund={unknownCode} onChanged={noop} />)
+    expect(html).toContain('Não foi possível concluir')
+    expect(html).not.toContain('CODIGO_QUE_NAO_EXISTE')
+  })
+
+  it('erro do estorno em inglês', () => {
+    expect(row('rf-4', { locale: 'en' })).toContain('The provider rejected the refund')
   })
 
   it('ação sem método na API não vira botão', () => {

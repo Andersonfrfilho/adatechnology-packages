@@ -104,7 +104,7 @@ export function createFakePaymentsApi(options: FakeApiOptions = {}): FakePayment
         status: 'proposed',
         proposedBy: FIXTURE_ACTOR,
         approvedBy: null,
-        lastError: null,
+        lastErrorCode: null,
         createdAt: FIXTURE_NOW,
         updatedAt: FIXTURE_NOW,
       }
@@ -123,7 +123,7 @@ export function createFakePaymentsApi(options: FakeApiOptions = {}): FakePayment
     },
     async retryRefund(chargeId, refundId) {
       calls.push(`retry:${refundId}`)
-      updateRefund(chargeId, refundId, { status: 'approved', lastError: null })
+      updateRefund(chargeId, refundId, { status: 'approved', lastErrorCode: null })
       await settle(undefined)
     },
     async reconcileRefund(chargeId, refundId) {
@@ -134,6 +134,10 @@ export function createFakePaymentsApi(options: FakeApiOptions = {}): FakePayment
     async recordDeskCharge(input) {
       calls.push(`desk:${input.method}:${input.amountCents}:${input.receiptObjectKey ?? ''}`)
       await settle(undefined)
+    },
+    async getReceiptUrl(chargeId) {
+      calls.push(`receipt:${chargeId}`)
+      return settle(`https://arquivos.exemplo/comprovante/${chargeId}?assinatura=abc`)
     },
     async uploadReceipt(file) {
       calls.push(`upload:${file.name}`)

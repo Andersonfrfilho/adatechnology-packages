@@ -42,6 +42,8 @@ JSON que o módulo entrega é a única fonte. Só os tipos de tela (`Paginated`,
 - Parcelas ainda não aparecem na tela (o DTO não as traz): fica para uma próxima entrega.
 - Lista: busca à esquerda, filtros de situação e tipo, total, colunas ordenáveis, paginação, seleção com ações em massa
   (resumo do que falhou e por quê) e exportação (página atual ou todos do filtro). Celular: cartões.
+- Erro do estorno: a tela mostra o texto do `lastErrorCode` (pt-BR/en); código desconhecido vira a mensagem genérica, nunca texto cru do servidor.
+- Comprovante: `hasReceipt` + `getReceiptUrl(chargeId)` do host (URL assinada); sem o método, só o aviso "Comprovante anexado".
 - Estorno: propor (com teto e saldo), aprovar, enviar, tentar de novo e reconciliar `outcome_unknown`. Quem propôs não
   aprova; sem `actorId` a aprovação fica bloqueada.
 - `recordDeskCharge`: só débito, dinheiro e transferência; Pix, cartão e boleto não se registram à mão.
@@ -52,18 +54,19 @@ O `payment-module` tem **duas rotas** (`createChargeRoutes`): `GET /charges/admi
 `GET /charges/admin/charges/:id`. Estornos e cancelamento existem como **casos de uso** (`module.useCases.*`) que o host
 chama dentro da própria rota, depois de checar permissão e de quem é a cobrança. O resto o host constrói.
 
-| Método de `PaymentsAdminApi`                                    | O módulo serve?                                                                       | Como o host entrega                                                                    |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `listCharges`                                                   | Em parte: só `GET /admin/charges?reference=` (sem paginação, busca, filtro nem ordem) | Host: rota paginada com filtros e ordem; para a tela da reserva basta a rota do módulo |
-| `getCharge`                                                     | Sim: `GET /admin/charges/:id` (cobrança + estornos, como DTO)                         | Rota do módulo; `timeline` é opcional e do host                                        |
-| `resendCharge`                                                  | Não                                                                                   | Host: reenviar o link ou a notificação ao pagador                                      |
-| `cancelCharge`                                                  | Caso de uso `cancelCharge`                                                            | Host: rota que checa permissão e chama o caso de uso                                   |
-| `proposeRefund`                                                 | Caso de uso `proposeRefund`                                                           | Host: rota que repassa `idempotencyKey` e `proposedBy`                                 |
-| `approveRefund`, `sendRefund`, `retryRefund`, `reconcileRefund` | Casos de uso do módulo                                                                | Host: uma rota por operação, com a permissão de cada uma                               |
-| `recordDeskCharge`                                              | Caso de uso `recordManualCharge`                                                      | Host: rota com permissão e `recordedBy`                                                |
-| `uploadReceipt`                                                 | Não                                                                                   | Host: upload para o bucket privado do ambiente                                         |
-| `exportCharges`                                                 | Não                                                                                   | Host: CSV/Excel de "esta página" e de "todos do filtro"                                |
-| `listWebhookEvents`, `reprocessWebhookEvent`                    | Não há listagem de avisos                                                             | Host: lê a tabela de avisos e chama o reprocesso do módulo                             |
+| Método de `PaymentsAdminApi`                                    | O módulo serve?                                                                       | Como o host entrega                                                                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `listCharges`                                                   | Em parte: só `GET /admin/charges?reference=` (sem paginação, busca, filtro nem ordem) | Host: rota paginada com filtros e ordem; para a tela da reserva basta a rota do módulo                                                 |
+| `getCharge`                                                     | Sim: `GET /admin/charges/:id` (cobrança + estornos, como DTO)                         | Rota do módulo; `timeline` é opcional e do host                                                                                        |
+| `resendCharge`                                                  | Não                                                                                   | Host: reenviar o link ou a notificação ao pagador                                                                                      |
+| `cancelCharge`                                                  | Caso de uso `cancelCharge`                                                            | Host: rota que checa permissão e chama o caso de uso                                                                                   |
+| `proposeRefund`                                                 | Caso de uso `proposeRefund`                                                           | Host: rota que repassa `idempotencyKey` e `proposedBy`                                                                                 |
+| `approveRefund`, `sendRefund`, `retryRefund`, `reconcileRefund` | Casos de uso do módulo                                                                | Host: uma rota por operação, com a permissão de cada uma                                                                               |
+| `recordDeskCharge`                                              | Caso de uso `recordManualCharge`                                                      | Host: rota com permissão e `recordedBy`                                                                                                |
+| `getReceiptUrl`                                                 | Não                                                                                   | Host: rota que devolve URL assinada de vida curta do comprovante (opcional: sem ela, o botão "Ver comprovante" some e fica só o aviso) |
+| `uploadReceipt`                                                 | Não                                                                                   | Host: upload para o bucket privado do ambiente                                                                                         |
+| `exportCharges`                                                 | Não                                                                                   | Host: CSV/Excel de "esta página" e de "todos do filtro"                                                                                |
+| `listWebhookEvents`, `reprocessWebhookEvent`                    | Não há listagem de avisos                                                             | Host: lê a tabela de avisos e chama o reprocesso do módulo                                                                             |
 
 Os métodos são opcionais: o que o host não implementa some da tela.
 

@@ -118,6 +118,7 @@
   "deskMethodLabel": "Forma de recebimento",
   "deskRecordedBy": "Registrado por {actor}",
   "deskReceiptLink": "Comprovante anexado",
+  "deskReceiptView": "Ver comprovante",
   "deskNoPayment": "Esta cobrança foi registrada no balcão; não há Pix, link ou boleto.",
 
   "refundsEmpty": "Nenhum estorno nesta cobrança.",
@@ -230,6 +231,7 @@
   "error_PAYMENT_PROVIDER_UNAVAILABLE": "O provedor de pagamento não respondeu. Tente de novo em instantes.",
   "error_PAYMENT_PROVIDER_NOT_CONFIGURED": "O provedor de pagamento ainda não foi conectado.",
   "error_PAYMENT_OUTCOME_UNKNOWN": "O provedor não confirmou o resultado. Confira o painel dele antes de repetir.",
+  "error_PAYMENT_PROVIDER_REJECTED": "O provedor recusou o estorno. Confira o motivo no painel dele.",
   "error_PAYMENT_LOCK_TIMEOUT": "Sistema ocupado. Nada foi feito; tente de novo.",
   "error_PAYMENT_WEBHOOK_EVENT_NOT_FOUND": "Aviso não encontrado."
 }

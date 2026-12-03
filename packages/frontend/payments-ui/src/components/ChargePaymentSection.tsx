@@ -11,6 +11,7 @@ import { chargeKindLabelKey, METHOD_LABEL_KEY } from '../lib/labels'
 import { usePaymentsText } from '../providers/PaymentsProvider'
 import { CHARGE_KIND, type Charge } from '../types/payments.types'
 import { CopyField } from './CopyField'
+import { ReceiptButton } from './ReceiptButton'
 
 function OpenLink({ href, label }: { readonly href: string; readonly label: string }) {
   const { messages } = usePaymentsText()
@@ -40,7 +41,7 @@ export function ChargePaymentSection({ charge }: { readonly charge: Charge }) {
             </p>
           ) : null}
           {charge.recordedBy ? <p>{format('deskRecordedBy', { actor: labelActor(charge.recordedBy) })}</p> : null}
-          {charge.receiptObjectKey ? <p className="apy-hint">{messages.deskReceiptLink}</p> : null}
+          {charge.hasReceipt ? <ReceiptButton chargeId={charge.id} /> : null}
         </div>
       ) : (
         <div className="apy-stack">

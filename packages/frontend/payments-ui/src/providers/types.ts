@@ -83,6 +83,8 @@ export type PaymentsAdminApi = {
   reconcileRefund?(chargeId: string, refundId: string): Promise<void>
   /** Ausente: sem o formulário de balcão. */
   recordDeskCharge?(input: RecordDeskChargeInput): Promise<void>
+  /** URL assinada de vida curta do comprovante do balcão (bucket privado do host). Ausente: sem o botão "Ver comprovante". */
+  getReceiptUrl?(chargeId: string): Promise<string>
   /** Sobe o comprovante para o bucket do host. Ausente: balcão sem anexo. */
   uploadReceipt?(file: File): Promise<{ readonly objectKey: string }>
   /** O host gera e baixa o arquivo. Ausente: sem "Exportar". */

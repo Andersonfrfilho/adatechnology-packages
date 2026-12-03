@@ -118,6 +118,7 @@
   "deskMethodLabel": "How it was received",
   "deskRecordedBy": "Recorded by {actor}",
   "deskReceiptLink": "Receipt attached",
+  "deskReceiptView": "View receipt",
   "deskNoPayment": "This charge was recorded at the desk; there is no Pix, link or boleto.",
 
   "refundsEmpty": "No refunds on this charge.",
@@ -230,6 +231,7 @@
   "error_PAYMENT_PROVIDER_UNAVAILABLE": "The payment provider did not answer. Try again in a moment.",
   "error_PAYMENT_PROVIDER_NOT_CONFIGURED": "The payment provider is not connected yet.",
   "error_PAYMENT_OUTCOME_UNKNOWN": "The provider did not confirm the result. Check its dashboard before repeating.",
+  "error_PAYMENT_PROVIDER_REJECTED": "The provider rejected the refund. Check the reason in its dashboard.",
   "error_PAYMENT_LOCK_TIMEOUT": "System busy. Nothing was done; try again.",
   "error_PAYMENT_WEBHOOK_EVENT_NOT_FOUND": "Notice not found."
 }
