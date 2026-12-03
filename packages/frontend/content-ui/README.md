@@ -121,7 +121,7 @@ const publicApi: ContentPublicApi = {
 | `PostListPage` | `page?`, `tag?`, `pageSize?`, `getPostHref(slug)`, `getListHref({ page, tag? })`, `title?` |
 | `PostPage` | `slug`, `shareUrl?`, `shareNetworks?`, `getTagHref?`, `onLoaded?(post)`, `renderNotFound?()` |
 | `PostCard` | `post`, `href`, `headingLevel?` |
-| `ShareButtons` | `url`, `title`, `networks?` (`whatsapp`, `facebook`, `x`, `linkedin`) |
+| `PostShareBar` | `url`, `title`, `text?`, `networks?` (`whatsapp`, `facebook`, `x`, `linkedin`, `telegram`), `withUtm?` (padrão `true`), `onShare?(rede \| 'copy' \| 'native')`. Usa-se sozinho em artigo próprio do app; `ShareButtons` é alias antigo |
 | `MarkdownContent` | `markdown`, `headingLevelOffset?` |
 
 O corpo é renderizado do AST do `content-contracts` direto em elementos React — **sem

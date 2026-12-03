@@ -219,7 +219,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 - **Para quê:** Telas de blog/novidades com API injetada: painel e site público.
 - **O que você ganha:**
   - Painel: `ContentWorkspace` (tela composta), `PostList` (filtros, selos de status ícone+palavra+cor, paginação), `PostEditor` (título, slug, resumo, corpo com barra de formatação — negrito, itálico, títulos, listas, citação, link, imagem (URL ou envio pela API de capa) e emoji, atalhos Ctrl/Cmd+B/I/K — guardando Markdown, com prévia ao vivo; `showFormattingToolbar={false}` esconde a barra; capa por upload ou URL, tags, SEO, publicar/agendar/despublicar/arquivar, aviso de alteração não salva)
-  - Público: `PostCard`, `PostListPage` (paginação e filtro de tag por link), `PostPage` (capa, data, tempo de leitura, corpo, compartilhar), `ShareButtons` (WhatsApp, Facebook, X, LinkedIn por URL simples, copiar link, Web Share nativo)
+  - Público: `PostCard`, `PostListPage` (paginação e filtro de tag por link), `PostPage` (capa, data, tempo de leitura, corpo, compartilhar), `PostShareBar` (WhatsApp, Facebook, X, LinkedIn, Telegram por URL simples com UTM opcional, logos oficiais inline, copiar link com aviso, Web Share nativo, `onShare` para métrica; `ShareButtons` é alias antigo)
   - Corpo renderizado do AST em elementos React, sem `dangerouslySetInnerHTML`; `buildPostMeta` para o `<head>` do host; `renderLink` para o roteador do host
   - Pontos de customização: `renderDateTimeInput` (seletor de data e hora do host para agendar) e seletor de arquivo estilizado com textos nas mensagens (`coverUpload`, `fileNoneChosen`)
   - Tema por variáveis `--adc-*`; `pt-BR` e `en`; headless `usePostEditor`, `usePostList`, `useUnsavedChangesGuard`

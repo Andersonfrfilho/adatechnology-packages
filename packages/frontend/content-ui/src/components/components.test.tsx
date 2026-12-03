@@ -16,7 +16,7 @@ import { COMMUNITY_MARKDOWN_PROPS, MarkdownContent } from './MarkdownContent'
 import { MarkdownEditor } from './MarkdownEditor'
 import { PostCard } from './PostCard'
 import { PostEditor } from './PostEditor'
-import { ShareButtons } from './ShareButtons'
+import { PostShareBar } from './PostShareBar'
 
 describe('MarkdownContent', () => {
   it('não injeta HTML do autor nem link perigoso', () => {
@@ -119,12 +119,40 @@ describe('PostCard e ShareButtons', () => {
   it('compartilhar sai como links simples, sem script de terceiro', () => {
     const html = renderToStaticMarkup(
       <ContentProvider>
-        <ShareButtons url="https://example.com/blog/ola" title="Olá" />
+        <PostShareBar url="https://example.com/blog/ola" title="Olá" />
       </ContentProvider>,
     )
     expect(html).toContain('href="https://wa.me/?text=')
     expect(html).toContain('rel="noopener noreferrer"')
     expect(html).not.toContain('<script')
+  })
+
+  it('barra de compartilhar: cinco redes com nome acessível, tooltip, logo inline e feedback em aria-live', () => {
+    const html = renderToStaticMarkup(
+      <ContentProvider>
+        <PostShareBar url="https://example.com/blog/ola" title="Olá" />
+      </ContentProvider>,
+    )
+    for (const network of ['WhatsApp', 'Facebook', 'X', 'LinkedIn', 'Telegram']) {
+      expect(html).toContain(`aria-label="Compartilhar no ${network}"`)
+    }
+    expect(html.match(/target="_blank"/g)?.length).toBe(5)
+    expect(html.match(/role="tooltip"/g)?.length).toBe(5)
+    expect(html.match(/<svg/g)?.length).toBe(5)
+    expect(html).toContain('aria-live="polite"')
+    expect(html).not.toContain('style=')
+    expect(html).not.toContain('<img')
+  })
+
+  it('networks define subconjunto e ordem; withUtm=false tira o UTM', () => {
+    const html = renderToStaticMarkup(
+      <ContentProvider>
+        <PostShareBar url="https://example.com/blog/ola" title="Olá" networks={['telegram', 'x']} withUtm={false} />
+      </ContentProvider>,
+    )
+    expect(html.indexOf('t.me/share')).toBeLessThan(html.indexOf('x.com/intent'))
+    expect(html).not.toContain('facebook')
+    expect(html).not.toContain('utm_source')
   })
 })
 

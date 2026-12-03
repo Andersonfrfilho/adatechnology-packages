@@ -57,7 +57,7 @@ const post: Post = {
 
 describe('compartilhar', () => {
   it('monta URLs simples das redes, com a URL codificada', () => {
-    const links = buildShareLinks({ url: 'https://example.com/blog/a?x=1&y=2', title: 'Título & cia' })
+    const links = buildShareLinks({ url: 'https://example.com/blog/a?x=1&y=2', title: 'Título & cia', withUtm: false })
     const byNetwork = Object.fromEntries(links.map((link) => [link.network, link.href]))
     expect(byNetwork.whatsapp).toBe(
       `https://wa.me/?text=${encodeURIComponent('Título & cia https://example.com/blog/a?x=1&y=2')}`,
@@ -69,6 +69,30 @@ describe('compartilhar', () => {
     expect(byNetwork.x).toContain('&text=T%C3%ADtulo%20%26%20cia')
     expect(byNetwork.linkedin).toBe(
       'https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fexample.com%2Fblog%2Fa%3Fx%3D1%26y%3D2',
+    )
+    expect(byNetwork.telegram).toBe(
+      'https://t.me/share/url?url=https%3A%2F%2Fexample.com%2Fblog%2Fa%3Fx%3D1%26y%3D2&text=T%C3%ADtulo%20%26%20cia',
+    )
+  })
+
+  it('acrescenta UTM por rede por padrão, antes do hash e respeitando a query existente', () => {
+    const links = buildShareLinks({ url: 'https://example.com/blog/a?x=1#topo', title: 'A' })
+    const facebook = links.find((link) => link.network === 'facebook')?.href ?? ''
+    expect(decodeURIComponent(facebook.split('u=')[1] ?? '')).toBe(
+      'https://example.com/blog/a?x=1&utm_source=facebook&utm_medium=social&utm_campaign=share#topo',
+    )
+    const telegram = links.find((link) => link.network === 'telegram')?.href ?? ''
+    expect(telegram).toContain(encodeURIComponent('?x=1&utm_source=telegram'))
+  })
+
+  it('url sem query ganha "?" e o texto (resumo) vai a X e Telegram, com acento, # e &', () => {
+    const links = buildShareLinks({ url: 'https://example.com/p', title: 'T', text: 'Ação #1 & mais' })
+    const x = links.find((link) => link.network === 'x')?.href ?? ''
+    expect(x).toContain(encodeURIComponent('https://example.com/p?utm_source=x&utm_medium=social&utm_campaign=share'))
+    expect(x).toContain('&text=A%C3%A7%C3%A3o%20%231%20%26%20mais')
+    const whatsapp = links.find((link) => link.network === 'whatsapp')?.href ?? ''
+    expect(whatsapp.startsWith('https://wa.me/?text=T%20https%3A%2F%2Fexample.com%2Fp%3Futm_source%3Dwhatsapp')).toBe(
+      true,
     )
   })
 })

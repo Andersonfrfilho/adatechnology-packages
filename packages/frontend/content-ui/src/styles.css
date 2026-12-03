@@ -634,6 +634,36 @@
   width: 100%;
 }
 
+.adc-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--adc-space) * 2);
+  min-width: 0;
+}
+
+.adc-share-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.adc-share-link,
+.adc-share-copy,
+.adc-share-native {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.adc-share-status {
+  color: var(--adc-color-muted);
+  font-size: 0.875rem;
+}
+
+.adc-share-status:empty {
+  display: none;
+}
+
 /* Corpo do post */
 .adc-prose {
   line-height: 1.7;
