@@ -1,10 +1,30 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Forma JSON das cobranças que o `payment-module` entrega (datas como texto ISO). `reference` e
- * `purpose` são textos opacos do host: o pacote nunca os interpreta, só mostra com o rótulo que o
- * host der.
+ * Os tipos de cobrança e estorno vêm dos DTOs do `payment-module` (`@adatechnology/payment-contracts`):
+ * o que o módulo entrega é a única fonte da forma. Aqui ficam só os valores usados em runtime (a
+ * `satisfies` garante que batem com os do contrato) e os tipos que são só da tela.
  */
+
+import type {
+  ChargeDto,
+  ChargeRecordKind,
+  ChargeRecordStatus,
+  ChargeWithRefundsDto,
+  ManualChargeMethod as ContractManualChargeMethod,
+  RefundDto,
+  RefundRecordStatus,
+} from '@adatechnology/payment-contracts'
+
+export type Charge = ChargeDto
+export type Refund = RefundDto
+export type ChargeStatus = ChargeRecordStatus
+export type ChargeKind = ChargeRecordKind
+export type ManualChargeMethod = ContractManualChargeMethod
+export type RefundStatus = RefundRecordStatus
+
+export type PixPayment = NonNullable<Charge['pix']>
+export type BoletoPayment = NonNullable<Charge['boleto']>
 
 export const CHARGE_STATUS = {
   PENDING: 'pending',
@@ -13,8 +33,7 @@ export const CHARGE_STATUS = {
   APPROVED: 'approved',
   REFUNDED: 'refunded',
   CHARGEBACK: 'chargeback',
-} as const
-export type ChargeStatus = (typeof CHARGE_STATUS)[keyof typeof CHARGE_STATUS]
+} as const satisfies Record<string, ChargeStatus>
 export const CHARGE_STATUS_VALUES = Object.values(CHARGE_STATUS) as ChargeStatus[]
 
 export const CHARGE_KIND = {
@@ -22,16 +41,14 @@ export const CHARGE_KIND = {
   PAYMENT_LINK: 'payment_link',
   BOLETO: 'boleto',
   DESK: 'desk',
-} as const
-export type ChargeKind = (typeof CHARGE_KIND)[keyof typeof CHARGE_KIND]
+} as const satisfies Record<string, ChargeKind>
 export const CHARGE_KIND_VALUES = Object.values(CHARGE_KIND) as ChargeKind[]
 
 export const MANUAL_CHARGE_METHOD = {
   DEBIT: 'debit',
   CASH: 'cash',
   TRANSFER: 'transfer',
-} as const
-export type ManualChargeMethod = (typeof MANUAL_CHARGE_METHOD)[keyof typeof MANUAL_CHARGE_METHOD]
+} as const satisfies Record<string, ManualChargeMethod>
 export const MANUAL_CHARGE_METHOD_VALUES = Object.values(MANUAL_CHARGE_METHOD) as ManualChargeMethod[]
 
 export const REFUND_STATUS = {
@@ -40,8 +57,7 @@ export const REFUND_STATUS = {
   SENT: 'sent',
   FAILED: 'failed',
   OUTCOME_UNKNOWN: 'outcome_unknown',
-} as const
-export type RefundStatus = (typeof REFUND_STATUS)[keyof typeof REFUND_STATUS]
+} as const satisfies Record<string, RefundStatus>
 
 /** Estados que ainda ocupam valor do pagamento: contam contra o teto do estorno. */
 export const REFUND_STATUS_HOLDING_AMOUNT: readonly RefundStatus[] = [
@@ -66,55 +82,6 @@ export const WEBHOOK_ATTENTION_STATUSES: readonly WebhookEventStatus[] = [
   WEBHOOK_EVENT_STATUS.UNMATCHED,
 ]
 
-export type PixPayment = {
-  readonly copyPaste: string
-  /** PNG em base64, sem o prefixo `data:`. */
-  readonly qrCodeBase64: string | null
-  readonly ticketUrl: string | null
-}
-
-export type BoletoPayment = {
-  readonly url: string | null
-  readonly identificationField: string | null
-  readonly barCode: string | null
-}
-
-export type Charge = {
-  readonly id: string
-  readonly reference: string
-  readonly purpose: string
-  readonly kind: ChargeKind
-  readonly manualMethod: ManualChargeMethod | null
-  readonly amountCents: number
-  readonly currency: string
-  readonly refundedCents: number
-  readonly status: ChargeStatus
-  readonly statusReason: string | null
-  readonly provider: string
-  readonly dueAt: string | null
-  readonly payer: { readonly name: string | null; readonly email: string | null }
-  readonly pix: PixPayment | null
-  readonly paymentUrl: string | null
-  readonly boleto: BoletoPayment | null
-  readonly recordedBy: string | null
-  readonly receiptObjectKey: string | null
-  readonly createdAt: string
-  readonly updatedAt: string
-}
-
-export type Refund = {
-  readonly id: string
-  readonly chargeId: string
-  readonly amountCents: number
-  readonly reason: string
-  readonly status: RefundStatus
-  readonly proposedBy: string
-  readonly approvedBy: string | null
-  readonly lastError: string | null
-  readonly createdAt: string
-  readonly updatedAt: string
-}
-
 /** Uma passagem de estado. O módulo guarda só o estado atual; o host pode mandar o histórico. */
 export type ChargeTimelineEntry = {
   readonly status: ChargeStatus
@@ -122,8 +89,7 @@ export type ChargeTimelineEntry = {
   readonly reason?: string | null
 }
 
-export type ChargeDetailData = Charge & {
-  readonly refunds: readonly Refund[]
+export type ChargeDetailData = ChargeWithRefundsDto & {
   readonly timeline?: readonly ChargeTimelineEntry[]
 }
 

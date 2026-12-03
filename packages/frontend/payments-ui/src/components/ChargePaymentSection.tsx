@@ -7,7 +7,7 @@
 import { ExternalLink } from 'lucide-react'
 
 import { toQrImageSource } from '../lib/format'
-import { METHOD_LABEL_KEY } from '../lib/labels'
+import { chargeKindLabelKey, METHOD_LABEL_KEY } from '../lib/labels'
 import { usePaymentsText } from '../providers/PaymentsProvider'
 import { CHARGE_KIND, type Charge } from '../types/payments.types'
 import { CopyField } from './CopyField'
@@ -44,6 +44,11 @@ export function ChargePaymentSection({ charge }: { readonly charge: Charge }) {
         </div>
       ) : (
         <div className="apy-stack">
+          {charge.kind === CHARGE_KIND.PAYMENT_LINK && charge.paymentMethod ? (
+            <p>
+              <strong>{messages.columnKind}:</strong> {messages[chargeKindLabelKey(charge)]}
+            </p>
+          ) : null}
           {pix ? (
             <div className="apy-pix">
               {pix.qrCodeBase64 ? (

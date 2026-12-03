@@ -2,6 +2,17 @@
 :root {
   --page-bg: #f1f5f9;
   --page-text: #0f172a;
+  --apy-surface: #ffffff;
+  --apy-text: #0f172a;
+  --apy-muted: #64748b;
+  --apy-accent: #2f4bd8;
+  --apy-on-accent: #ffffff;
+  --apy-border: #e2e8f0;
+  --apy-danger: #b91c1c;
+  --apy-success: #15803d;
+  --apy-warning: #b45309;
+  --apy-refunded: #0e7490;
+  --apy-chargeback: #9d174d;
   color-scheme: light;
 }
 

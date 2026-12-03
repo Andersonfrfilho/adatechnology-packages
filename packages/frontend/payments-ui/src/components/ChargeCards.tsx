@@ -5,7 +5,7 @@
  */
 
 import { formatDateTime } from '../lib/format'
-import { KIND_LABEL_KEY } from '../lib/labels'
+import { chargeKindLabelKey } from '../lib/labels'
 import { usePaymentsText } from '../providers/PaymentsProvider'
 import type { Charge } from '../types/payments.types'
 import { ChargeAmount } from './ChargeAmount'
@@ -46,7 +46,7 @@ export function ChargeCards(props: ChargeCardsProps) {
             </div>
             <div>
               <dt>{messages.columnKind}</dt>
-              <dd>{messages[KIND_LABEL_KEY[charge.kind]]}</dd>
+              <dd>{messages[chargeKindLabelKey(charge)]}</dd>
             </div>
             <div>
               <dt>{messages.columnAmount}</dt>
@@ -63,7 +63,13 @@ export function ChargeCards(props: ChargeCardsProps) {
               <dd>{formatDateTime(charge.createdAt, locale, timeZone)}</dd>
             </div>
           </dl>
-          <ChargeRowActions charge={charge} onOpen={props.onOpen} onResend={props.onResend} onCancel={props.onCancel} />
+          <ChargeRowActions
+            charge={charge}
+            onOpen={props.onOpen}
+            onResend={props.onResend}
+            onCancel={props.onCancel}
+            busyIds={props.busyIds}
+          />
         </li>
       ))}
     </ul>

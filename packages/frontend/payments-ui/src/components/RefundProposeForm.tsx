@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 
 import { describeError } from '../lib/apiError'
 import { formatCents } from '../lib/format'
@@ -25,6 +25,7 @@ export function RefundProposeForm({ chargeId, currency, remainingCents, onPropos
   const [reason, setReason] = useState('')
   const [hasSubmitted, setHasSubmitted] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
+  const idempotencyKey = useRef(crypto.randomUUID())
   const [errorMessage, setErrorMessage] = useState<string>()
   const [doneMessage, setDoneMessage] = useState<string>()
 
@@ -42,12 +43,13 @@ export function RefundProposeForm({ chargeId, currency, remainingCents, onPropos
     setHasSubmitted(true)
     setDoneMessage(undefined)
     setErrorMessage(undefined)
-    if (amountError || reasonText || amountCents === null || !api.proposeRefund) return
+    if (isBusy || amountError || reasonText || amountCents === null || !api.proposeRefund) return
     setIsBusy(true)
     try {
-      await api.proposeRefund(chargeId, { amountCents, reason: reason.trim() })
+      await api.proposeRefund(chargeId, { amountCents, reason: reason.trim(), idempotencyKey: idempotencyKey.current })
+      idempotencyKey.current = crypto.randomUUID()
       setReason('')
-      setAmountCents(null)
+      setAmountCents(remainingCents)
       setHasSubmitted(false)
       setDoneMessage(messages.refundProposedDone)
       onProposed()

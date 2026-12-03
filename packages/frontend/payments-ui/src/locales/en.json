@@ -79,6 +79,8 @@
   "statusChargebackHint": "The payer disputed the payment with their bank or card issuer.",
   "kindPix": "Pix",
   "kindPaymentLink": "Card link",
+  "kindCreditCardLink": "Credit card (link)",
+  "kindDebitCardLink": "Debit card (link)",
   "kindBoleto": "Boleto",
   "kindDesk": "Desk",
   "methodDebit": "Debit",

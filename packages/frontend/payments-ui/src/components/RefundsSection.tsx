@@ -4,7 +4,7 @@
 
 import { canProposeRefund, remainingRefundableCents } from '../lib/refunds'
 import { usePaymentsAdminApi, usePaymentsText } from '../providers/PaymentsProvider'
-import type { ChargeDetailData } from '../types/payments.types'
+import { CHARGE_STATUS, type ChargeDetailData } from '../types/payments.types'
 import { RefundProposeForm } from './RefundProposeForm'
 import { RefundRow } from './RefundRow'
 
@@ -18,7 +18,7 @@ export function RefundsSection({ charge, onChanged }: RefundsSectionProps) {
   const { messages } = usePaymentsText()
   const remainingCents = remainingRefundableCents(charge, charge.refunds)
   const canPropose = Boolean(api.proposeRefund) && canProposeRefund(charge, remainingCents)
-  const isPaid = charge.status === 'approved'
+  const isPaid = charge.status === CHARGE_STATUS.APPROVED
 
   return (
     <section className="apy-section" aria-labelledby="apy-refunds-title">
@@ -36,6 +36,7 @@ export function RefundsSection({ charge, onChanged }: RefundsSectionProps) {
       )}
       {canPropose ? (
         <RefundProposeForm
+          key={remainingCents}
           chargeId={charge.id}
           currency={charge.currency}
           remainingCents={remainingCents}

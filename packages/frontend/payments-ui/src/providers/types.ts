@@ -61,6 +61,13 @@ export type RecordDeskChargeInput = {
   readonly receiptObjectKey?: string
 }
 
+export type ProposeRefundInput = {
+  readonly amountCents: number
+  readonly reason: string
+  /** Uma por tentativa de proposta: repetir o envio (duplo clique, rede) não cria dois estornos. */
+  readonly idempotencyKey: string
+}
+
 export type PaymentsAdminApi = {
   listCharges(params: ListChargesParams): Promise<Paginated<Charge>>
   getCharge(id: string): Promise<ChargeDetailData>
@@ -69,7 +76,7 @@ export type PaymentsAdminApi = {
   /** Ausente: sem "Cancelar cobrança". */
   cancelCharge?(id: string): Promise<void>
   /** Ausente: sem "Propor estorno". */
-  proposeRefund?(chargeId: string, input: { readonly amountCents: number; readonly reason: string }): Promise<void>
+  proposeRefund?(chargeId: string, input: ProposeRefundInput): Promise<void>
   approveRefund?(chargeId: string, refundId: string): Promise<void>
   sendRefund?(chargeId: string, refundId: string): Promise<void>
   retryRefund?(chargeId: string, refundId: string): Promise<void>

@@ -79,6 +79,8 @@
   "statusChargebackHint": "Quem pagou contestou o pagamento no banco ou na operadora.",
   "kindPix": "Pix",
   "kindPaymentLink": "Link de cartão",
+  "kindCreditCardLink": "Cartão de crédito (link)",
+  "kindDebitCardLink": "Cartão de débito (link)",
   "kindBoleto": "Boleto",
   "kindDesk": "Balcão",
   "methodDebit": "Débito",

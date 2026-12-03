@@ -4,6 +4,7 @@
 
 import type { PaymentsMessages } from '../locales'
 import type {
+  Charge,
   ChargeKind,
   ChargeStatus,
   ManualChargeMethod,
@@ -47,4 +48,17 @@ export const WEBHOOK_STATUS_LABEL_KEY: Record<WebhookEventStatus, keyof Payments
   ignored: 'webhookIgnored',
   unmatched: 'webhookUnmatched',
   failed: 'webhookFailed',
+}
+
+const CARD_METHOD_LABEL_KEY: Partial<Record<NonNullable<Charge['paymentMethod']>, keyof PaymentsMessages>> = {
+  credit_card: 'kindCreditCardLink',
+  debit_card: 'kindDebitCardLink',
+}
+
+/** No link de pagamento, o provedor informa crédito ou débito depois que a pessoa paga. */
+export function chargeKindLabelKey(charge: Pick<Charge, 'kind' | 'paymentMethod'>): keyof PaymentsMessages {
+  if (charge.kind === 'payment_link' && charge.paymentMethod) {
+    return CARD_METHOD_LABEL_KEY[charge.paymentMethod] ?? KIND_LABEL_KEY.payment_link
+  }
+  return KIND_LABEL_KEY[charge.kind]
 }

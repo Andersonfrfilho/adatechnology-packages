@@ -44,6 +44,13 @@ type ChargeSeed = {
   readonly cents: number
 }
 
+const PAYMENT_METHOD_BY_KIND: Record<ChargeKind, Charge['paymentMethod']> = {
+  pix: 'pix',
+  payment_link: 'credit_card',
+  boleto: 'boleto',
+  desk: null,
+}
+
 function buildCharge(seed: ChargeSeed): Charge {
   const created = new Date(Date.parse(FIXTURE_NOW) - seed.index * 3_600_000 * 7).toISOString()
   const isDesk = seed.kind === 'desk'
@@ -59,6 +66,7 @@ function buildCharge(seed: ChargeSeed): Charge {
     status: seed.status,
     statusReason: seed.status === 'failed' ? 'expired' : null,
     provider: isDesk ? 'manual' : 'provedor-exemplo',
+    paymentMethod: PAYMENT_METHOD_BY_KIND[seed.kind],
     dueAt: isDesk ? null : new Date(Date.parse(FIXTURE_NOW) + (seed.index - 4) * 86_400_000).toISOString(),
     payer: { name: 'Maria da Silva Souza', email: 'maria.souza@exemplo.com' },
     pix: seed.kind === 'pix' ? basePix : null,

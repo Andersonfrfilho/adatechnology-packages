@@ -29,6 +29,7 @@
     "preview": "bun preview/index.html"
   },
   "dependencies": {
+    "@adatechnology/payment-contracts": "workspace:*",
     "lucide-react": "^1.21.0"
   },
   "peerDependencies": {

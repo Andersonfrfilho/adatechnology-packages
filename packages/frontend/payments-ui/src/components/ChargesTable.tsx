@@ -7,7 +7,7 @@
  */
 
 import { Send } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { useBulkRun } from '../hooks/useBulkRun'
 import { useChargeList } from '../hooks/useChargeList'
@@ -55,6 +55,8 @@ export function ChargesTable({ onOpen, reference, reloadKey, isTitleHidden = fal
   const [statusMessage, setStatusMessage] = useState<string>()
   const [errorMessage, setErrorMessage] = useState<string>()
   const [pendingCancel, setPendingCancel] = useState<Charge>()
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set())
+  const inFlightIds = useRef(new Set<string>())
   const page = list.charges.data
   const charges = page?.data ?? []
   const canBulkResend = Boolean(api.resendCharge)
@@ -68,7 +70,10 @@ export function ChargesTable({ onOpen, reference, reloadKey, isTitleHidden = fal
     })
   }
 
-  async function runSingle(action: () => Promise<void>, doneMessage: string): Promise<void> {
+  async function runSingle(id: string, action: () => Promise<void>, doneMessage: string): Promise<void> {
+    if (inFlightIds.current.has(id)) return
+    inFlightIds.current.add(id)
+    setBusyIds(new Set(inFlightIds.current))
     setStatusMessage(undefined)
     setErrorMessage(undefined)
     try {
@@ -77,7 +82,14 @@ export function ChargesTable({ onOpen, reference, reloadKey, isTitleHidden = fal
       list.charges.reload()
     } catch (error) {
       setErrorMessage(describeError(messages, error))
+    } finally {
+      inFlightIds.current.delete(id)
+      setBusyIds(new Set(inFlightIds.current))
     }
+  }
+
+  function handleResend(charge: Charge): void {
+    void runSingle(charge.id, () => api.resendCharge?.(charge.id) ?? Promise.resolve(), messages.actionResendDone)
   }
 
   async function handleBulkResend(): Promise<void> {
@@ -182,10 +194,9 @@ export function ChargesTable({ onOpen, reference, reloadKey, isTitleHidden = fal
             onToggleSelected={list.toggleSelected}
             onSelectAll={list.setSelectedIds}
             onOpen={onOpen}
-            onResend={(charge) =>
-              void runSingle(() => api.resendCharge?.(charge.id) ?? Promise.resolve(), messages.actionResendDone)
-            }
+            onResend={handleResend}
             onCancel={setPendingCancel}
+            busyIds={busyIds}
           />
           <ChargeCards
             charges={charges}
@@ -193,10 +204,9 @@ export function ChargesTable({ onOpen, reference, reloadKey, isTitleHidden = fal
             isSelectable={canBulkResend}
             onToggleSelected={list.toggleSelected}
             onOpen={onOpen}
-            onResend={(charge) =>
-              void runSingle(() => api.resendCharge?.(charge.id) ?? Promise.resolve(), messages.actionResendDone)
-            }
+            onResend={handleResend}
             onCancel={setPendingCancel}
+            busyIds={busyIds}
           />
         </>
       )}
@@ -220,7 +230,11 @@ export function ChargesTable({ onOpen, reference, reloadKey, isTitleHidden = fal
           onConfirm={() => {
             const target = pendingCancel
             setPendingCancel(undefined)
-            void runSingle(() => api.cancelCharge?.(target.id) ?? Promise.resolve(), messages.actionCancelDone)
+            void runSingle(
+              target.id,
+              () => api.cancelCharge?.(target.id) ?? Promise.resolve(),
+              messages.actionCancelDone,
+            )
           }}
         />
       ) : null}

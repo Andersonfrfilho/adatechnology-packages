@@ -1,23 +1,23 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * O pacote não tem cor própria: tudo sai de custom properties com fallback neutro. O host
- * sobrescreve `--apy-*` no escopo dele (ou herda da página) e as telas ganham a cara do produto.
- * Hex aqui só como fallback.
+ * O pacote não tem cor própria: tudo sai de custom properties `--apy-*`, sem fallback em hex. O host
+ * define as variáveis no escopo dele (ou as aponta para os tokens do design system) e as telas ganham
+ * a cara do produto. Única cor fixa: o fundo branco do QR, que precisa de contraste para ser lido.
  */
 
 .apy-root {
-  --apy-color-surface: var(--apy-surface, #ffffff);
-  --apy-color-text: var(--apy-text, #0f172a);
-  --apy-color-muted: var(--apy-muted, #64748b);
-  --apy-color-accent: var(--apy-accent, #2f4bd8);
-  --apy-color-on-accent: var(--apy-on-accent, #ffffff);
-  --apy-color-border: var(--apy-border, #e2e8f0);
-  --apy-color-danger: var(--apy-danger, #b91c1c);
-  --apy-color-success: var(--apy-success, #15803d);
-  --apy-color-warning: var(--apy-warning, #b45309);
-  --apy-color-refunded: var(--apy-refunded, #0e7490);
-  --apy-color-chargeback: var(--apy-chargeback, #9d174d);
+  --apy-color-surface: var(--apy-surface);
+  --apy-color-text: var(--apy-text);
+  --apy-color-muted: var(--apy-muted);
+  --apy-color-accent: var(--apy-accent);
+  --apy-color-on-accent: var(--apy-on-accent);
+  --apy-color-border: var(--apy-border);
+  --apy-color-danger: var(--apy-danger);
+  --apy-color-success: var(--apy-success);
+  --apy-color-warning: var(--apy-warning);
+  --apy-color-refunded: var(--apy-refunded);
+  --apy-color-chargeback: var(--apy-chargeback);
   --apy-color-stripe: var(--apy-stripe, color-mix(in srgb, var(--apy-color-accent) 4%, var(--apy-color-surface)));
   --apy-color-accent-soft: color-mix(in srgb, var(--apy-color-accent) 10%, var(--apy-color-surface));
   --apy-radius: var(--apy-radius-base, 0.5rem);

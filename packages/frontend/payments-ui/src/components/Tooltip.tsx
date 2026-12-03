@@ -2,10 +2,19 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Dica de texto que abre no mouse, no foco do teclado e no toque, fecha com Esc e fica dentro da
- * viewport. O alvo (pílula, botão só de ícone) recebe `aria-describedby`.
+ * viewport. `aria-describedby` vai no próprio alvo: no botão (filho focável) ou, na pílula, no invólucro focável.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  cloneElement,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react'
 
 const VIEWPORT_MARGIN_PX = 8
 const TOUCH_VISIBLE_MS = 2500
@@ -14,7 +23,7 @@ export type TooltipProps = {
   readonly text: string
   /** Alvo que não recebe foco sozinho (pílula): o invólucro entra na ordem do teclado. */
   readonly isTargetFocusable?: boolean
-  readonly children: ReactNode
+  readonly children: ReactElement<{ 'aria-describedby'?: string }>
 }
 
 export function Tooltip({ text, isTargetFocusable = false, children }: TooltipProps) {
@@ -58,14 +67,14 @@ export function Tooltip({ text, isTargetFocusable = false, children }: TooltipPr
     <span
       className="apy-tooltip"
       tabIndex={isTargetFocusable ? 0 : undefined}
-      aria-describedby={tooltipId}
+      aria-describedby={isTargetFocusable ? tooltipId : undefined}
       onMouseEnter={() => setIsOpen(true)}
       onMouseLeave={() => setIsOpen(false)}
       onFocus={() => setIsOpen(true)}
       onBlur={() => setIsOpen(false)}
       onPointerUp={handlePointerUp}
     >
-      {children}
+      {isTargetFocusable ? children : cloneElement(children, { 'aria-describedby': tooltipId })}
       <span
         ref={bubbleRef}
         id={tooltipId}

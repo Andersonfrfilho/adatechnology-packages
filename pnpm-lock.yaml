@@ -2373,6 +2373,9 @@ importers:
 
   packages/frontend/payments-ui:
     dependencies:
+      '@adatechnology/payment-contracts':
+        specifier: workspace:*
+        version: link:../../backend/payment-contracts
       lucide-react:
         specifier: ^1.21.0
         version: 1.46.0(react@19.3.0)

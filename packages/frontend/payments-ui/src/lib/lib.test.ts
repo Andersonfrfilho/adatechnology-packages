@@ -15,7 +15,7 @@ import en from '../locales/en.json'
 import ptBR from '../locales/pt-BR.json'
 import { resolvePaymentsMessages, interpolate } from '../locales'
 import { describeError, readErrorCode } from './apiError'
-import { runBulk } from './bulk'
+import { BULK_CONCURRENCY, runBulk } from './bulk'
 import { buildTimeline } from './chargeTimeline'
 import { formatRemaining, remainingUntil } from './countdown'
 import { formatCents, formatCentsInput, formatDateTime, parseCentsInput } from './format'
@@ -108,6 +108,26 @@ describe('ação em massa', () => {
   it('lista vazia é um resumo vazio, sem erro', async () => {
     const summary = await runBulk({ ids: [], labelOf: String, action: async () => undefined, describeError: String })
     expect(summary).toEqual({ items: [], succeededCount: 0, failedCount: 0 })
+  })
+
+  it('nunca roda mais ações ao mesmo tempo que o limite e mantém a ordem do resumo', async () => {
+    let running = 0
+    let peak = 0
+    const ids = Array.from({ length: 23 }, (_, index) => `c${index}`)
+    const summary = await runBulk({
+      ids,
+      labelOf: String,
+      action: async () => {
+        running += 1
+        peak = Math.max(peak, running)
+        await new Promise((resolve) => setTimeout(resolve, 2))
+        running -= 1
+      },
+      describeError: String,
+    })
+    expect(peak).toBe(BULK_CONCURRENCY)
+    expect(summary.items.map((item) => item.id)).toEqual(ids)
+    expect(summary.succeededCount).toBe(23)
   })
 })
 

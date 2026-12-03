@@ -7,7 +7,7 @@
 import { formatDateTime } from '../lib/format'
 import type { ChargeListState } from '../lib/listState'
 import { usePaymentsText } from '../providers/PaymentsProvider'
-import { KIND_LABEL_KEY } from '../lib/labels'
+import { chargeKindLabelKey } from '../lib/labels'
 import type { Charge, ChargeSortKey } from '../types/payments.types'
 import { ChargeAmount } from './ChargeAmount'
 import { ChargeRowActions, type ChargeRowActionsProps } from './ChargeRowActions'
@@ -91,7 +91,7 @@ export function ChargeRowsTable(props: ChargeRowsTableProps) {
                 </button>
               </td>
               <td>{labelPurpose(charge.purpose)}</td>
-              <td>{messages[KIND_LABEL_KEY[charge.kind]]}</td>
+              <td>{messages[chargeKindLabelKey(charge)]}</td>
               <td>
                 <ChargeStatusPill status={charge.status} />
               </td>
@@ -106,6 +106,7 @@ export function ChargeRowsTable(props: ChargeRowsTableProps) {
                   onOpen={props.onOpen}
                   onResend={props.onResend}
                   onCancel={props.onCancel}
+                  busyIds={props.busyIds}
                 />
               </td>
             </tr>
