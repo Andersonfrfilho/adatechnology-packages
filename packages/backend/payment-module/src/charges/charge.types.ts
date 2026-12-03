@@ -4,7 +4,6 @@
 
 import type {
   ChargeCapablePaymentProvider,
-  ChargeKind,
   ChargeStatus,
   ClockPort,
   LoggerPort,
@@ -12,7 +11,7 @@ import type {
 } from '@adatechnology/payment-contracts'
 import type { JobHandler, JobQueuePort } from '@adatechnology/job-queue-contracts'
 
-import type { CHARGE_KIND_DESK, ManualChargeMethod, RefundRecordStatus, WebhookEventStatus } from './charge.constant'
+import type { ChargeRecordKind, ManualChargeMethod, RefundRecordStatus, WebhookEventStatus } from './charge.constant'
 
 export type StoredCharge = {
   readonly id: string
@@ -20,7 +19,7 @@ export type StoredCharge = {
   /** Opaca: o host põe `reservation:<id>`; o módulo nunca interpreta. */
   readonly reference: string
   readonly purpose: string
-  readonly kind: ChargeKind | typeof CHARGE_KIND_DESK
+  readonly kind: ChargeRecordKind
   readonly manualMethod: ManualChargeMethod | null
   readonly amountCents: number
   readonly currency: string
@@ -63,7 +62,9 @@ export type StoredRefund = {
   readonly proposedBy: string
   readonly approvedBy: string | null
   readonly providerRefundId: string | null
+  /** Texto livre, pode trazer a mensagem crua do provedor: só para log e operação, nunca sai por rota. */
   readonly lastError: string | null
+  readonly lastErrorCode: string | null
   readonly idempotencyKey: string
   readonly createdAt: Date
   readonly updatedAt: Date

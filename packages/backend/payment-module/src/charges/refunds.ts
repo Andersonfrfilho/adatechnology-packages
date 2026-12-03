@@ -15,6 +15,7 @@ import {
   PAYMENT_ERROR_CODE,
   PaymentError,
   PaymentProviderCapabilityMissingError,
+  REFUND_PROVIDER_REJECTED_CODE,
   REFUND_STATUS,
   isTemporaryPaymentError,
   supportsRefunds,
@@ -72,9 +73,16 @@ export function createRefundOperations(
     refund: StoredRefund,
     from: readonly RefundRecordStatus[],
     to: RefundRecordStatus,
-    lastError?: string,
+    failure?: { readonly message: string; readonly code: string },
   ) {
-    const saved = await store.transitionRefund({ id: refund.id, from, to, lastError, at: deps.now() })
+    const saved = await store.transitionRefund({
+      id: refund.id,
+      from,
+      to,
+      lastError: failure?.message,
+      lastErrorCode: failure?.code,
+      at: deps.now(),
+    })
     return saved ?? requireRefund(refund.id)
   }
 
@@ -133,20 +141,26 @@ export function createRefundOperations(
         idempotencyKey: refund.idempotencyKey,
       })
       if (remote.status === REFUND_STATUS.FAILED) {
-        const failed = await settle(refund, from, REFUND_RECORD_STATUS.FAILED, 'recusado pelo provedor')
+        const failed = await settle(refund, from, REFUND_RECORD_STATUS.FAILED, {
+          message: 'recusado pelo provedor',
+          code: REFUND_PROVIDER_REJECTED_CODE,
+        })
         return { refund: failed, charge }
       }
       return await complete(refund, remote.id, defer)
     } catch (error) {
-      const message = truncateError(error, MAX_ERROR_LENGTH)
+      const failure = {
+        message: truncateError(error, MAX_ERROR_LENGTH),
+        code: error instanceof PaymentError ? error.code : PAYMENT_ERROR_CODE.OUTCOME_UNKNOWN,
+      }
       if (isTemporaryPaymentError(error)) {
         // Temporário: a chamada não chegou a executar; segue no mesmo estado e o host repete o envio.
-        await settle(refund, from, from[0] ?? REFUND_RECORD_STATUS.APPROVED, message)
+        await settle(refund, from, from[0] ?? REFUND_RECORD_STATUS.APPROVED, failure)
         throw error
       }
       const isPermanent = error instanceof PaymentError && error.code !== PAYMENT_ERROR_CODE.OUTCOME_UNKNOWN
       const to = isPermanent ? REFUND_RECORD_STATUS.FAILED : REFUND_RECORD_STATUS.OUTCOME_UNKNOWN
-      const saved = await settle(refund, from, to, message)
+      const saved = await settle(refund, from, to, failure)
       deps.logger?.warn('payment: estorno sem confirmação do provedor', { refundId: refund.id, status: to })
       return { refund: saved, charge }
     }

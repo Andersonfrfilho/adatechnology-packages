@@ -2,17 +2,18 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { REFUND_RECORD_STATUS } from '@adatechnology/payment-contracts'
+import { CHARGE_RECORD_KIND, REFUND_RECORD_STATUS } from '@adatechnology/payment-contracts'
 import type { RefundRecordStatus } from '@adatechnology/payment-contracts'
 
 export {
   MANUAL_CHARGE_METHOD,
   MANUAL_CHARGE_METHOD_VALUES,
   REFUND_RECORD_STATUS,
+  REFUND_RECORD_STATUS_VALUES,
 } from '@adatechnology/payment-contracts'
-export type { ManualChargeMethod, RefundRecordStatus } from '@adatechnology/payment-contracts'
+export type { ChargeRecordKind, ManualChargeMethod, RefundRecordStatus } from '@adatechnology/payment-contracts'
 
-export const CHARGE_KIND_DESK = 'desk'
+export const CHARGE_KIND_DESK = CHARGE_RECORD_KIND.DESK
 export const CHARGE_PROVIDER_MANUAL = 'manual'
 
 /** Estados que ainda ocupam valor do pagamento: contam contra o teto do estorno. */

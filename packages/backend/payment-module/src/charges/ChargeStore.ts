@@ -45,6 +45,7 @@ export type TransitionRefundParams = {
   readonly approvedBy?: string | undefined
   readonly providerRefundId?: string | undefined
   readonly lastError?: string | null | undefined
+  readonly lastErrorCode?: string | null | undefined
   readonly at: Date
 }
 

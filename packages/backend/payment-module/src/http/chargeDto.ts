@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Mapeadores explícitos: o que sai pela rota é campo a campo, nunca o registro inteiro do banco
- * (`tenantKey`, chaves de idempotência e ids do provedor não saem).
+ * (`tenantKey`, chaves de idempotência, ids do provedor, `receiptObjectKey` e `lastError` não saem).
  */
 
 import type { ChargeDto, ChargeWithRefundsDto, RefundDto } from '@adatechnology/payment-contracts'
@@ -18,7 +18,7 @@ export function toRefundDto(refund: StoredRefund): RefundDto {
     status: refund.status,
     proposedBy: refund.proposedBy,
     approvedBy: refund.approvedBy,
-    lastError: refund.lastError,
+    lastErrorCode: refund.lastErrorCode,
     createdAt: refund.createdAt.toISOString(),
     updatedAt: refund.updatedAt.toISOString(),
   }
@@ -52,7 +52,7 @@ export function toChargeDto(charge: StoredCharge): ChargeDto {
         }
       : null,
     recordedBy: charge.recordedBy,
-    receiptObjectKey: charge.receiptObjectKey,
+    hasReceipt: charge.receiptObjectKey !== null,
     createdAt: charge.createdAt.toISOString(),
     updatedAt: charge.updatedAt.toISOString(),
   }

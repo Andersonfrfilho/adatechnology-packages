@@ -20,6 +20,8 @@ const INTERNAL_KEYS = [
   'providerChargeId',
   'providerPaymentId',
   'providerRefundId',
+  'receiptObjectKey',
+  'lastError',
 ] as const
 
 const DTO_KEYS = [
@@ -41,7 +43,7 @@ const DTO_KEYS = [
   'paymentUrl',
   'boleto',
   'recordedBy',
-  'receiptObjectKey',
+  'hasReceipt',
   'createdAt',
   'updatedAt',
 ].sort()
@@ -54,7 +56,7 @@ const REFUND_DTO_KEYS = [
   'status',
   'proposedBy',
   'approvedBy',
-  'lastError',
+  'lastErrorCode',
   'createdAt',
   'updatedAt',
 ].sort()
