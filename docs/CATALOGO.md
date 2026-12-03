@@ -354,6 +354,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 | Pacote | O que resolve | Entrada |
 |---|---|---|
 | [`payment-module`](#adatechnologypayment-module) | assinatura, checkout, webhook idempotente; **cobrança avulsa** por referência do host (Pix, link, boleto, balcão, caução), webhook na fila, estorno com aprovação | `createPaymentModule`, `createChargeModule` |
+| [`payments-ui`](#adatechnologypayments-ui) | painel de cobranças (lista, detalhe, estornos com aprovação, balcão, avisos do provedor), cartão de quem paga (Pix, cartão, boleto) e conexão do provedor | `ChargesTable`, `ChargeDetail`, `PayerPaymentCard`, `ProviderConnectionForm` |
 | [`mercadopago-payment-provider`](#adatechnologymercadopago-payment-provider) | Pix, link de cartão e estorno | `createMercadoPagoPaymentProvider` |
 | [`asaas-payment-provider`](#adatechnologyasaas-payment-provider) | Pix, boleto, link de cartão com parcelas, estorno e caução | `createAsaasPaymentProvider` |
 | [`hotmart-payment-provider`](#adatechnologyhotmart-payment-provider) | Hotmart (hottok) | `createHotmartPaymentProvider` |
@@ -1152,6 +1153,19 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 - **Precisa de:** PostgreSQL (Drizzle); provedor de pagamento injetado (cobrança avulsa: `ChargeProviderPort`, ex.: `asaas-payment-provider`); opcional `job-queue-module` para o webhook. Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `payment`.
 - **Usado por:** nenhum app do workspace declara a dependência
+
+### @adatechnology/payments-ui
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/payments-ui` · subpath: `./styles.css`
+- **Para quê:** Telas de cobrança avulsa com API injetada, sobre o `payment-module`.
+- **O que você ganha:**
+  - `ChargesTable`: busca, filtros, colunas ordenáveis, seleção com ações em massa, total, paginação e exportação; cartões no celular
+  - `ChargeDetail`: Pix (QR e copia-e-cola), link de cartão, boleto, balcão com comprovante, linha do tempo e estornos (propor, aprovar por outra pessoa, enviar, reconciliar)
+  - `WebhookEventsPanel` (reprocesso por item e em massa), `PayerPaymentCard` (prazo, "venceu" sozinho), `ProviderConnectionForm` (segredo nunca volta preenchido)
+  - Método ausente na API = botão ausente; textos por `messages` (pt-BR padrão, `en`); `renderSelect` para o design system; tema por `--apy-*`
+  - Headless: `useChargeList`, `useWebhookEventList`, `useBulkRun`, regras de estorno e formatação
+- **Entradas:** `src/index.ts`
+- **Precisa de:** API compatível com `payment-module` (interface `PaymentsAdminApi`). Peers: `react`, `react-dom`.
+- **Usado por:** nenhum ainda.
 
 ### @adatechnology/mercadopago-payment-provider
 - **Versão:** `0.2.0` · `packages/backend/mercadopago-payment-provider`

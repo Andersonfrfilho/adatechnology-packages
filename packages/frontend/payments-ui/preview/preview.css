@@ -1,0 +1,111 @@
+/* Só da prévia: moldura da página e dois temas para provar que o pacote não tem cor própria. */
+:root {
+  --page-bg: #f1f5f9;
+  --page-text: #0f172a;
+  color-scheme: light;
+}
+
+[data-theme='verde'] {
+  --page-bg: #f3f6f1;
+  --page-text: #1b2a1f;
+  --apy-accent: #1f6f4a;
+  --apy-border: #cdd8cf;
+  --apy-muted: #55665a;
+  --apy-text: #1b2a1f;
+  --apy-radius-base: 14px;
+  --apy-font-body: 'Georgia', serif;
+}
+
+[data-theme='escuro'] {
+  --page-bg: #0f1420;
+  --page-text: #e6e9f2;
+  --apy-surface: #171d2c;
+  --apy-text: #e6e9f2;
+  --apy-muted: #9aa5bd;
+  --apy-border: #2b3550;
+  --apy-accent: #8fb4ff;
+  --apy-on-accent: #0f1420;
+  --apy-danger: #ff8f8f;
+  --apy-success: #6fd69a;
+  --apy-warning: #f2b45c;
+  --apy-refunded: #5fd0e6;
+  --apy-chargeback: #f08ab5;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--page-text);
+  font-family: system-ui, sans-serif;
+}
+
+.preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #94a3b855;
+  background: var(--page-bg);
+}
+
+.preview-bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.preview-bar a {
+  color: inherit;
+}
+
+.preview-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.preview-bar select {
+  min-height: 2.25rem;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+.preview-block {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  scroll-margin-top: 4rem;
+}
+
+.preview-block > h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.preview-surface {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: var(--apy-surface, #ffffff);
+}
+
+.preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
