@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/link-hub-module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Stateful link hub (bio links page) module — schema, migrations, repositories, use-cases, admin and public routes, click counting",
   "publishConfig": {

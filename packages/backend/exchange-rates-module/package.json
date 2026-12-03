@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/exchange-rates-module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "description": "Exchange rates for price display: Banco Central PTAX + Frankfurter fallback, Postgres cache, daily refresh with advisory lock, stale hiding and a public route",
   "publishConfig": {

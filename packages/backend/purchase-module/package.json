@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/purchase-module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Optional stateful purchasing module — suppliers with items and price history, purchase orders with numbering, approval above a threshold and expected delivery, dispatch to the supplier (WhatsApp/e-mail through a port), partial receipts with batch/expiry, divergence and landed cost, incoming supply for stock, purchase suggestion, late-order scan, NF-e XML import, accounts-payable hand-off and spend reports; works alone and plugs into stock, recipes and expenses through optional ports; schema, migrations and module-http routes",
   "publishConfig": {
