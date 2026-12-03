@@ -247,6 +247,11 @@ describe('agendamento, modelos e recorrência (rotas)', () => {
 
     const counts = await data<Record<string, number>>(await call('/posts/counts', { company: COMPANY_A }))
     expect(counts).toMatchObject({ published: 1, templates: 1, draft: 0 })
+    const withOrigin = await data<Record<string, number>>(
+      await call('/posts/counts?origin=all', { company: COMPANY_A }),
+    )
+    expect(withOrigin).toMatchObject({ published: 1, templates: 1 })
+    expect((await call('/posts/counts?origin=bogus', { company: COMPANY_A })).status).toBe(400)
 
     const templates = (await (await call('/posts?isTemplate=true', { company: COMPANY_A })).json()) as {
       data: { id: string }[]

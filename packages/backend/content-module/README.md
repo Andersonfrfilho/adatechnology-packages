@@ -75,7 +75,7 @@ Também há `@adatechnology/content-module/http/uws` para uWebSockets.js.
 | DELETE | `/posts/:id` | admin | arquiva (sai do site; slug continua reservado) |
 | POST | `/posts/:id/publish` | admin | publica agora, ou agenda com `{ publishedAt }` futuro |
 | POST | `/posts/:id/unpublish` | admin | volta a rascunho / cancela agendamento |
-| GET | `/posts/counts` | admin | contagem por aba: `published`, `scheduled`, `draft`, `archived`, `templates` |
+| GET | `/posts/counts?origin=staff\|community\|all` | admin | contagem por aba: `published`, `scheduled`, `draft`, `archived`, `templates` (padrão `staff`; `all` soma as duas origens) |
 | POST | `/posts/:id/republish` | admin | muda a data de um post no ar **mantendo o mesmo endereço**; data futura é recusada (422) |
 | POST | `/posts/:id/save-as-template` | admin | copia o post para um modelo (`{ title? }`); o original não muda |
 | POST | `/posts/:id/from-template` | admin | cria rascunho novo a partir do modelo `:id` (`{ title?, slug? }`) |
@@ -108,7 +108,7 @@ requisição `/community/*`: sem sessão 401, sem elegibilidade 403. O upload de
 | POST             | `/posts/:id/approve`, `/reject`, `/unpublish-community` | admin             | `approveCommunityPost`, `rejectCommunityPost`, `unpublishCommunityPost`   |
 | POST             | `/posts/moderation`                                     | admin             | `moderateCommunityPostsInBulk` (resumo por item)                          |
 | GET/PUT          | `/settings`                                             | admin             | `getContentSettings`, `updateContentSettings`                             |
-| GET              | `/reports`, POST `/reports/:id/resolve`                 | admin             | `listPostReports`, `resolvePostReport`                                    |
+| GET              | `/reports`, POST `/reports/:id/resolve`                 | admin             | `listPostReports` (cada denúncia traz `post: { id, title, slug }`), `resolvePostReport` |
 
 `GET /public/posts?origin=staff|community|all` (padrão `staff`) e `GET /posts?origin=` filtram a origem. Respostas da
 comunidade saem com `Cache-Control: no-store`. No OpenAPI elas aparecem como `public` sem bloco de segurança (limite do

@@ -50,8 +50,8 @@ const adminApi: ContentAdminApi = {
 
 ### Abas, modelos, republicar e publicação automática
 
-Tudo opt-in pela API injetada (sem o método, a peça não aparece): `countPosts` liga as abas
-**Publicados / Agendados / Rascunhos / Modelos** com contagem; `saveAsTemplate` e `createFromTemplate`
+Tudo opt-in pela API injetada (sem o método, a peça não aparece): `countPosts({ origin? })` liga as abas
+**Publicados / Agendados / Rascunhos / Modelos** com contagem (o painel repassa a origem escolhida no filtro, então o número bate com a lista); `saveAsTemplate` e `createFromTemplate`
 ligam "Salvar como modelo" e "Novo a partir do modelo"; `republishPost` liga "Republicar" (nova data, mesmo
 link); `listRecurrences`/`createRecurrence`/`updateRecurrence`/`removeRecurrence` ligam o painel de
 publicação automática na aba Modelos. Estado é sempre ícone + palavra + cor, e a dica usa o `Tooltip` do
@@ -121,7 +121,7 @@ const publicApi: ContentPublicApi = {
 | `PostListPage` | `page?`, `tag?`, `pageSize?`, `getPostHref(slug)`, `getListHref({ page, tag? })`, `title?` |
 | `PostPage` | `slug`, `shareUrl?`, `shareNetworks?`, `getTagHref?`, `onLoaded?(post)`, `renderNotFound?()` |
 | `PostCard` | `post`, `href`, `headingLevel?` |
-| `ShareButtons` | `url`, `title`, `networks?` (`whatsapp`, `facebook`, `x`, `linkedin`) |
+| `PostShareBar` | `url`, `title`, `text?`, `networks?` (`whatsapp`, `facebook`, `x`, `linkedin`, `telegram`), `withUtm?` (padrão `true`), `onShare?(rede \| 'copy' \| 'native')`. Usa-se sozinho em artigo próprio do app; `ShareButtons` é alias antigo |
 | `MarkdownContent` | `markdown`, `headingLevelOffset?` |
 
 O corpo é renderizado do AST do `content-contracts` direto em elementos React — **sem

@@ -120,6 +120,10 @@ export const listPostsQuerySchema = z.object({
 })
 export type ListPostsQuery = z.output<typeof listPostsQuerySchema>
 
+/** `origin` ausente: `staff`, como era antes da comunidade. Com `all`, soma as duas origens. */
+export const countPostsQuerySchema = z.object({ origin: originFilterSchema })
+export type CountPostsQuery = z.output<typeof countPostsQuerySchema>
+
 export const listPublishedPostsQuerySchema = z.object({
   page: pageSchema,
   pageSize: z.coerce.number().int().min(1).max(POST_LIMITS.PUBLIC_PAGE_SIZE).default(10),

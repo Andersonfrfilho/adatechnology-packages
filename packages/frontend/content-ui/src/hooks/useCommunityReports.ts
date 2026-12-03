@@ -7,6 +7,7 @@ import { useState } from 'react'
 
 import { useContentAdminApi, useContentText } from '../providers/ContentProvider'
 import { useAsyncResource } from './useAsyncResource'
+import { useToast } from './useToast'
 
 const REPORTS_PAGE_SIZE = 20
 
@@ -14,21 +15,21 @@ function useResolveReport(onResolved: () => void) {
   const api = useContentAdminApi()
   const { messages } = useContentText()
   const [isBusy, setIsBusy] = useState(false)
-  const [error, setError] = useState<string | undefined>()
+  const toast = useToast()
 
   async function resolve(reportId: string): Promise<void> {
     setIsBusy(true)
-    setError(undefined)
     try {
       await api.resolveReport?.(reportId)
+      toast.showSuccess(messages.toastReportResolved)
       onResolved()
     } catch {
-      setError(messages.reportsResolveError)
+      toast.showError(messages.reportsResolveError)
     } finally {
       setIsBusy(false)
     }
   }
-  return { isBusy, error, resolve }
+  return { isBusy, toast, resolve }
 }
 
 export function useCommunityReports() {

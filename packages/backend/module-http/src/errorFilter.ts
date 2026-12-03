@@ -33,10 +33,12 @@ function errorResult(params: {
   message: string
   issues?: readonly ValidationIssue[]
   details?: Readonly<Record<string, unknown>>
+  headers?: Readonly<Record<string, string>>
 }): JsonResult {
   return {
     kind: 'json',
     status: params.status,
+    ...(params.headers ? { headers: params.headers } : {}),
     body: {
       error: {
         code: params.code,
@@ -75,12 +77,13 @@ export function toErrorResult(params: { error: unknown; logger?: LoggerPort }): 
     // `details` NÃO vai para a resposta: carrega userId, deviceId e afins, que são contexto de
     // servidor. O cliente recebe código estável + mensagem; o resto vive no log.
     params.logger?.warn('module.http.domain_error', { code: params.error.code, details: params.error.details })
-    const { publicDetails } = params.error
+    const { publicDetails, publicHeaders } = params.error
     return errorResult({
       status: params.error.statusCode,
       code: params.error.code,
       message: params.error.message,
       ...(publicDetails ? { details: publicDetails } : {}),
+      ...(publicHeaders ? { headers: publicHeaders } : {}),
     })
   }
 

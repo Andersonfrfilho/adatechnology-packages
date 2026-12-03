@@ -154,6 +154,32 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
     await db.delete(posts).where(eq(posts.companyId, guardCompany))
   })
 
+  it('contagem por origem: padrão staff, community e all batem com a lista', async () => {
+    const countCompany = randomUUID()
+    const module = createContentModule({ db })
+    const { useCases } = module
+    const base = {
+      companyId: countCompany,
+      body: 'texto',
+      status: 'published',
+      publishedAt: new Date('2026-11-01T12:00:00Z'),
+    }
+    await db.insert(posts).values([
+      { ...base, slug: 'staff-1', shortId: 'cnt001', title: 'Equipe', origin: 'staff' },
+      { ...base, slug: 'comunidade-1', shortId: 'cnt002', title: 'Hóspede 1', origin: 'community' },
+      { ...base, slug: 'comunidade-2', shortId: 'cnt003', title: 'Hóspede 2', origin: 'community' },
+    ])
+
+    const published = async (origin?: 'staff' | 'community' | 'all') =>
+      (await useCases.countPosts.execute({ companyId: countCompany, ...(origin ? { origin } : {}) })).published
+    expect(await published()).toBe(1)
+    expect(await published('community')).toBe(2)
+    expect(await published('all')).toBe(3)
+    const listed = await useCases.listPosts.execute({ companyId: countCompany, status: 'published', origin: 'all' })
+    expect(listed.pagination.total).toBe(3)
+    await db.delete(posts).where(eq(posts.companyId, countCompany))
+  })
+
   describe('moderação, configuração e denúncias', () => {
     const staff = { companyId, actorUserId: 'staff-1' }
     const moderationAuthor = { companyId, accountId: 'account-moderation', defaultDisplayName: 'Ana M.' }
@@ -280,6 +306,7 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
       expect(list.data.find((post) => post.id === draft.id)?.openReportCount).toBe(1)
       const open = await useCases.listPostReports!.execute({ companyId })
       expect(open.pagination.total).toBe(1)
+      expect(open.data[0]?.post).toEqual({ id: draft.id, title: 'Relato denunciado', slug: expect.any(String) })
       const done = await useCases.listPostReports!.execute({ companyId, status: 'resolved' })
       expect(done.data.map((report) => report.id)).toEqual([first.id])
       await expect(

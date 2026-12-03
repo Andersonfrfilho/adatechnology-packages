@@ -158,7 +158,9 @@ export function PostList({
         onClear={list.clearFilters}
         onCreate={onCreate}
         extraFilters={
-          list.hasModeration ? <PostOriginFilter value={list.origin} onChange={list.setOrigin} /> : undefined
+          list.hasModeration && !list.isPendingTab ? (
+            <PostOriginFilter value={list.origin} onChange={list.setOrigin} />
+          ) : undefined
         }
       />
 
@@ -173,6 +175,7 @@ export function PostList({
           expectedUpdatedAt={Object.fromEntries(
             rows.filter((row) => list.selectedIds.has(row.id)).map((row) => [row.id, row.updatedAt]),
           )}
+          titlesById={Object.fromEntries(rows.map((row) => [row.id, row.title]))}
           onClearSelection={() => list.setSelectedIds(new Set())}
           onDone={list.refresh}
         />

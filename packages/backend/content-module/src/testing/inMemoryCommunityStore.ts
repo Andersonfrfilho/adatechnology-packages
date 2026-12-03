@@ -132,8 +132,13 @@ export function createInMemoryCommunityStore(
       const matched = reports
         .filter((row) => row.companyId === companyId && (status === 'open') === (row.resolvedAt === null))
         .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime() || left.id.localeCompare(right.id))
+      const titleOf = (postId: string) => postStore.rows.find((post) => post.id === postId)
       return {
-        rows: matched.slice((page - 1) * pageSize, page * pageSize).map((row) => ({ ...row })),
+        rows: matched.slice((page - 1) * pageSize, page * pageSize).map((row) => ({
+          ...row,
+          postTitle: titleOf(row.postId)?.title ?? '',
+          postSlug: titleOf(row.postId)?.slug ?? '',
+        })),
         total: matched.length,
       }
     },

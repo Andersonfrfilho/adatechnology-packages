@@ -15,6 +15,7 @@ export type {
   CommunityContentProvider,
   CommunityLimits,
   ContentAdminApi,
+  CountPostsParams,
   ContentPublicApi,
   DateTimeInputProps,
   ListPostsParams,
@@ -73,6 +74,8 @@ export { ReportPostDialog } from './components/ReportPostDialog'
 export type { ReportPostDialogProps } from './components/ReportPostDialog'
 export { PostPage } from './components/PostPage'
 export type { PostPageProps } from './components/PostPage'
+export { PostShareBar } from './components/PostShareBar'
+export type { PostShareBarProps } from './components/PostShareBar'
 export { ShareButtons } from './components/ShareButtons'
 export type { ShareButtonsProps } from './components/ShareButtons'
 export { COMMUNITY_MARKDOWN_PROPS, MarkdownContent } from './components/MarkdownContent'
@@ -108,8 +111,10 @@ export type { CommunityPostView } from './lib/communityStatus'
 export { summarizeBulkResult, pluralMessage } from './lib/bulkSummary'
 export { getModerationActions, hasCommunityModeration, isNoteValid, NOTE_MAX_LENGTH } from './lib/moderation'
 export type { ModerationActions } from './lib/moderation'
-export { buildShareLinks, SHARE_NETWORK, SHARE_NETWORKS } from './lib/share'
-export type { ShareNetwork, ShareLink } from './lib/share'
+export { appendShareUtm, buildShareLinks, SHARE_ACTION, SHARE_NETWORK, SHARE_NETWORKS } from './lib/share'
+export type { BuildShareLinksParams, ShareAction, ShareNetwork, ShareLink } from './lib/share'
+export { resolveListOrigins } from './lib/listOrigin'
+export type { ListOriginParams, ListOrigins } from './lib/listOrigin'
 export { buildPostMeta } from './lib/seo'
 export type { PostMeta } from './lib/seo'
 export { formatPostDate, toDateTimeLocalValue, fromDateTimeLocalValue } from './lib/format'

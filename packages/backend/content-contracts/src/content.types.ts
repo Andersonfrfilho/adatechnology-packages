@@ -205,6 +205,16 @@ export type PostReport = {
   readonly resolvedBy: string | null
 }
 
+/** Referência mínima ao post denunciado, para a lista de denúncias mostrar o título sem outra chamada. */
+export type ReportedPostRef = {
+  readonly id: string
+  readonly title: string
+  readonly slug: string
+}
+
+/** Denúncia como a lista do painel recebe: com o post denunciado. */
+export type PostReportWithPost = PostReport & { readonly post: ReportedPostRef }
+
 export const RECURRENCE_FREQUENCY = { WEEKLY: 'weekly', MONTHLY: 'monthly' } as const
 export type RecurrenceFrequency = (typeof RECURRENCE_FREQUENCY)[keyof typeof RECURRENCE_FREQUENCY]
 export const RECURRENCE_FREQUENCIES: readonly RecurrenceFrequency[] = Object.values(RECURRENCE_FREQUENCY)

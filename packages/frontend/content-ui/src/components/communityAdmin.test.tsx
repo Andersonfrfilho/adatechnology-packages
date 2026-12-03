@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'bun:test'
-import type { Post, PostReport } from '@adatechnology/content-contracts'
+import type { Post, PostReport, PostReportWithPost } from '@adatechnology/content-contracts'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { ContentProvider } from '../providers/ContentProvider'
@@ -17,8 +17,10 @@ import { CommunityReviewBody } from './CommunityReviewBody'
 import { ContentWorkspace } from './ContentWorkspace'
 import { ModerationBatchBar } from './ModerationBatchBar'
 import { ModerationNoteDialog } from './ModerationNoteDialog'
+import type { ToastState } from '../hooks/useToast'
 import { NumberStepper } from './NumberStepper'
 import { SegmentedControl } from './SegmentedControl'
+import { Toast } from './Toast'
 
 const adminApi = (extra: Partial<ContentAdminApi> = {}): ContentAdminApi => ({
   listPosts: async () => ({ data: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 } }),
@@ -253,20 +255,50 @@ describe('controles de configuração', () => {
   })
 })
 
+describe('aviso de ação (toast)', () => {
+  const render = (toast: ToastState | undefined) =>
+    renderToStaticMarkup(
+      <ContentProvider>
+        <Toast toast={toast} onDismiss={() => undefined} />
+      </ContentProvider>,
+    )
+
+  it('sucesso é status educado; erro é alert; ambos com botão Fechar', () => {
+    const success = render({ id: 1, kind: 'success', text: 'Post aprovado.' })
+    expect(success).toContain('role="status"')
+    expect(success).toContain('Post aprovado.')
+    expect(success).toContain('aria-label="Fechar"')
+    const failure = render({ id: 2, kind: 'error', text: 'Não foi possível concluir a ação. Tente de novo.' })
+    expect(failure).toContain('role="alert"')
+    expect(failure).toContain('adc-toast--error')
+  })
+
+  it('sem aviso não renderiza nada', () => {
+    expect(render(undefined)).toBe('')
+  })
+})
+
 describe('denúncias', () => {
-  const report: PostReport = {
+  const report: PostReportWithPost = {
     id: 'r1',
     postId: 'p1',
+    post: { id: 'p1', title: 'Relato <da trilha>', slug: 'relato-da-trilha' },
     reason: 'Conteúdo impróprio',
     createdAt: '2026-12-01T10:00:00.000Z',
     resolvedAt: null,
     resolvedBy: null,
   }
-  const render = (value: PostReport) =>
+  const render = (value: PostReportWithPost, links: { adminHref?: string; siteHref?: string } = {}) =>
     renderToStaticMarkup(
       <ContentProvider>
         <ul>
-          <CommunityReportRow report={value} isBusy={false} onOpenPost={() => undefined} onResolve={() => undefined} />
+          <CommunityReportRow
+            report={value}
+            isBusy={false}
+            onOpenPost={() => undefined}
+            onResolve={() => undefined}
+            {...links}
+          />
         </ul>
       </ContentProvider>,
     )
@@ -276,6 +308,21 @@ describe('denúncias', () => {
     expect(html).toContain('Conteúdo impróprio')
     expect(html).toContain('Abrir o post')
     expect(html).toContain('Marcar como resolvida')
+  })
+
+  it('mostra o título do post (escapado) como link para o painel e "Abrir no site" em aba nova', () => {
+    const html = render(report, { adminHref: '/painel/novidades/p1', siteHref: '/blog/relato-da-trilha' })
+    expect(html).toContain('href="/painel/novidades/p1"')
+    expect(html).toContain('Relato &lt;da trilha&gt;')
+    expect(html).toContain('href="/blog/relato-da-trilha"')
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('Abrir no site')
+  })
+
+  it('sem links do host: título é botão que abre o post e não há "Abrir no site"', () => {
+    const html = render(report)
+    expect(html).toContain('Relato &lt;da trilha&gt;')
+    expect(html).not.toContain('Abrir no site')
   })
 
   it('resolvida não oferece resolver de novo', () => {

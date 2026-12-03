@@ -7,12 +7,12 @@ import { useEffect, type ReactNode } from 'react'
 
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { formatPostDate } from '../lib/format'
-import type { ShareNetwork } from '../lib/share'
+import type { ShareAction, ShareNetwork } from '../lib/share'
 import { useContentPublicApi, useContentText, useRenderLink } from '../providers/ContentProvider'
 import { CommunityByline } from './CommunityByline'
 import { COMMUNITY_MARKDOWN_PROPS, MarkdownContent } from './MarkdownContent'
+import { PostShareBar } from './PostShareBar'
 import { ReportPostControl } from './ReportPostControl'
-import { ShareButtons } from './ShareButtons'
 
 export type PostPageProps = {
   readonly slug: string
@@ -20,6 +20,10 @@ export type PostPageProps = {
   readonly shareUrl?: string
   /** Redes de compartilhamento; lista vazia esconde o bloco. */
   readonly shareNetworks?: readonly ShareNetwork[]
+  /** Acrescenta UTM aos links de compartilhamento. Padrão: sim. */
+  readonly shareWithUtm?: boolean
+  /** Métrica de compartilhamento: rede, `copy` ou `native`. */
+  readonly onShare?: (action: ShareNetwork | ShareAction) => void
   /** Ausente: tags sem link. */
   readonly getTagHref?: (tag: string) => string
   /** Para o host montar `<title>`/meta (ver `buildPostMeta`). */
@@ -27,7 +31,16 @@ export type PostPageProps = {
   readonly renderNotFound?: () => ReactNode
 }
 
-export function PostPage({ slug, shareUrl, shareNetworks, getTagHref, onLoaded, renderNotFound }: PostPageProps) {
+export function PostPage({
+  slug,
+  shareUrl,
+  shareNetworks,
+  shareWithUtm,
+  onShare,
+  getTagHref,
+  onLoaded,
+  renderNotFound,
+}: PostPageProps) {
   const api = useContentPublicApi()
   const { messages, locale, format } = useContentText()
   const renderLink = useRenderLink()
@@ -92,7 +105,14 @@ export function PostPage({ slug, shareUrl, shareNetworks, getTagHref, onLoaded, 
         {...(post.origin === 'community' ? COMMUNITY_MARKDOWN_PROPS : {})}
       />
       {url && shareNetworks?.length !== 0 && (
-        <ShareButtons url={url} title={post.title} {...(shareNetworks ? { networks: shareNetworks } : {})} />
+        <PostShareBar
+          url={url}
+          title={post.title}
+          {...(post.excerpt ? { text: post.excerpt } : {})}
+          {...(shareNetworks ? { networks: shareNetworks } : {})}
+          {...(shareWithUtm === undefined ? {} : { withUtm: shareWithUtm })}
+          {...(onShare ? { onShare } : {})}
+        />
       )}
       {post.origin === 'community' && <ReportPostControl postId={post.id} />}
     </article>

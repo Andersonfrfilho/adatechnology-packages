@@ -20,6 +20,9 @@ import type {
 
 import type { NewPostRow, PostReportRow, PostRow, NewRecurrenceRow, RecurrenceRow } from '../schema/schema'
 
+/** Denúncia mais o título e o slug do post, vindos de um join na mesma consulta. */
+export type PostReportListRow = PostReportRow & { readonly postTitle: string; readonly postSlug: string }
+
 export type PostPage = { readonly rows: readonly PostRow[]; readonly total: number }
 
 export type PostAdminListQuery = {
@@ -96,7 +99,11 @@ export interface PostStorePort {
   }): Promise<PostRow | undefined>
   listForAdmin(query: PostAdminListQuery): Promise<PostPage>
   listPublic(query: PostPublicListQuery): Promise<PostPage>
-  countByStatus(params: { readonly companyId: string; readonly now: Date }): Promise<PostCounts>
+  countByStatus(params: {
+    readonly companyId: string
+    readonly now: Date
+    readonly origin?: PostOriginFilter
+  }): Promise<PostCounts>
   /**
    * Marca como publicado (sem tocar `updated_at`) até `limit` posts agendados vencidos, de qualquer
    * empresa, e devolve só o que ESTA chamada marcou. Atômico e seguro com execuções concorrentes
@@ -198,7 +205,7 @@ export interface CommunityStorePort {
     readonly status: ReportStatus
     readonly page: number
     readonly pageSize: number
-  }): Promise<{ readonly rows: readonly PostReportRow[]; readonly total: number }>
+  }): Promise<{ readonly rows: readonly PostReportListRow[]; readonly total: number }>
   /** Idempotente: denúncia já resolvida volta como está, sem trocar quem resolveu. `undefined` = não existe. */
   resolveReport(params: {
     readonly companyId: string

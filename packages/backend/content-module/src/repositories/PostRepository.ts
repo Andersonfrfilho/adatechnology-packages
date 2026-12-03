@@ -5,9 +5,9 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import {
   COMMUNITY_REVISION_STATE,
-  POST_ORIGIN,
   POST_STATUS,
   type PostCounts,
+  type PostOriginFilter,
   type TagCount,
 } from '@adatechnology/content-contracts'
 
@@ -17,6 +17,7 @@ import type { PostAdminListQuery, PostPage, PostPublicListQuery, PostStorePort }
 import {
   postAdminListCondition,
   postDueCondition,
+  postOriginCondition,
   postOwnedByCondition,
   postPublicCondition,
   postPublicIdCondition,
@@ -153,12 +154,12 @@ export class PostRepository implements PostStorePort {
     return { rows, total: counted?.value ?? 0 }
   }
 
-  async countByStatus(params: { companyId: string; now: Date }): Promise<PostCounts> {
+  async countByStatus(params: { companyId: string; now: Date; origin?: PostOriginFilter }): Promise<PostCounts> {
     // Instante como texto com cast: o driver não serializa `Date` solto dentro de `sql` cru.
     const now = sql`${params.now.toISOString()}::timestamptz`
     const counted = (condition: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${condition})::int`
-    // As abas existentes são da equipe: post da comunidade tem as suas (`pendingReview`, `rejected`).
-    const staff = sql`${posts.origin} = ${POST_ORIGIN.STAFF}`
+    // Padrão `staff`: as abas da equipe não misturam post da comunidade; `pendingReview` e `rejected` já são dela.
+    const staff = postOriginCondition(params.origin) ?? sql`true`
     const revisionState = revisionStateExpression()
     const livePublished = sql`(${posts.status} = ${POST_STATUS.PUBLISHED} or (${posts.status} = ${POST_STATUS.SCHEDULED} and ${posts.publishedAt} <= ${now}))`
     const [row] = await this.db

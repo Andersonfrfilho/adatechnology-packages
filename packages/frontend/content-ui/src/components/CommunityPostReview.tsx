@@ -8,11 +8,14 @@ import { useState } from 'react'
 
 import { useAsyncResource } from '../hooks/useAsyncResource'
 import { getModerationActions, isPostStateChanged } from '../lib/moderation'
+import { useToast } from '../hooks/useToast'
 import { useContentAdminApi, useContentText } from '../providers/ContentProvider'
+import type { ContentMessages } from '../locales'
 import type { ContentAdminApi } from '../providers/types'
 import { AsyncGate } from './AsyncGate'
 import { CommunityReviewActions, type ReviewDecision } from './CommunityReviewActions'
 import { CommunityReviewBody } from './CommunityReviewBody'
+import { Toast } from './Toast'
 
 export type CommunityPostReviewProps = {
   readonly postId: string
@@ -20,6 +23,13 @@ export type CommunityPostReviewProps = {
   readonly onChanged?: () => void
   readonly onClose: () => void
 }
+
+const DECISION_TOAST = {
+  approve: 'toastApproved',
+  reject: 'toastRejected',
+  unpublish: 'toastUnpublished',
+  archive: 'toastArchived',
+} as const satisfies Record<ReviewDecision['kind'], keyof ContentMessages>
 
 /** Os botões só aparecem para o que a porta do host oferece (`getModerationActions`). */
 async function decide(
@@ -48,21 +58,21 @@ function useReviewDecision(params: {
   const api = useContentAdminApi()
   const { messages } = useContentText()
   const [isBusy, setIsBusy] = useState(false)
-  const [error, setError] = useState<string | undefined>()
+  const toast = useToast()
 
   async function handleDecide(decision: ReviewDecision): Promise<void> {
     setIsBusy(true)
-    setError(undefined)
     try {
       await decide(api, postId, decision, loadedUpdatedAt)
+      toast.showSuccess(messages[DECISION_TOAST[decision.kind]])
       onDone()
     } catch (caught) {
-      setError(isPostStateChanged(caught) ? messages.reviewStateChanged : messages.reviewActionError)
+      toast.showError(isPostStateChanged(caught) ? messages.reviewStateChanged : messages.reviewActionError)
     } finally {
       setIsBusy(false)
     }
   }
-  return { isBusy, error, handleDecide }
+  return { isBusy, toast, handleDecide }
 }
 
 /** Tela de revisão de um post de hóspede: leitura + Aprovar / Recusar / Despublicar / Arquivar. */
@@ -70,7 +80,7 @@ export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPos
   const api = useContentAdminApi()
   const { messages } = useContentText()
   const post = useAsyncResource<Post>(() => api.getPost(postId), `review-${postId}`)
-  const { isBusy, error, handleDecide } = useReviewDecision({
+  const { isBusy, toast, handleDecide } = useReviewDecision({
     postId,
     loadedUpdatedAt: post.data?.updatedAt,
     onDone: () => {
@@ -96,13 +106,13 @@ export function CommunityPostReview({ postId, onChanged, onClose }: CommunityPos
               <CommunityReviewActions
                 available={getModerationActions(post.data, api)}
                 isBusy={isBusy}
-                error={error}
                 onDecide={(decision) => void handleDecide(decision)}
               />
             }
           />
         )}
       </AsyncGate>
+      <Toast toast={toast.toast} onDismiss={toast.dismiss} />
     </section>
   )
 }

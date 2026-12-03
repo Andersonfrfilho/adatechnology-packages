@@ -549,6 +549,8 @@ describe('denúncias', () => {
     const open = await t.useCases.listPostReports!.execute({ companyId: COMPANY })
     expect(open.data.map((report) => report.reason)).toEqual(['terceira', 'segunda'])
     expect(open.pagination.total).toBe(2)
+    expect(open.data.every((report) => report.post.id === published.id)).toBe(true)
+    expect(open.data[0]?.post).toEqual({ id: published.id, title: TITLE, slug: expect.any(String) })
     const resolved = await t.useCases.listPostReports!.execute({ companyId: COMPANY, status: 'resolved' })
     expect(resolved.data.map((report) => report.id)).toEqual([ids[0]!])
     const page = await t.useCases.listPostReports!.execute({ companyId: COMPANY, page: 2, pageSize: 1 })

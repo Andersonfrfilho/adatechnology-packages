@@ -16,6 +16,7 @@ import {
   type CreateFromTemplateInput,
   type Post,
   type PostCounts,
+  type PostOriginFilter,
   type SaveAsTemplateInput,
 } from '@adatechnology/content-contracts'
 
@@ -103,7 +104,11 @@ export class CreateFromTemplateUseCase extends TemplateUseCaseBase {
 
 export class CountPostsUseCase extends PostUseCaseBase {
   /** Números das abas do painel, numa consulta só. */
-  async execute(params: { readonly companyId: string }): Promise<PostCounts> {
-    return this.dependencies.posts.countByStatus({ companyId: params.companyId, now: this.now() })
+  async execute(params: { readonly companyId: string; readonly origin?: PostOriginFilter }): Promise<PostCounts> {
+    return this.dependencies.posts.countByStatus({
+      companyId: params.companyId,
+      now: this.now(),
+      ...(params.origin ? { origin: params.origin } : {}),
+    })
   }
 }

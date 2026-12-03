@@ -10,14 +10,24 @@ import { useContentText } from '../providers/ContentProvider'
 import { CommunityReportsList } from './CommunityReportsList'
 import { ReportsPager } from './ReportsPager'
 import { SegmentedControl } from './SegmentedControl'
+import { Toast } from './Toast'
 
 export type CommunityReportsPageProps = {
   /** Abre o post denunciado (o host leva à revisão ou à página pública). */
   readonly onOpenPost: (postId: string) => void
+  /** Título do post vira link para a revisão no painel (ex.: `/painel/novidades/<id>`). */
+  readonly getPostAdminHref?: (postId: string) => string
+  /** "Abrir no site": endereço público do post a partir do slug. */
+  readonly getPostSiteHref?: (slug: string) => string
   readonly onClose?: () => void
 }
 
-export function CommunityReportsPage({ onOpenPost, onClose }: CommunityReportsPageProps) {
+export function CommunityReportsPage({
+  onOpenPost,
+  getPostAdminHref,
+  getPostSiteHref,
+  onClose,
+}: CommunityReportsPageProps) {
   const { messages } = useContentText()
   const state = useCommunityReports()
   return (
@@ -40,13 +50,14 @@ export function CommunityReportsPage({ onOpenPost, onClose }: CommunityReportsPa
           { id: 'resolved', label: messages.reportsFilterResolved },
         ]}
       />
-      {state.error && (
-        <p className="adc-error" role="alert">
-          {state.error}
-        </p>
-      )}
-      <CommunityReportsList state={state} onOpenPost={onOpenPost} />
+      <CommunityReportsList
+        state={state}
+        onOpenPost={onOpenPost}
+        {...(getPostAdminHref ? { getPostAdminHref } : {})}
+        {...(getPostSiteHref ? { getPostSiteHref } : {})}
+      />
       <ReportsPager page={state.page} totalPages={state.totalPages} onPage={state.setPage} />
+      <Toast toast={state.toast.toast} onDismiss={state.toast.dismiss} />
     </section>
   )
 }
