@@ -41,8 +41,12 @@
           "tableFrom": "post_former_slugs",
           "tableTo": "posts",
           "schemaTo": "content",
-          "columnsFrom": ["post_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -50,7 +54,10 @@
       "compositePrimaryKeys": {
         "post_former_slugs_company_id_slug_pk": {
           "name": "post_former_slugs_company_id_slug_pk",
-          "columns": ["company_id", "slug"]
+          "columns": [
+            "company_id",
+            "slug"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -414,8 +421,12 @@
           "tableFrom": "recurrence_rules",
           "tableTo": "posts",
           "schemaTo": "content",
-          "columnsFrom": ["template_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "template_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
