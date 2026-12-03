@@ -305,6 +305,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 |---|---|---|
 | [`scheduling-module`](#adatechnologyscheduling-module) | recursos, serviços, disponibilidade, reservas sem sobreposição, lembretes | `createSchedulingModule` |
 | [`scheduling-ui`](#adatechnologyscheduling-ui) | agenda e administração | `SchedulingWorkspace` |
+| [`resource-timeline-ui`](#adatechnologyresource-timeline-ui) | grade recursos x dias com barras de reserva e bloqueio (faixas, marcadores, contagem regressiva, mês/semana, lista por dia no celular) | `ResourceTimeline` |
 | [`web-booking-widget`](#adatechnologyweb-booking-widget) | reserva em página externa | `<ada-booking-widget>` |
 | [`google-calendar-provider`](#adatechnologygoogle-calendar-provider) | sincronizar com Google Agenda | `createGoogleCalendarProvider` |
 
@@ -1084,6 +1085,19 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 - **Precisa de:** API compatível com `scheduling-module` (`SchedulingApi`). Peers: `@tanstack/react-query`, `react`, `react-dom`.
 - **Compatibilidade:** React 18+, peer `@tanstack/react-query`.
 - **Usado por:** `ada-technology`
+
+### @adatechnology/resource-timeline-ui
+- **Versão:** `0.0.0` (primeira publicação sai `0.1.0`) · `packages/frontend/resource-timeline-ui` · subpath: `./styles.css`
+- **Para quê:** Linha do tempo de recursos (linhas) x dias (colunas) com barras para reservas e bloqueios; dados injetados, sem `fetch`.
+- **O que você ganha:**
+  - `ResourceTimeline`: visão mês/semana (controle segmentado), anterior/próximo/hoje, coluna e cabeçalho fixos, rolagem horizontal só dentro da grade, barras sobrepostas em faixas, legenda por status, marcadores de dia (feriado, fechado), item provisório e contagem regressiva (`countdownUntil`)
+  - Itens são botões com nome acessível (rótulo, datas, status) e dica no mouse, no foco e no toque; `onItemClick`, `onCellClick(resourceId, date)` (setas movem o foco entre células), `onRangeChange` para o host buscar o período
+  - Celular (< 640 px): lista por dia com cartões e pílulas
+  - Datas só-data (`YYYY-MM-DD`, `end` exclusivo), sem fuso e sem horário de verão; funções puras testadas (`clipItem`, `assignLanes`, `buildRows`, `buildDayList`)
+  - Cor por status via classe do host (`--rtl-status-color`), tema por `--rtl-*` sem hex; textos pt-BR/en com `messages`
+- **Entradas:** `src/index.ts`
+- **Precisa de:** nada além de `resources`, `items` e `statuses`. Peers: `react`, `react-dom`.
+- **Usado por:** nenhum ainda.
 
 ### @adatechnology/web-booking-widget
 - **Versão:** `0.1.0` · `packages/frontend/web-booking-widget`

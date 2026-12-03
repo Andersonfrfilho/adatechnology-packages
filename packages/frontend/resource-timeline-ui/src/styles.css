@@ -1,0 +1,512 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ *
+ * O pacote não tem cor própria: tudo sai de custom properties `--rtl-*`, sem fallback em hex. O host
+ * define as variáveis no escopo dele. Cor de status: o host cria `.rtl-status--<key>` (ou a classe
+ * informada em `statuses[].className`) com `--rtl-status-color`. Marcadores de dia: `.rtl-marker--<kind>`
+ * com `--rtl-marker-color`.
+ */
+
+.rtl-root {
+  --rtl-color-surface: var(--rtl-surface);
+  --rtl-color-surface-alt: var(--rtl-surface-alt, color-mix(in srgb, var(--rtl-text) 4%, var(--rtl-surface)));
+  --rtl-color-text: var(--rtl-text);
+  --rtl-color-muted: var(--rtl-muted);
+  --rtl-color-accent: var(--rtl-accent);
+  --rtl-color-on-accent: var(--rtl-on-accent);
+  --rtl-color-border: var(--rtl-border);
+  --rtl-radius: var(--rtl-radius-base, 0.5rem);
+  --rtl-font: var(--rtl-font-body, inherit);
+  --rtl-resource-width: var(--rtl-resource-width-base, 9rem);
+  --rtl-lane-height: var(--rtl-lane-height-base, 1.75rem);
+  --rtl-day-min: 2.75rem;
+  --rtl-status-color: var(--rtl-color-muted);
+  --rtl-marker-color: var(--rtl-color-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--rtl-color-text);
+  font-family: var(--rtl-font);
+}
+
+.rtl-root *,
+.rtl-root *::before,
+.rtl-root *::after {
+  box-sizing: border-box;
+}
+
+.rtl-icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* Barra de ferramentas */
+.rtl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.rtl-toolbar-nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.rtl-title {
+  flex: 1;
+  min-width: 8rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.rtl-button,
+.rtl-segment {
+  min-height: 2.5rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--rtl-color-border);
+  border-radius: var(--rtl-radius);
+  background: var(--rtl-color-surface);
+  color: var(--rtl-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rtl-button--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  padding: 0;
+}
+
+.rtl-segmented {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.rtl-segment[aria-pressed='true'] {
+  background: var(--rtl-color-accent);
+  border-color: var(--rtl-color-accent);
+  color: var(--rtl-color-on-accent);
+}
+
+.rtl-button:focus-visible,
+.rtl-segment:focus-visible,
+.rtl-bar:focus-visible,
+.rtl-card:focus-visible,
+.rtl-cell:focus-visible,
+.rtl-tooltip:focus-visible {
+  outline: 2px solid var(--rtl-color-accent);
+  outline-offset: 2px;
+}
+
+/* Legenda e pílulas */
+.rtl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rtl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--rtl-status-color) 55%, var(--rtl-color-surface));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rtl-status-color) 16%, var(--rtl-color-surface));
+  color: var(--rtl-color-text);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.rtl-pill--neutral {
+  --rtl-status-color: var(--rtl-color-muted);
+}
+
+.rtl-pill-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--rtl-status-color);
+}
+
+/* Grade */
+.rtl-scroll {
+  max-width: 100%;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--rtl-color-border);
+  border-radius: var(--rtl-radius);
+  background: var(--rtl-color-surface);
+}
+
+.rtl-grid {
+  min-width: calc(var(--rtl-resource-width) + var(--rtl-columns) * var(--rtl-day-min));
+}
+
+.rtl-grid--week {
+  --rtl-day-min: 6rem;
+}
+
+.rtl-row {
+  display: grid;
+  grid-template-columns: var(--rtl-resource-width) repeat(var(--rtl-columns), minmax(var(--rtl-day-min), 1fr));
+  grid-auto-rows: var(--rtl-lane-height);
+  border-bottom: 1px solid var(--rtl-color-border);
+}
+
+.rtl-row--header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  grid-auto-rows: auto;
+  background: var(--rtl-color-surface-alt);
+}
+
+.rtl-group-title {
+  position: sticky;
+  left: 0;
+  padding: 0.3rem 0.75rem;
+  background: var(--rtl-color-surface-alt);
+  color: var(--rtl-color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.rtl-resource-cell {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-right: 1px solid var(--rtl-color-border);
+  background: var(--rtl-color-surface);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rtl-resource-cell:hover {
+  z-index: 6;
+}
+
+.rtl-corner {
+  z-index: 5;
+  background: var(--rtl-color-surface-alt);
+  color: var(--rtl-color-muted);
+  font-size: 0.8rem;
+}
+
+.rtl-day-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0;
+  border-left: 1px solid var(--rtl-color-border);
+  font-size: 0.75rem;
+}
+
+.rtl-day-weekday {
+  color: var(--rtl-color-muted);
+}
+
+.rtl-day-number {
+  font-weight: 600;
+}
+
+.rtl-day-head[data-today] .rtl-day-number {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--rtl-color-accent);
+  color: var(--rtl-color-on-accent);
+}
+
+/* Área de foco e de toque maior que o ponto: a caixa sobe sobre o texto do cabeçalho e o ponto fica onde estava. */
+.rtl-tooltip.rtl-marker-target {
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-top: -1rem;
+}
+
+.rtl-marker-dot {
+  display: block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--rtl-marker-color);
+}
+
+.rtl-cell {
+  z-index: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--rtl-color-border);
+  background: transparent;
+  cursor: default;
+}
+
+button.rtl-cell {
+  cursor: pointer;
+}
+
+.rtl-cell[data-today] {
+  background: color-mix(in srgb, var(--rtl-color-accent) 8%, transparent);
+}
+
+.rtl-cell[class*='rtl-marker--'] {
+  background: color-mix(in srgb, var(--rtl-marker-color) 14%, transparent);
+}
+
+.rtl-cell:hover {
+  background: color-mix(in srgb, var(--rtl-color-accent) 14%, transparent);
+}
+
+/* Barras */
+.rtl-bar-slot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  padding: 2px 2px;
+}
+
+/* Acima do cabeçalho (5) e da coluna de recursos (3), para a dica não ficar por baixo deles. */
+.rtl-bar-slot:hover,
+.rtl-bar-slot:focus-within {
+  z-index: 6;
+}
+
+.rtl-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--rtl-status-color) 60%, var(--rtl-color-surface));
+  border-left: 4px solid var(--rtl-status-color);
+  border-radius: var(--rtl-radius);
+  background: color-mix(in srgb, var(--rtl-status-color) 20%, var(--rtl-color-surface));
+  color: var(--rtl-color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rtl-bar--tentative {
+  border-style: dashed;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--rtl-status-color) 20%, var(--rtl-color-surface)) 0 8px,
+    color-mix(in srgb, var(--rtl-status-color) 8%, var(--rtl-color-surface)) 8px 16px
+  );
+}
+
+.rtl-bar--clipped-start {
+  border-left-width: 1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.rtl-bar--clipped-end {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.rtl-bar-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rtl-countdown {
+  flex: none;
+  color: var(--rtl-color-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dica */
+.rtl-tooltip {
+  position: relative;
+  display: inline-flex;
+}
+
+.rtl-resource-label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rtl-resource-label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rtl-bar-slot.rtl-tooltip {
+  display: flex;
+}
+
+.rtl-tooltip-bubble {
+  position: fixed;
+  z-index: 50;
+  max-width: 18rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--rtl-radius);
+  background: var(--rtl-color-text);
+  color: var(--rtl-color-surface);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  pointer-events: none;
+  white-space: normal;
+}
+
+.rtl-tooltip-bubble[hidden] {
+  display: none;
+}
+
+.rtl-empty {
+  margin: 0;
+  color: var(--rtl-color-muted);
+}
+
+/* Lista por dia (celular) */
+.rtl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rtl-day {
+  border: 1px solid var(--rtl-color-border);
+  border-radius: var(--rtl-radius);
+  background: var(--rtl-color-surface);
+}
+
+.rtl-day[data-today] {
+  border-color: var(--rtl-color-accent);
+}
+
+.rtl-day-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--rtl-color-surface-alt);
+  font-size: 0.9rem;
+}
+
+.rtl-day-marker {
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--rtl-marker-color);
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
+.rtl-day-empty {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  color: var(--rtl-color-muted);
+  font-size: 0.85rem;
+}
+
+.rtl-day-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem;
+  list-style: none;
+}
+
+.rtl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--rtl-color-border);
+  border-radius: var(--rtl-radius);
+  background: var(--rtl-color-surface);
+  color: var(--rtl-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rtl-card-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rtl-card-meta {
+  color: var(--rtl-color-muted);
+  font-size: 0.85rem;
+}
+
+.rtl-card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+@media (pointer: coarse) {
+  .rtl-root {
+    --rtl-lane-height: 2.75rem;
+  }
+
+  .rtl-tooltip.rtl-marker-target {
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin-top: 0;
+  }
+}
+
+/* Alvo de toque de 44px na barra de ferramentas (celular e telas de toque). */
+@media (pointer: coarse), (max-width: 639px) {
+  .rtl-button,
+  .rtl-segment {
+    min-height: 2.75rem;
+  }
+
+  .rtl-button--icon {
+    width: 2.75rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .rtl-title {
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rtl-cell,
+  .rtl-bar {
+    transition: background-color 150ms;
+  }
+}

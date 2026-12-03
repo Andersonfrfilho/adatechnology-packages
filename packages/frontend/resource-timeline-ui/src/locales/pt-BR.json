@@ -1,0 +1,22 @@
+{
+  "gridLabel": "Linha do tempo de recursos",
+  "listLabel": "Lista por dia",
+  "navigationLabel": "Navegação do período",
+  "previous": "Período anterior",
+  "next": "Próximo período",
+  "today": "Hoje",
+  "viewSwitchLabel": "Visualização",
+  "viewMonth": "Mês",
+  "viewWeek": "Semana",
+  "legendLabel": "Legenda",
+  "resourceHeader": "Recurso",
+  "noResources": "Nenhum recurso para mostrar.",
+  "emptyDay": "Sem itens neste dia",
+  "itemSummary": "{label}, de {start} até {end}, {status}",
+  "tentative": "provisório",
+  "expiresIn": "expira em {time}",
+  "expired": "expirado",
+  "daysSuffix": "d",
+  "createAt": "Criar em {resource} no dia {date}",
+  "continues": "continua"
+}

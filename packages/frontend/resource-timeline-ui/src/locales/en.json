@@ -1,0 +1,22 @@
+{
+  "gridLabel": "Resource timeline",
+  "listLabel": "List by day",
+  "navigationLabel": "Period navigation",
+  "previous": "Previous period",
+  "next": "Next period",
+  "today": "Today",
+  "viewSwitchLabel": "View",
+  "viewMonth": "Month",
+  "viewWeek": "Week",
+  "legendLabel": "Legend",
+  "resourceHeader": "Resource",
+  "noResources": "No resources to show.",
+  "emptyDay": "No items on this day",
+  "itemSummary": "{label}, from {start} to {end}, {status}",
+  "tentative": "tentative",
+  "expiresIn": "expires in {time}",
+  "expired": "expired",
+  "daysSuffix": "d",
+  "createAt": "Create on {resource} on {date}",
+  "continues": "continues"
+}
