@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/beds24-channel-provider",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Beds24 API V2 plugin for the ChannelSyncPort: pushes availability, daily price and stay restrictions to Booking.com, Airbnb, Expedia and Despegar/Decolar through Beds24, and reads OTA bookings by webhook and by reconciliation",
   "keywords": [
