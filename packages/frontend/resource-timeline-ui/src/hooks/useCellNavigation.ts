@@ -44,6 +44,8 @@ export function useCellNavigation(
   const activeCell = clampCell(storedCell, rowCount, columnCount)
   const pendingFocus = useRef<PendingFocus | undefined>(undefined)
 
+  // Invariante: o foco pendente é consumido na renderização que aplica a âncora nova (o `setState` do período roda no mesmo
+  // evento da tecla). O efeito não tem deps de propósito: roda a cada render e só age quando há foco pendente.
   useEffect(() => {
     const pending = pendingFocus.current
     if (!pending) return
@@ -79,6 +81,7 @@ export function useCellNavigation(
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     const current = (event.target as HTMLElement).dataset['cell']
     if (!current) return
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     const [row = 0, column = 0] = current.split(':').map(Number)
     if (event.key === 'PageUp' || event.key === 'PageDown') return handlePeriodKey(event, row, column)
     if (event.key === 'Home' || event.key === 'End') return handleRowEdgeKey(event, row)

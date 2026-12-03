@@ -222,6 +222,42 @@ describe('interaction', () => {
     unmount()
   })
 
+  it('PageDown from day 31 clamps focus to the last day of a 30-day month and of February', () => {
+    const october = mountTimeline({ onCellClick: () => undefined, defaultAnchor: '2026-10-01' })
+    const lastOctoberDay = october.container.querySelector<HTMLElement>('[data-cell="1:30"]')!
+    act(() => lastOctoberDay.focus())
+    pressKey(lastOctoberDay, 'PageDown')
+    expect(october.container.querySelector('.rtl-title')?.textContent).toBe('Novembro de 2026')
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:29')
+    october.unmount()
+
+    const january = mountTimeline({ onCellClick: () => undefined, defaultAnchor: '2027-01-01' })
+    const lastJanuaryDay = january.container.querySelector<HTMLElement>('[data-cell="1:30"]')!
+    act(() => lastJanuaryDay.focus())
+    pressKey(lastJanuaryDay, 'PageDown')
+    expect(january.container.querySelector('.rtl-title')?.textContent).toBe('Fevereiro de 2027')
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:27')
+    january.unmount()
+  })
+
+  it('leaves keys with Ctrl, Meta or Alt to the browser (no navigation, no preventDefault)', () => {
+    const { container, unmount } = mountTimeline({ onCellClick: () => undefined })
+    const cell = container.querySelector<HTMLElement>('[data-cell="1:5"]')!
+    act(() => cell.focus())
+    for (const modifiers of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      for (const key of ['Home', 'End', 'PageUp', 'PageDown', 'ArrowRight', 'ArrowDown']) {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers })
+        act(() => {
+          cell.dispatchEvent(event)
+        })
+        expect(event.defaultPrevented).toBe(false)
+      }
+    }
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:5')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Dezembro de 2026')
+    unmount()
+  })
+
   it('ignores Home, End and PageDown outside the creation cells', () => {
     const { container, unmount } = mountTimeline()
     pressKey(container.querySelector('.rtl-scroll')!, 'PageDown')

@@ -40,9 +40,9 @@ export async function setupDom(): Promise<DomHarness> {
   return { mount, teardown }
 }
 
-export function pressKey(target: Element, key: string): void {
+export function pressKey(target: Element, key: string, modifiers: KeyboardEventInit = {}): void {
   act(() => {
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }))
   })
 }
 

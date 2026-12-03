@@ -19,7 +19,7 @@ import {
   toDayNumber,
   weekdayOf,
 } from './dates'
-import { formatListDayTitle, formatPeriodTitle, formatWeekday } from './format'
+import { capitalizeFirst, formatListDayTitle, formatPeriodTitle, formatWeekday } from './format'
 import { assignLanes, buildDayList, buildRows, clipItem, groupRows } from './layout'
 
 function item(id: string, start: string, end: string, resourceId = 'r1'): TimelineItem {
@@ -294,5 +294,15 @@ describe('invalid item dates', () => {
       markers: [],
     })
     expect(list[0]?.entries.map((entry) => entry.item.id)).toEqual(['good'])
+  })
+})
+
+describe('capitalizeFirst', () => {
+  it('uses the locale casing rules: Turkish dotted İ, unchanged for scripts without case', () => {
+    expect(capitalizeFirst('izmir', 'tr')).toBe('İzmir')
+    expect(capitalizeFirst('ılık', 'tr')).toBe('Ilık')
+    expect(capitalizeFirst('izmir', 'en')).toBe('Izmir')
+    expect(capitalizeFirst('十二月 2026', 'zh-CN')).toBe('十二月 2026')
+    expect(capitalizeFirst('', 'zh-CN')).toBe('')
   })
 })
