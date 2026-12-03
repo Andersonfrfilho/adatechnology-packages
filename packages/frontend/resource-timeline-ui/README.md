@@ -42,11 +42,15 @@ import '@adatechnology/resource-timeline-ui/styles.css'
 - **Datas** são só-data (`YYYY-MM-DD`), sem fuso e sem horário de verão; `end` é exclusivo. Item com `end <= start`
   ocupa um dia. `timeZone` (IANA) só decide o "hoje"; `now` é injetável (testes e prévia).
 - **Período:** `defaultView` (`month` | `week`), `defaultAnchor` (qualquer dia do período), `weekStartsOn` (`1` padrão).
-  `onRangeChange` avisa o período visível (`end` exclusivo) a cada navegação, para o host buscar os itens.
+  `onRangeChange` avisa o período visível (`end` exclusivo) uma vez ao montar (período inicial) e a cada navegação,
+  para o host buscar os itens. `defaultAnchor` inválido cai para hoje.
 - **Itens** são botões com nome acessível (rótulo, datas, situação, "provisório") e dica no mouse, no foco e no toque
   (`tooltip` troca o texto). Itens sobrepostos no mesmo recurso ficam em faixas separadas.
 - **Células:** com `onCellClick`, cada dia vira um botão (um só ponto de tabulação; setas movem o foco).
-- **Celular (< 640 px):** lista por dia (dia da semana, marcadores) com um cartão por item e pílulas.
+- **Celular (< 640 px):** lista por dia (dia da semana, marcadores) com um cartão por item e pílulas. Só a grade
+  **ou** a lista fica no DOM (decidido por `matchMedia`; no servidor, a grade).
+- **Datas inválidas:** item com `start`/`end` inexistente (`2026-02-30`, texto) é ignorado na grade e na lista, sem erro
+  e sem aviso; o contador de um `countdownUntil` ilegível aparece como expirado.
 - **Rolagem:** só a grade rola na horizontal; coluna de recursos e cabeçalho ficam fixos.
 
 ## Tema e cores de status
@@ -77,6 +81,31 @@ Cada status vira uma classe `rtl-status--<key>` (ou a de `statuses[].className`)
 pílulas: fundo suave com a cor do status e texto sempre na cor do tema, então o texto nunca some. Marcadores usam
 `rtl-marker--<kind>` com `--rtl-marker-color`. Opcionais: `--rtl-radius-base`, `--rtl-font-body`,
 `--rtl-resource-width-base`, `--rtl-lane-height-base`, `--rtl-surface-alt`.
+
+## Buscar itens do período
+
+```tsx
+import { ResourceTimeline, todayIsoDate } from '@adatechnology/resource-timeline-ui'
+
+const [items, setItems] = useState<TimelineItem[]>([])
+
+<ResourceTimeline
+  resources={resources}
+  items={items}
+  statuses={statuses}
+  // dispara no primeiro render com o período inicial e a cada navegação
+  onRangeChange={(range) => fetchItems(range.start, range.end).then(setItems)}
+/>
+
+todayIsoDate(new Date(), 'America/Sao_Paulo') // '2026-12-02', para o host montar o mesmo "hoje"
+```
+
+## Acessibilidade: limites
+
+- A grade é um `group` rotulado, não um `grid` ARIA: não há navegação de planilha entre barras.
+- Com `onCellClick`, as células são um só ponto de tabulação (setas movem o foco), mas **cada barra é um ponto de
+  tabulação próprio**; com muitos itens, Tab percorre todas.
+- A dica não repete o nome da barra: `aria-describedby` só existe quando `tooltip` traz texto diferente.
 
 ## Textos
 

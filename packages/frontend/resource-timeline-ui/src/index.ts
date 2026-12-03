@@ -16,4 +16,4 @@ export type {
 export type { TimelineLocale, TimelineMessages } from './locales'
 export { clipItem, assignLanes, buildRows, buildDayList } from './lib/layout'
 export type { ClippedItem, PositionedBar, TimelineRow, DayListSection } from './lib/layout'
-export { addDays, diffDays, getVisibleRange, listDays } from './lib/dates'
+export { addDays, diffDays, getVisibleRange, listDays, todayIsoDate } from './lib/dates'

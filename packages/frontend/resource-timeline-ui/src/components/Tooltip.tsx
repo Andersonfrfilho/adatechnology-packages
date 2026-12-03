@@ -23,6 +23,10 @@ const TOUCH_VISIBLE_MS = 2500
 
 export type TooltipProps = {
   readonly text: string
+  /** Texto que o alvo já anuncia sozinho; igual a `text`, o `aria-describedby` repetiria a leitura. */
+  readonly labelText?: string
+  /** Só abre se o primeiro filho estiver cortado (texto com reticências). */
+  readonly isOnlyWhenTruncated?: boolean
   readonly wrapperClassName?: string
   readonly wrapperStyle?: CSSProperties
   /** Alvo que não recebe foco sozinho (pílula): o invólucro entra na ordem do teclado. */
@@ -30,7 +34,15 @@ export type TooltipProps = {
   readonly children: ReactElement<{ 'aria-describedby'?: string }>
 }
 
-export function Tooltip({ text, wrapperClassName, wrapperStyle, isTargetFocusable = false, children }: TooltipProps) {
+export function Tooltip({
+  text,
+  labelText,
+  isOnlyWhenTruncated = false,
+  wrapperClassName,
+  wrapperStyle,
+  isTargetFocusable = false,
+  children,
+}: TooltipProps) {
   const [isOpen, setIsOpen] = useState(false)
   const tooltipId = useId().replace(/:/g, '')
   const wrapperRef = useRef<HTMLSpanElement>(null)
@@ -44,8 +56,15 @@ export function Tooltip({ text, wrapperClassName, wrapperStyle, isTargetFocusabl
     function handleKey(event: KeyboardEvent): void {
       if (event.key === 'Escape') setIsOpen(false)
     }
+    function handleScroll(): void {
+      setIsOpen(false)
+    }
     document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
+    document.addEventListener('scroll', handleScroll, true)
+    return () => {
+      document.removeEventListener('keydown', handleKey)
+      document.removeEventListener('scroll', handleScroll, true)
+    }
   }, [isOpen])
 
   useLayoutEffect(() => {
@@ -62,12 +81,23 @@ export function Tooltip({ text, wrapperClassName, wrapperStyle, isTargetFocusabl
     bubble.style.left = `${Math.max(VIEWPORT_MARGIN_PX, Math.min(centered, maxLeft))}px`
   }, [isOpen])
 
-  const handlePointerUp = useCallback((event: React.PointerEvent) => {
-    if (event.pointerType !== 'touch') return
+  const open = useCallback((): void => {
+    const target = wrapperRef.current?.firstElementChild
+    if (isOnlyWhenTruncated && !(target && target.scrollWidth > target.clientWidth)) return
     setIsOpen(true)
-    clearTimeout(touchTimer.current)
-    touchTimer.current = setTimeout(() => setIsOpen(false), TOUCH_VISIBLE_MS)
-  }, [])
+  }, [isOnlyWhenTruncated])
+
+  const handlePointerUp = useCallback(
+    (event: React.PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      open()
+      clearTimeout(touchTimer.current)
+      touchTimer.current = setTimeout(() => setIsOpen(false), TOUCH_VISIBLE_MS)
+    },
+    [open],
+  )
+
+  const describedBy = text === labelText ? undefined : tooltipId
 
   return (
     <span
@@ -75,14 +105,14 @@ export function Tooltip({ text, wrapperClassName, wrapperStyle, isTargetFocusabl
       className={`rtl-tooltip${wrapperClassName ? ` ${wrapperClassName}` : ''}`}
       style={wrapperStyle}
       tabIndex={isTargetFocusable ? 0 : undefined}
-      aria-describedby={isTargetFocusable ? tooltipId : undefined}
-      onMouseEnter={() => setIsOpen(true)}
+      aria-describedby={isTargetFocusable ? describedBy : undefined}
+      onMouseEnter={open}
       onMouseLeave={() => setIsOpen(false)}
-      onFocus={() => setIsOpen(true)}
+      onFocus={open}
       onBlur={() => setIsOpen(false)}
       onPointerUp={handlePointerUp}
     >
-      {isTargetFocusable ? children : cloneElement(children, { 'aria-describedby': tooltipId })}
+      {isTargetFocusable || !describedBy ? children : cloneElement(children, { 'aria-describedby': describedBy })}
       <span ref={bubbleRef} id={tooltipId} role="tooltip" className="rtl-tooltip-bubble" hidden={!isOpen}>
         {text}
       </span>

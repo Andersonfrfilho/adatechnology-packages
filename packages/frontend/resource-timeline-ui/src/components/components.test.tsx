@@ -4,7 +4,8 @@
  * Cliques, teclado e foco de verdade (happy-dom).
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { act } from 'react'
 
 import { pressKey, setupDom, type DomHarness } from '../domHarness.test-helper'
@@ -13,10 +14,26 @@ import { ResourceTimeline, type ResourceTimelineProps } from './ResourceTimeline
 
 let dom: DomHarness
 
+let originalMatchMedia: typeof window.matchMedia
+
 beforeAll(async () => {
   dom = await setupDom()
+  originalMatchMedia = window.matchMedia
 })
 afterAll(() => dom.teardown())
+
+afterEach(() => {
+  window.matchMedia = originalMatchMedia
+})
+
+function useMobileViewport(): void {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia
+}
 
 const NOW = new Date('2026-12-02T10:00:00Z')
 const RESOURCES: TimelineResource[] = [
@@ -209,6 +226,7 @@ describe('navigation', () => {
     click(byText(container, 'Hoje'))
     expect(container.querySelector('.rtl-title')?.textContent).toBe('dezembro de 2026')
     expect(ranges).toEqual([
+      'month:2026-12-01:2027-01-01',
       'month:2027-01-01:2027-02-01',
       'month:2026-12-01:2027-01-01',
       'month:2026-11-01:2026-12-01',
@@ -243,6 +261,7 @@ describe('locale and mobile list', () => {
   })
 
   it('renders one section per day with one card per item, pills, markers and an empty note', () => {
+    useMobileViewport()
     const { container, unmount } = mountTimeline()
     const sections = container.querySelectorAll('.rtl-mobile .rtl-day')
     expect(sections).toHaveLength(31)
@@ -258,6 +277,7 @@ describe('locale and mobile list', () => {
   })
 
   it('calls onItemClick from a mobile card', () => {
+    useMobileViewport()
     const clicked: string[] = []
     const { container, unmount } = mountTimeline({ onItemClick: (item) => clicked.push(item.id) })
     click(container.querySelector('.rtl-mobile .rtl-card')!)
@@ -279,11 +299,158 @@ describe('performance', () => {
         label: `R ${slot}`,
       })),
     )
+    mountTimeline({ resources, items }).unmount()
+    const originalFormat = Intl.DateTimeFormat
+    let constructions = 0
+    Intl.DateTimeFormat = new Proxy(originalFormat, {
+      construct(target, args, newTarget) {
+        constructions += 1
+        return Reflect.construct(target, args, newTarget)
+      },
+    })
     const startedAt = performance.now()
-    const { container, unmount } = mountTimeline({ resources, items })
+    let mounted: ReturnType<typeof mountTimeline>
+    try {
+      mounted = mountTimeline({ resources, items })
+    } finally {
+      Intl.DateTimeFormat = originalFormat
+    }
     const elapsed = performance.now() - startedAt
+    const { container, unmount } = mounted
     expect(container.querySelectorAll('.rtl-desktop .rtl-bar')).toHaveLength(150)
-    expect(elapsed).toBeLessThan(3000)
+    expect(constructions).toBe(0)
+    expect(elapsed).toBeLessThan(1500)
     unmount()
+  })
+})
+
+describe('review fixes', () => {
+  it('keeps exactly one tab stop after the grid shrinks from month to week', () => {
+    const { container, unmount } = mountTimeline({ onCellClick: () => undefined })
+    const far = container.querySelector<HTMLElement>('[data-cell="1:20"]')!
+    act(() => far.focus())
+    expect(container.querySelectorAll('button.rtl-cell[tabindex="0"]')).toHaveLength(1)
+    click(byText(container, 'Semana'))
+    const stops = container.querySelectorAll<HTMLElement>('button.rtl-cell[tabindex="0"]')
+    expect(stops).toHaveLength(1)
+    expect(stops[0]?.dataset['cell']).toBe('0:0')
+    unmount()
+  })
+
+  it('mounts only the grid on desktop and only the day list on mobile', () => {
+    const desktop = mountTimeline()
+    expect(desktop.container.querySelector('.rtl-mobile')).toBeNull()
+    expect(desktop.container.querySelector('.rtl-desktop .rtl-grid')).not.toBeNull()
+    desktop.unmount()
+    useMobileViewport()
+    const mobile = mountTimeline()
+    expect(mobile.container.querySelector('.rtl-desktop')).toBeNull()
+    expect(mobile.container.querySelector('.rtl-grid')).toBeNull()
+    mobile.unmount()
+  })
+
+  it('does not point aria-describedby at a tooltip that repeats the accessible name', () => {
+    const { container, unmount } = mountTimeline()
+    const bars = container.querySelectorAll<HTMLButtonElement>('.rtl-desktop .rtl-bar')
+    expect(bars[0]?.hasAttribute('aria-describedby')).toBe(false)
+    expect(bars[2]?.hasAttribute('aria-describedby')).toBe(true)
+    unmount()
+  })
+
+  it('closes an open tooltip when the grid scrolls', () => {
+    const { container, unmount } = mountTimeline()
+    const bar = container.querySelectorAll<HTMLButtonElement>('.rtl-desktop .rtl-bar')[2]!
+    const bubble = bar.parentElement!.querySelector<HTMLElement>('[role="tooltip"]')!
+    act(() => bar.focus())
+    expect(bubble.hidden).toBe(false)
+    act(() => {
+      container.querySelector('.rtl-scroll')!.dispatchEvent(new Event('scroll'))
+    })
+    expect(bubble.hidden).toBe(true)
+    unmount()
+  })
+
+  it('shows a tooltip for a truncated resource label only', () => {
+    const { container, unmount } = mountTimeline()
+    const label = container.querySelector<HTMLElement>('.rtl-resource-label > span')!
+    const bubble = label.parentElement!.querySelector<HTMLElement>('[role="tooltip"]')!
+    const hover = (): void => {
+      act(() => {
+        label.parentElement!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+    }
+    hover()
+    expect(bubble.hidden).toBe(true)
+    Object.defineProperty(label, 'scrollWidth', { value: 300, configurable: true })
+    Object.defineProperty(label, 'clientWidth', { value: 100, configurable: true })
+    hover()
+    expect(bubble.hidden).toBe(false)
+    expect(bubble.textContent).toBe('Unidade A')
+    unmount()
+  })
+
+  it('reports the initial range once on mount', () => {
+    const ranges: string[] = []
+    const { unmount } = mountTimeline({
+      defaultView: 'week',
+      onRangeChange: (range, view) => ranges.push(`${view}:${range.start}`),
+    })
+    expect(ranges).toEqual(['week:2026-11-30'])
+    unmount()
+  })
+
+  it('falls back to today when defaultAnchor is invalid', () => {
+    const { container, unmount } = mountTimeline({ defaultAnchor: '2026-99-99' })
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('dezembro de 2026')
+    unmount()
+  })
+
+  it('does not crash on an item with an invalid date', () => {
+    const broken: TimelineItem = { ...ITEMS[0]!, id: 'bad', start: 'nope' }
+    const { container, unmount } = mountTimeline({ items: [broken, ...ITEMS] })
+    expect(container.querySelectorAll('.rtl-desktop .rtl-bar')).toHaveLength(3)
+    unmount()
+  })
+
+  it('shares one interval across countdowns and stops it when none is mounted', () => {
+    const originalSet = globalThis.setInterval
+    const originalClear = globalThis.clearInterval
+    let created = 0
+    let cleared = 0
+    globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+      created += 1
+      return originalSet(...args)
+    }) as typeof setInterval
+    globalThis.clearInterval = ((...args: Parameters<typeof clearInterval>) => {
+      cleared += 1
+      return originalClear(...args)
+    }) as typeof clearInterval
+    try {
+      const withCountdowns = ITEMS.map((item) => ({ ...item, countdownUntil: '2026-12-02T12:30:05Z' }))
+      const { unmount } = mountTimeline({ items: withCountdowns })
+      expect(created).toBe(1)
+      unmount()
+      expect(cleared).toBe(1)
+    } finally {
+      globalThis.setInterval = originalSet
+      globalThis.clearInterval = originalClear
+    }
+  })
+})
+
+describe('stylesheet contract', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8')
+
+  it('defaults status and marker colors to the muted color so unknown statuses stay visible', () => {
+    expect(css).toMatch(/\.rtl-root \{[^}]*--rtl-status-color: var\(--rtl-color-muted\)/)
+    expect(css).toMatch(/\.rtl-root \{[^}]*--rtl-marker-color: var\(--rtl-color-muted\)/)
+    const { container, unmount } = mountTimeline()
+    const unknown = container.querySelectorAll<HTMLElement>('.rtl-desktop .rtl-bar')[2]!
+    expect(unknown.className).toContain('rtl-status--mystery')
+    unmount()
+  })
+
+  it('raises the hovered or focused bar slot above the sticky header and resource column', () => {
+    expect(css).toMatch(/\.rtl-bar-slot:hover,\s*\.rtl-bar-slot:focus-within \{\s*z-index: 6;/)
   })
 })

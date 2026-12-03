@@ -11,7 +11,8 @@ export type Remaining = {
 }
 
 export function remainingUntil(expiresAt: string, now: Date): Remaining {
-  const totalSeconds = Math.max(0, Math.floor((new Date(expiresAt).getTime() - now.getTime()) / 1000))
+  const milliseconds = new Date(expiresAt).getTime() - now.getTime()
+  const totalSeconds = Number.isFinite(milliseconds) ? Math.max(0, Math.floor(milliseconds / 1000)) : 0
   return {
     days: Math.floor(totalSeconds / 86_400),
     hours: Math.floor((totalSeconds % 86_400) / 3600),

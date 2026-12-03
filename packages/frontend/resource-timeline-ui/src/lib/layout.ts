@@ -5,7 +5,7 @@
  */
 
 import type { TimelineDayMarker, TimelineItem, TimelineRange, TimelineResource } from '../types/timeline.types'
-import { toDayNumber } from './dates'
+import { isValidIsoDate, toDayNumber } from './dates'
 
 export type ClippedItem = {
   readonly item: TimelineItem
@@ -42,8 +42,11 @@ export type DayListSection = {
   readonly entries: readonly DayListEntry[]
 }
 
-/** Item com `end <= start` ocupa um dia. Fora do período: `undefined`. */
+const hasValidDates = (item: TimelineItem): boolean => isValidIsoDate(item.start) && isValidIsoDate(item.end)
+
+/** Item com `end <= start` ocupa um dia. Fora do período ou com data inválida: `undefined`. */
 export function clipItem(item: TimelineItem, range: TimelineRange): ClippedItem | undefined {
+  if (!hasValidDates(item)) return undefined
   const rangeStart = toDayNumber(range.start)
   const rangeEnd = toDayNumber(range.end)
   const start = toDayNumber(item.start)
@@ -87,7 +90,9 @@ export function buildRows(
   for (const item of items) {
     const clipped = clipItem(item, range)
     if (!clipped) continue
-    clippedByResource.set(item.resourceId, [...(clippedByResource.get(item.resourceId) ?? []), clipped])
+    const resourceClipped = clippedByResource.get(item.resourceId)
+    if (resourceClipped) resourceClipped.push(clipped)
+    else clippedByResource.set(item.resourceId, [clipped])
   }
   return resources.map((resource) => ({
     resource,
@@ -99,14 +104,20 @@ export function buildRows(
 export function groupRows(rows: readonly TimelineRow[]): ResourceSection[] {
   const sections = new Map<string | undefined, TimelineRow[]>()
   for (const row of rows) {
-    sections.set(row.resource.group, [...(sections.get(row.resource.group) ?? []), row])
+    const section = sections.get(row.resource.group)
+    if (section) section.push(row)
+    else sections.set(row.resource.group, [row])
   }
   return Array.from(sections, ([group, groupRowsList]) => ({ group, rows: groupRowsList }))
 }
 
 export function groupMarkersByDate(markers: readonly TimelineDayMarker[]): Map<string, TimelineDayMarker[]> {
   const byDate = new Map<string, TimelineDayMarker[]>()
-  for (const marker of markers) byDate.set(marker.date, [...(byDate.get(marker.date) ?? []), marker])
+  for (const marker of markers) {
+    const sameDate = byDate.get(marker.date)
+    if (sameDate) sameDate.push(marker)
+    else byDate.set(marker.date, [marker])
+  }
   return byDate
 }
 
@@ -119,9 +130,10 @@ export function buildDayList(params: {
 }): DayListSection[] {
   const labelById = new Map(params.resources.map((resource) => [resource.id, resource.label]))
   const markersByDate = groupMarkersByDate(params.markers)
+  const validItems = params.items.filter(hasValidDates)
   return params.days.map((date) => {
     const dayNumber = toDayNumber(date)
-    const entries = params.items.flatMap((item): DayListEntry[] => {
+    const entries = validItems.flatMap((item): DayListEntry[] => {
       const start = toDayNumber(item.start)
       const end = Math.max(toDayNumber(item.end), start + 1)
       const resourceLabel = labelById.get(item.resourceId)

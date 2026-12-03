@@ -19,8 +19,17 @@ export type CellNavigation = {
   readonly handleKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void
 }
 
-export function useCellNavigation(): CellNavigation {
-  const [activeCell, setActiveCell] = useState('0:0')
+const FIRST_CELL = '0:0'
+
+function clampCell(cell: string, rowCount: number, columnCount: number): string {
+  const [row = 0, column = 0] = cell.split(':').map(Number)
+  return row < rowCount && column < columnCount ? cell : FIRST_CELL
+}
+
+/** A célula ativa some quando a grade encolhe (mês para semana): volta para 0:0 em vez de zerar os pontos de tabulação. */
+export function useCellNavigation(rowCount: number, columnCount: number): CellNavigation {
+  const [storedCell, setActiveCell] = useState(FIRST_CELL)
+  const activeCell = clampCell(storedCell, rowCount, columnCount)
 
   function handleFocus(event: FocusEvent<HTMLDivElement>): void {
     const cell = (event.target as HTMLElement).dataset['cell']

@@ -2,10 +2,11 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { useIsMobileLayout } from '../hooks/useIsMobileLayout'
 import { useTimelineLayout } from '../hooks/useTimelineLayout'
-import { getVisibleRange, shiftAnchor, todayIsoDate } from '../lib/dates'
+import { getVisibleRange, isValidIsoDate, shiftAnchor, todayIsoDate } from '../lib/dates'
 import { formatPeriodTitle } from '../lib/format'
 import {
   DEFAULT_TIMELINE_LOCALE,
@@ -36,7 +37,7 @@ export type ResourceTimelineProps = {
   readonly statuses: readonly TimelineStatus[]
   readonly dayMarkers?: readonly TimelineDayMarker[]
   readonly defaultView?: TimelineView
-  /** Qualquer dia do período inicial (`YYYY-MM-DD`). Padrão: hoje. */
+  /** Qualquer dia do período inicial (`YYYY-MM-DD`). Padrão (e se for inválido): hoje. */
   readonly defaultAnchor?: string
   readonly weekStartsOn?: 0 | 1
   readonly locale?: TimelineLocale
@@ -46,7 +47,7 @@ export type ResourceTimelineProps = {
   readonly now?: () => Date
   readonly onItemClick?: (item: TimelineItem) => void
   readonly onCellClick?: (resourceId: string, date: string) => void
-  /** O host busca os itens do período aqui. `end` exclusivo. */
+  /** O host busca os itens do período aqui: uma vez ao montar (período inicial) e a cada navegação. `end` exclusivo. */
   readonly onRangeChange?: (range: TimelineRange, view: TimelineView) => void
 }
 
@@ -55,7 +56,11 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
   const weekStartsOn = props.weekStartsOn ?? 1
   const today = todayIsoDate(now(), props.timeZone)
   const [view, setView] = useState<TimelineView>(props.defaultView ?? 'month')
-  const [anchor, setAnchor] = useState<string>(props.defaultAnchor ?? today)
+  const [anchor, setAnchor] = useState<string>(() =>
+    props.defaultAnchor !== undefined && isValidIsoDate(props.defaultAnchor) ? props.defaultAnchor : today,
+  )
+  const isMobile = useIsMobileLayout()
+  const hasReportedInitialRange = useRef(false)
 
   const markers = props.dayMarkers ?? NO_MARKERS
   const { range, days, markersByDate, sections, dayList } = useTimelineLayout({
@@ -75,6 +80,13 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
     }),
     [locale, props.messages, statuses, now],
   )
+
+  const { onRangeChange } = props
+  useEffect(() => {
+    if (hasReportedInitialRange.current) return
+    hasReportedInitialRange.current = true
+    onRangeChange?.(range, view)
+  }, [onRangeChange, range, view])
 
   function moveTo(nextView: TimelineView, nextAnchor: string): void {
     setView(nextView)
@@ -102,8 +114,10 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
         {resources.length === 0 ? (
           <p className="rtl-empty">{contextValue.messages.noResources}</p>
         ) : (
-          <>
-            <div className="rtl-desktop">
+          <div className={isMobile ? 'rtl-mobile' : 'rtl-desktop'}>
+            {isMobile ? (
+              <DayList sections={dayList} today={today} onItemClick={props.onItemClick} />
+            ) : (
               <TimelineGrid
                 view={view}
                 days={days}
@@ -113,11 +127,8 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
                 onCellClick={props.onCellClick}
                 onItemClick={props.onItemClick}
               />
-            </div>
-            <div className="rtl-mobile">
-              <DayList sections={dayList} today={today} onItemClick={props.onItemClick} />
-            </div>
-          </>
+            )}
+          </div>
         )}
       </div>
     </TimelineContext.Provider>

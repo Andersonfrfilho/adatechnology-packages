@@ -20,6 +20,8 @@
   --rtl-resource-width: var(--rtl-resource-width-base, 9rem);
   --rtl-lane-height: var(--rtl-lane-height-base, 1.75rem);
   --rtl-day-min: 2.75rem;
+  --rtl-status-color: var(--rtl-color-muted);
+  --rtl-marker-color: var(--rtl-color-muted);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -208,6 +210,10 @@
   white-space: nowrap;
 }
 
+.rtl-resource-cell:hover {
+  z-index: 6;
+}
+
 .rtl-corner {
   z-index: 5;
   background: var(--rtl-color-surface-alt);
@@ -283,6 +289,12 @@ button.rtl-cell {
   padding: 2px 2px;
 }
 
+/* Acima do cabeçalho (5) e da coluna de recursos (3), para a dica não ficar por baixo deles. */
+.rtl-bar-slot:hover,
+.rtl-bar-slot:focus-within {
+  z-index: 6;
+}
+
 .rtl-bar {
   display: flex;
   flex: 1;
@@ -342,6 +354,18 @@ button.rtl-cell {
   display: inline-flex;
 }
 
+.rtl-resource-label {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rtl-resource-label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rtl-bar-slot.rtl-tooltip {
   display: flex;
 }
@@ -370,10 +394,6 @@ button.rtl-cell {
 }
 
 /* Lista por dia (celular) */
-.rtl-mobile {
-  display: none;
-}
-
 .rtl-list {
   display: flex;
   flex-direction: column;
@@ -466,14 +486,6 @@ button.rtl-cell {
 }
 
 @media (max-width: 639px) {
-  .rtl-desktop {
-    display: none;
-  }
-
-  .rtl-mobile {
-    display: block;
-  }
-
   .rtl-title {
     flex-basis: 100%;
     order: -1;

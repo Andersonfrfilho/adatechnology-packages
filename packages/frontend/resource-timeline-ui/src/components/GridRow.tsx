@@ -9,6 +9,7 @@ import type { TimelineRow } from '../lib/layout'
 import { useTimelineContext, useTimelineText } from '../providers/TimelineContext'
 import type { TimelineDayMarker, TimelineItem } from '../types/timeline.types'
 import { ItemBar } from './ItemBar'
+import { Tooltip } from './Tooltip'
 
 export type GridRowProps = {
   readonly row: TimelineRow
@@ -38,7 +39,14 @@ export function GridRow({
   return (
     <div className="rtl-row" role="group" aria-label={row.resource.label}>
       <div className="rtl-resource-cell" style={{ gridRow: laneSpan }}>
-        {row.resource.label}
+        <Tooltip
+          text={row.resource.label}
+          labelText={row.resource.label}
+          isOnlyWhenTruncated
+          wrapperClassName="rtl-resource-label"
+        >
+          <span>{row.resource.label}</span>
+        </Tooltip>
       </div>
       {days.map((date, columnIndex) => {
         const firstMarker = markersByDate.get(date)?.[0]

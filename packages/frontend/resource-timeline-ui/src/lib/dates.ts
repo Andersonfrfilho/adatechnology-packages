@@ -5,6 +5,7 @@
  */
 
 import type { TimelineRange, TimelineView } from '../types/timeline.types'
+import { getDateTimeFormat } from './dateTimeFormat'
 
 const MS_PER_DAY = 86_400_000
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -17,6 +18,15 @@ export function toDayNumber(isoDate: string): number {
   const dayNumber = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / MS_PER_DAY
   if (fromDayNumber(dayNumber) !== isoDate) throw new RangeError(`Date does not exist: ${isoDate}`)
   return dayNumber
+}
+
+export function isValidIsoDate(value: string): boolean {
+  try {
+    toDayNumber(value)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function fromDayNumber(dayNumber: number): string {
@@ -67,5 +77,12 @@ export function listDays(range: TimelineRange): string[] {
 
 /** Data de hoje (`YYYY-MM-DD`) no fuso IANA dado; sem fuso, o do navegador. */
 export function todayIsoDate(now: Date, timeZone?: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  const parts = getDateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const part = (type: string): string => parts.find((entry) => entry.type === type)?.value ?? ''
+  return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`
 }

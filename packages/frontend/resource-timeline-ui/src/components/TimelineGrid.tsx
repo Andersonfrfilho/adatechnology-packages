@@ -35,7 +35,8 @@ export function TimelineGrid({
   onItemClick,
 }: TimelineGridProps) {
   const text = useTimelineText()
-  const { activeCell, handleFocus, handleKeyDown } = useCellNavigation()
+  const rowCount = sections.reduce((total, section) => total + section.rows.length, 0)
+  const { activeCell, handleFocus, handleKeyDown } = useCellNavigation(rowCount, days.length)
   let rowIndex = 0
 
   return (
@@ -48,7 +49,7 @@ export function TimelineGrid({
       >
         <GridHeader days={days} markersByDate={markersByDate} today={today} />
         {sections.map((section) => (
-          <div key={section.group ?? ''} className="rtl-section">
+          <div key={section.group === undefined ? 'ungrouped' : `group:${section.group}`} className="rtl-section">
             {section.group ? <div className="rtl-group-title">{section.group}</div> : null}
             {section.rows.map((row) => (
               <GridRow

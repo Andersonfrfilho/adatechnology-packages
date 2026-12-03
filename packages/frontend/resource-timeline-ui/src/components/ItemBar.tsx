@@ -37,6 +37,7 @@ export function ItemBar({ bar, onItemClick }: ItemBarProps) {
   return (
     <Tooltip
       text={item.tooltip ?? summary}
+      labelText={summary}
       wrapperClassName="rtl-bar-slot"
       wrapperStyle={{
         gridColumn: `${bar.startIndex + FIRST_DAY_COLUMN} / ${bar.endIndex + FIRST_DAY_COLUMN}`,

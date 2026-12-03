@@ -3,12 +3,13 @@
  */
 
 import { toDayNumber } from './dates'
+import { getDateTimeFormat } from './dateTimeFormat'
 
 const MS_PER_DAY = 86_400_000
 
 function formatDay(isoDate: string, locale: string, options: Intl.DateTimeFormatOptions): string {
   const date = new Date(toDayNumber(isoDate) * MS_PER_DAY)
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(date)
+  return getDateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(date)
 }
 
 export const formatLongDate = (isoDate: string, locale: string): string =>

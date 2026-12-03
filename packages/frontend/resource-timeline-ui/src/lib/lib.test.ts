@@ -14,6 +14,7 @@ import {
   listDays,
   shiftAnchor,
   startOfWeek,
+  isValidIsoDate,
   todayIsoDate,
   toDayNumber,
   weekdayOf,
@@ -76,6 +77,12 @@ describe('dates', () => {
     const instant = new Date('2026-12-02T01:30:00Z')
     expect(todayIsoDate(instant, 'UTC')).toBe('2026-12-02')
     expect(todayIsoDate(instant, 'America/Sao_Paulo')).toBe('2026-12-01')
+  })
+
+  it('validates date-only strings', () => {
+    expect(isValidIsoDate('2026-12-02')).toBe(true)
+    expect(isValidIsoDate('2026-02-30')).toBe(false)
+    expect(isValidIsoDate('garbage')).toBe(false)
   })
 })
 
@@ -246,8 +253,39 @@ describe('countdown and titles', () => {
     expect(remainingUntil('2026-12-01T10:00:00Z', now).isExpired).toBe(true)
   })
 
+  it('treats an unparseable expiry as expired instead of producing NaN', () => {
+    const remaining = remainingUntil('not-a-date', new Date('2026-12-02T10:00:00Z'))
+    expect(remaining).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0, isExpired: true })
+  })
+
   it('titles the period in the locale', () => {
     expect(formatPeriodTitle('month', '2026-12-01', '2027-01-01', 'en')).toBe('December 2026')
     expect(formatPeriodTitle('week', '2026-11-30', '2026-12-07', 'en')).toContain('Dec 6, 2026')
+  })
+})
+
+describe('invalid item dates', () => {
+  const range = { start: '2026-12-01', end: '2027-01-01' }
+  const broken: TimelineItem = {
+    id: 'bad',
+    resourceId: 'a',
+    start: '2026-13-40',
+    end: '2026-12-05',
+    status: 'confirmed',
+    label: 'Quebrado',
+  }
+  const good: TimelineItem = { ...broken, id: 'good', start: '2026-12-02', label: 'Bom' }
+
+  it('skips items with invalid dates in the grid and in the day list instead of throwing', () => {
+    expect(clipItem(broken, range)).toBeUndefined()
+    const rows = buildRows([{ id: 'a', label: 'A' }], [broken, good], range)
+    expect(rows[0]?.bars.map((bar) => bar.item.id)).toEqual(['good'])
+    const list = buildDayList({
+      days: ['2026-12-02'],
+      resources: [{ id: 'a', label: 'A' }],
+      items: [broken, good],
+      markers: [],
+    })
+    expect(list[0]?.entries.map((entry) => entry.item.id)).toEqual(['good'])
   })
 })
