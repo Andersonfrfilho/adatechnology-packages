@@ -159,6 +159,7 @@ export const chargeRefunds = paymentSchema.table(
     approvedBy: varchar('approved_by', { length: 200 }),
     providerRefundId: varchar('provider_refund_id', { length: 200 }),
     lastError: varchar('last_error', { length: 500 }),
+    lastErrorCode: varchar('last_error_code', { length: 60 }),
     idempotencyKey: varchar('idempotency_key', { length: 200 }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

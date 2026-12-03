@@ -1133,6 +1133,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
 - **Para quê:** Contratos de pagamentos e assinaturas: tipos, máquina de estados da assinatura, porta do provedor e erros.
 - **O que você ganha:**
   - Porta de provedor de pagamento, cobranças e eventos normalizados
+  - DTOs HTTP das cobranças (`ChargeDto`, `RefundDto`, `ChargeWithRefundsDto`, datas ISO, sem campos internos) e constantes `CHARGE_RECORD_KIND`, `CHARGE_RECORD_STATUS`, `REFUND_RECORD_STATUS`
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
 - **Compatibilidade:** Isomórfico.
@@ -1146,7 +1147,7 @@ Necessidade → pacote: "saldo vence 7 dias úteis antes da entrada", "preço de
   - `createPaymentModule` com planos e ofertas; `createPaymentRoutes`
   - Webhook idempotente e entitlements
   - Provedores plugáveis (README mostra Hotmart; `mercadopago-payment-provider` segue o mesmo contrato)
-  - **Cobranças avulsas** (`createChargeModule`): criação idempotente e serializada por chave, registro de balcão, caução, estorno proposta → aprovada → enviada (com `outcome_unknown` e reconciliação), webhook idempotente processado na `job-queue-module`, status que só avança e ganchos `onChargeApproved/Failed/Refunded/Authorized`; credencial por empresa via `resolveProvider`
+  - **Cobranças avulsas** (`createChargeModule`): criação idempotente e serializada por chave, registro de balcão, caução, estorno proposta → aprovada → enviada (com `outcome_unknown` e reconciliação), webhook idempotente processado na `job-queue-module`, status que só avança e ganchos `onChargeApproved/Failed/Refunded/Authorized`; credencial por empresa via `resolveProvider`; rotas de leitura entregam DTO (`toChargeDto`/`toRefundDto`), sem `tenantKey`, chaves de idempotência nem ids do provedor
 - **Entradas:** `createPaymentModule` em `src/PaymentModule.ts`; `createChargeModule` em `src/charges/ChargeModule.ts`; `createChargeRoutes`; `runPaymentMigrations`; `./schema`, `./testing`
 - **Precisa de:** PostgreSQL (Drizzle); provedor de pagamento injetado (cobrança avulsa: `ChargeProviderPort`, ex.: `asaas-payment-provider`); opcional `job-queue-module` para o webhook. Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <2`; schema `payment`.

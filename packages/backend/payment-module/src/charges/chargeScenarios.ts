@@ -537,6 +537,7 @@ export function registerChargeScenarios(setup: ScenarioSetup): void {
     const unknown = await useCases.sendRefund({ refundId: proposal.id })
     expect(unknown.refund.status).toBe(REFUND_RECORD_STATUS.OUTCOME_UNKNOWN)
     expect(unknown.refund.lastError).toBeTruthy()
+    expect(unknown.refund.lastErrorCode).toBe(PAYMENT_ERROR_CODE.OUTCOME_UNKNOWN)
     await expect(useCases.sendRefund({ refundId: proposal.id })).rejects.toBeInstanceOf(RefundInvalidError)
     expect(context.provider.calls.refundCharge).toHaveLength(1)
     context.provider.refundBehavior = 'approved'

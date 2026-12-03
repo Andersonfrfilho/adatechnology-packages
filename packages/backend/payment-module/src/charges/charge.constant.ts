@@ -2,27 +2,19 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-export const CHARGE_KIND_DESK = 'desk'
+import { CHARGE_RECORD_KIND, REFUND_RECORD_STATUS } from '@adatechnology/payment-contracts'
+import type { RefundRecordStatus } from '@adatechnology/payment-contracts'
+
+export {
+  MANUAL_CHARGE_METHOD,
+  MANUAL_CHARGE_METHOD_VALUES,
+  REFUND_RECORD_STATUS,
+  REFUND_RECORD_STATUS_VALUES,
+} from '@adatechnology/payment-contracts'
+export type { ChargeRecordKind, ManualChargeMethod, RefundRecordStatus } from '@adatechnology/payment-contracts'
+
+export const CHARGE_KIND_DESK = CHARGE_RECORD_KIND.DESK
 export const CHARGE_PROVIDER_MANUAL = 'manual'
-
-/** Formas de receber no balcão: só registro, sem provedor. Pix, cartão e boleto à mão não existem. */
-export const MANUAL_CHARGE_METHOD = {
-  DEBIT: 'debit',
-  CASH: 'cash',
-  TRANSFER: 'transfer',
-} as const
-export type ManualChargeMethod = (typeof MANUAL_CHARGE_METHOD)[keyof typeof MANUAL_CHARGE_METHOD]
-export const MANUAL_CHARGE_METHOD_VALUES = Object.values(MANUAL_CHARGE_METHOD) as ManualChargeMethod[]
-
-export const REFUND_RECORD_STATUS = {
-  PROPOSED: 'proposed',
-  APPROVED: 'approved',
-  SENT: 'sent',
-  FAILED: 'failed',
-  /** O provedor pode ter devolvido. Nunca reenvia sozinho: a equipe reconcilia. */
-  OUTCOME_UNKNOWN: 'outcome_unknown',
-} as const
-export type RefundRecordStatus = (typeof REFUND_RECORD_STATUS)[keyof typeof REFUND_RECORD_STATUS]
 
 /** Estados que ainda ocupam valor do pagamento: contam contra o teto do estorno. */
 export const REFUND_STATUS_HOLDING_AMOUNT: readonly RefundRecordStatus[] = [

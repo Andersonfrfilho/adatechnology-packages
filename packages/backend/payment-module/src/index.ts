@@ -53,3 +53,4 @@ export type { IngestWebhookInput, IngestWebhookResult, ProcessWebhookOutcome, Re
 export { canAdvanceChargeStatus } from './charges/chargeStatus'
 export { createChargeRoutes } from './http/chargeRoutes'
 export type { CreateChargeRoutesParams } from './http/chargeRoutes'
+export { toChargeDto, toChargeWithRefundsDto, toRefundDto } from './http/chargeDto'

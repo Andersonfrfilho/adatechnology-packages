@@ -12,6 +12,7 @@ import { ROUTE_SCOPE } from '@adatechnology/module-http'
 import type { ModuleRoute, ModuleRouteTable, RequestContext } from '@adatechnology/module-http'
 
 import type { ChargeModule } from '../charges/ChargeModule'
+import { toChargeDto, toChargeWithRefundsDto } from './chargeDto'
 import { PAYMENT_SCOPE, PAYMENT_WEBHOOK_MAX_BYTES } from './routes'
 
 export type CreateChargeRoutesParams = {
@@ -71,12 +72,11 @@ export function createChargeRoutes(params: CreateChargeRoutesParams): ModuleRout
       async handler(context) {
         const query = context.query as unknown as z.infer<typeof listQuerySchema>
         const tenantKey = params.tenantKeyOf?.(context)
-        return json({
-          data: await module.useCases.listByReference({
-            reference: query.reference,
-            ...(tenantKey ? { tenantKey } : {}),
-          }),
+        const charges = await module.useCases.listByReference({
+          reference: query.reference,
+          ...(tenantKey ? { tenantKey } : {}),
         })
+        return json({ data: charges.map(toChargeDto) })
       },
     },
     {
@@ -92,7 +92,8 @@ export function createChargeRoutes(params: CreateChargeRoutesParams): ModuleRout
         const tenantKey = params.tenantKeyOf?.(context)
         const scope = tenantKey ? { tenantKey } : {}
         const charge = await module.useCases.getCharge({ id, ...scope })
-        return json({ data: { ...charge, refunds: await module.useCases.listRefunds({ chargeId: id, ...scope }) } })
+        const refunds = await module.useCases.listRefunds({ chargeId: id, ...scope })
+        return json({ data: toChargeWithRefundsDto(charge, refunds) })
       },
     },
   ]

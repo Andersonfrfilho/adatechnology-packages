@@ -322,6 +322,7 @@ export class DrizzleChargeStore implements ChargeStore {
         ...(params.approvedBy !== undefined ? { approvedBy: params.approvedBy } : {}),
         ...(params.providerRefundId !== undefined ? { providerRefundId: params.providerRefundId } : {}),
         ...(params.lastError !== undefined ? { lastError: params.lastError } : {}),
+        ...(params.lastErrorCode !== undefined ? { lastErrorCode: params.lastErrorCode } : {}),
         updatedAt: params.at,
       })
       .where(and(eq(chargeRefunds.id, params.id), inArray(chargeRefunds.status, [...params.from])))
@@ -364,6 +365,7 @@ export class DrizzleChargeStore implements ChargeStore {
           status: REFUND_RECORD_STATUS.SENT,
           providerRefundId: params.providerRefundId,
           lastError: null,
+          lastErrorCode: null,
           updatedAt: params.at,
         })
         .where(eq(chargeRefunds.id, refund.id))

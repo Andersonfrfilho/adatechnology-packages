@@ -136,6 +136,7 @@ export function createInMemoryChargeStore(): ChargeStore & {
         approvedBy: null,
         providerRefundId: null,
         lastError: null,
+        lastErrorCode: null,
         createdAt: now,
         updatedAt: now,
       }
@@ -165,6 +166,7 @@ export function createInMemoryChargeStore(): ChargeStore & {
         ...(params.approvedBy !== undefined ? { approvedBy: params.approvedBy } : {}),
         ...(params.providerRefundId !== undefined ? { providerRefundId: params.providerRefundId } : {}),
         ...(params.lastError !== undefined ? { lastError: params.lastError } : {}),
+        ...(params.lastErrorCode !== undefined ? { lastErrorCode: params.lastErrorCode } : {}),
         updatedAt: params.at,
       }
       refunds.set(saved.id, saved)
@@ -191,6 +193,7 @@ export function createInMemoryChargeStore(): ChargeStore & {
         status: REFUND_RECORD_STATUS.SENT,
         providerRefundId: params.providerRefundId,
         lastError: null,
+        lastErrorCode: null,
         updatedAt: params.at,
       }
       charges.set(savedCharge.id, savedCharge)
