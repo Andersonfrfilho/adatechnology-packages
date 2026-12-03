@@ -6,6 +6,7 @@ import type { PostCounts, PostOriginFilter, PostSortField, TagCount } from '@ada
 import { useEffect, useState } from 'react'
 
 import { DEFAULT_LIST_STATE, parseListUrlState, serializeListUrlState, type ListUrlState } from '../lib/listUrlState'
+import { resolveListOrigins } from '../lib/listOrigin'
 import { hasCommunityModeration } from '../lib/moderation'
 import { useContentAdminApi } from '../providers/ContentProvider'
 import { useAsyncResource } from './useAsyncResource'
@@ -58,15 +59,15 @@ export function usePostList(params: {
 
   const tabFilter = !tab ? {} : tab === POST_LIST_TAB.TEMPLATES ? { isTemplate: true } : { status: tab }
   const isPendingTab = tab === POST_LIST_TAB.PENDING_REVIEW
-  const effectiveOrigin: PostOriginFilter = isPendingTab ? 'community' : (state.origin ?? 'all')
-  const key = JSON.stringify({ state, tab, pageSize, reload, origin: hasModeration ? effectiveOrigin : undefined })
+  const origins = resolveListOrigins({ selected: state.origin, isPendingTab, hasModeration })
+  const key = JSON.stringify({ state, tab, pageSize, reload, origin: origins.forList })
   const posts = useAsyncResource(
     () =>
       api.listPosts({
         ...tabFilter,
         ...(state.search ? { search: state.search } : {}),
         ...(state.tags.length > 0 ? { tag: state.tags.join(',') } : {}),
-        ...(hasModeration ? { origin: effectiveOrigin } : {}),
+        ...(origins.forList ? { origin: origins.forList } : {}),
         sort: state.sort,
         order: state.order,
         page: state.page,
@@ -75,8 +76,11 @@ export function usePostList(params: {
     key,
   )
   const counts = useAsyncResource<PostCounts | undefined>(
-    () => (api.countPosts ? api.countPosts() : Promise.resolve(undefined)),
-    `counts-${reload}`,
+    () =>
+      api.countPosts
+        ? api.countPosts(origins.forCounts ? { origin: origins.forCounts } : {})
+        : Promise.resolve(undefined),
+    `counts-${reload}-${origins.forCounts ?? ''}`,
   )
   const tags = useAsyncResource<readonly TagCount[]>(
     () => (api.listTags ? api.listTags() : Promise.resolve([])),
@@ -113,7 +117,8 @@ export function usePostList(params: {
     tab,
     pageSize,
     hasModeration,
-    origin: effectiveOrigin,
+    origin: origins.displayed,
+    isPendingTab,
     setOrigin: (next: PostOriginFilter) => change({ origin: next }),
     selectedIds,
     setSelectedIds,

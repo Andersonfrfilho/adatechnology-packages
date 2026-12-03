@@ -38,6 +38,9 @@ import type {
 } from '@adatechnology/content-contracts'
 import type { ReactNode } from 'react'
 
+/** Origem das contagens; ausente: `staff`, como a API sempre respondeu. */
+export type CountPostsParams = { readonly origin?: PostOriginFilter }
+
 export type ListPostsParams = {
   readonly page?: number
   readonly pageSize?: number
@@ -78,7 +81,8 @@ export type ContentAdminApi = {
   unpublishPost(id: string): Promise<Post>
   archivePost(id: string): Promise<void>
   /** Ausente: a lista não tem abas por situação nem contagens (filtro de status em lista suspensa). */
-  countPosts?(): Promise<PostCounts>
+  /** `origin` acompanha a origem escolhida na lista, para o número da aba bater com as linhas. */
+  countPosts?(params?: CountPostsParams): Promise<PostCounts>
   /** Ausente: sem "Salvar como modelo" e sem a aba Modelos. */
   saveAsTemplate?(id: string, input?: SaveAsTemplateInput): Promise<Post>
   createFromTemplate?(id: string, input?: CreateFromTemplateInput): Promise<Post>

@@ -171,7 +171,7 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
       return paginate(matched, query.page, query.pageSize)
     },
 
-    async countByStatus({ companyId, now }) {
+    async countByStatus({ companyId, now, origin = POST_ORIGIN.STAFF }) {
       const counts = { published: 0, scheduled: 0, draft: 0, archived: 0, templates: 0, pendingReview: 0, rejected: 0 }
       for (const row of rows) {
         if (row.companyId !== companyId) continue
@@ -179,7 +179,7 @@ export function createInMemoryPostStore(seed: PostRow[] = []): PostStorePort & {
           row.status === POST_STATUS.PENDING_REVIEW || row.pendingRevision?.state === COMMUNITY_REVISION_STATE.PENDING
         if (row.status !== POST_STATUS.ARCHIVED && isAwaiting) counts.pendingReview += 1
         if (row.status === POST_STATUS.REJECTED) counts.rejected += 1
-        if (row.origin !== POST_ORIGIN.STAFF) continue
+        if (origin !== 'all' && row.origin !== origin) continue
         if (row.isTemplate) {
           if (row.status !== POST_STATUS.ARCHIVED) counts.templates += 1
           continue

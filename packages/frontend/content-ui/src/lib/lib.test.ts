@@ -20,6 +20,7 @@ import {
   validateDraft,
 } from './postDraft'
 import { buildPostMeta } from './seo'
+import { resolveListOrigins } from './listOrigin'
 import { buildShareLinks } from './share'
 
 const post: Post = {
@@ -213,5 +214,32 @@ describe('locales', () => {
   it('interpola e mantém chave ausente visível', () => {
     expect(interpolate('{minutes} min', { minutes: 3 })).toBe('3 min')
     expect(interpolate('{x} e {y}', { x: 1 })).toBe('1 e {y}')
+  })
+})
+
+describe('origem da lista e das contagens', () => {
+  it('contagem usa a origem escolhida; sem moderação nada é enviado', () => {
+    expect(resolveListOrigins({ selected: 'all', isPendingTab: false, hasModeration: true })).toEqual({
+      displayed: 'all',
+      forList: 'all',
+      forCounts: 'all',
+    })
+    expect(resolveListOrigins({ selected: 'community', isPendingTab: false, hasModeration: true }).forCounts).toBe(
+      'community',
+    )
+    expect(resolveListOrigins({ selected: 'staff', isPendingTab: false, hasModeration: false })).toEqual({
+      displayed: 'staff',
+      forList: undefined,
+      forCounts: undefined,
+    })
+  })
+
+  it('a aba "Aguardando" lista a comunidade mas mantém a origem escolhida pelo usuário', () => {
+    expect(resolveListOrigins({ selected: 'staff', isPendingTab: true, hasModeration: true })).toEqual({
+      displayed: 'staff',
+      forList: 'community',
+      forCounts: 'staff',
+    })
+    expect(resolveListOrigins({ selected: undefined, isPendingTab: true, hasModeration: true }).displayed).toBe('all')
   })
 })

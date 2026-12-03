@@ -7,6 +7,7 @@ import {
   createPostSchema,
   createRecurrenceSchema,
   DEFAULT_ADMIN_SCOPES,
+  countPostsQuerySchema,
   listPostsQuerySchema,
   publishPostSchema,
   republishPostSchema,
@@ -16,6 +17,7 @@ import {
   type CreateFromTemplateInput,
   type CreatePostInput,
   type CreateRecurrenceInput,
+  type CountPostsQuery,
   type ListPostsQuery,
   type PublishPostInput,
   type RepublishPostInput,
@@ -134,10 +136,18 @@ export function buildAdminRoutes(module: ContentModule): ModuleRoute[] {
       ...admin,
       method: 'GET',
       path: '/posts/counts',
+      querySchema: countPostsQuerySchema,
       operationId: 'countPosts',
-      summary: 'Contagem de posts por aba: publicados, agendados, rascunhos, arquivados e modelos',
+      summary:
+        'Contagem de posts por aba: publicados, agendados, rascunhos, arquivados e modelos (origin: staff, community ou all)',
       async handler(context) {
-        return json(200, await useCases.countPosts.execute({ companyId: requireCompany(context) }))
+        return json(
+          200,
+          await useCases.countPosts.execute({
+            companyId: requireCompany(context),
+            ...(context.query as unknown as CountPostsQuery),
+          }),
+        )
       },
     },
     ...recurrenceRoutes(module),

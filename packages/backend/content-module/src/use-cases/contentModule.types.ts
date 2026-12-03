@@ -96,7 +96,11 @@ export interface PostStorePort {
   }): Promise<PostRow | undefined>
   listForAdmin(query: PostAdminListQuery): Promise<PostPage>
   listPublic(query: PostPublicListQuery): Promise<PostPage>
-  countByStatus(params: { readonly companyId: string; readonly now: Date }): Promise<PostCounts>
+  countByStatus(params: {
+    readonly companyId: string
+    readonly now: Date
+    readonly origin?: PostOriginFilter
+  }): Promise<PostCounts>
   /**
    * Marca como publicado (sem tocar `updated_at`) até `limit` posts agendados vencidos, de qualquer
    * empresa, e devolve só o que ESTA chamada marcou. Atômico e seguro com execuções concorrentes

@@ -15,6 +15,7 @@ export type {
   CommunityContentProvider,
   CommunityLimits,
   ContentAdminApi,
+  CountPostsParams,
   ContentPublicApi,
   DateTimeInputProps,
   ListPostsParams,
@@ -112,6 +113,8 @@ export { getModerationActions, hasCommunityModeration, isNoteValid, NOTE_MAX_LEN
 export type { ModerationActions } from './lib/moderation'
 export { appendShareUtm, buildShareLinks, SHARE_ACTION, SHARE_NETWORK, SHARE_NETWORKS } from './lib/share'
 export type { BuildShareLinksParams, ShareAction, ShareNetwork, ShareLink } from './lib/share'
+export { resolveListOrigins } from './lib/listOrigin'
+export type { ListOriginParams, ListOrigins } from './lib/listOrigin'
 export { buildPostMeta } from './lib/seo'
 export type { PostMeta } from './lib/seo'
 export { formatPostDate, toDateTimeLocalValue, fromDateTimeLocalValue } from './lib/format'

@@ -177,6 +177,30 @@ describe('contagem do painel', () => {
   })
 })
 
+describe('contagem do painel por origem', () => {
+  it('staff (padrão) e community separam; all soma as duas e bate com a lista', async () => {
+    const { module, store } = buildTestModule()
+    await store.create(communityRow({ origin: POST_ORIGIN.STAFF, status: POST_STATUS.PUBLISHED, publishedAt: PAST }))
+    await store.create(
+      communityRow({ origin: POST_ORIGIN.COMMUNITY, status: POST_STATUS.PUBLISHED, publishedAt: PAST }),
+    )
+    await store.create(
+      communityRow({ origin: POST_ORIGIN.COMMUNITY, status: POST_STATUS.PUBLISHED, publishedAt: PAST }),
+    )
+    await store.create(communityRow({ origin: POST_ORIGIN.COMMUNITY, status: POST_STATUS.PENDING_REVIEW }))
+
+    const count = async (origin?: 'staff' | 'community' | 'all') =>
+      (await module.useCases.countPosts.execute({ companyId: COMPANY, ...(origin ? { origin } : {}) })).published
+    expect(await count()).toBe(1)
+    expect(await count('staff')).toBe(1)
+    expect(await count('community')).toBe(2)
+    expect(await count('all')).toBe(3)
+    const listed = await module.useCases.listPosts.execute({ companyId: COMPANY, status: 'published', origin: 'all' })
+    expect(listed.pagination.total).toBe(3)
+    expect((await module.useCases.countPosts.execute({ companyId: COMPANY, origin: 'staff' })).pendingReview).toBe(1)
+  })
+})
+
 describe('porta de autor da comunidade é opcional', () => {
   const operationIds = (withPort: boolean) => {
     const { module } = buildTestModule({

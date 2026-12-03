@@ -158,7 +158,9 @@ export function PostList({
         onClear={list.clearFilters}
         onCreate={onCreate}
         extraFilters={
-          list.hasModeration ? <PostOriginFilter value={list.origin} onChange={list.setOrigin} /> : undefined
+          list.hasModeration && !list.isPendingTab ? (
+            <PostOriginFilter value={list.origin} onChange={list.setOrigin} />
+          ) : undefined
         }
       />
 

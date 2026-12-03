@@ -50,8 +50,8 @@ const adminApi: ContentAdminApi = {
 
 ### Abas, modelos, republicar e publicação automática
 
-Tudo opt-in pela API injetada (sem o método, a peça não aparece): `countPosts` liga as abas
-**Publicados / Agendados / Rascunhos / Modelos** com contagem; `saveAsTemplate` e `createFromTemplate`
+Tudo opt-in pela API injetada (sem o método, a peça não aparece): `countPosts({ origin? })` liga as abas
+**Publicados / Agendados / Rascunhos / Modelos** com contagem (o painel repassa a origem escolhida no filtro, então o número bate com a lista); `saveAsTemplate` e `createFromTemplate`
 ligam "Salvar como modelo" e "Novo a partir do modelo"; `republishPost` liga "Republicar" (nova data, mesmo
 link); `listRecurrences`/`createRecurrence`/`updateRecurrence`/`removeRecurrence` ligam o painel de
 publicação automática na aba Modelos. Estado é sempre ícone + palavra + cor, e a dica usa o `Tooltip` do
