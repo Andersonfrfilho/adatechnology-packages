@@ -98,7 +98,7 @@ function byText(container: ParentNode, text: string): HTMLButtonElement {
 describe('grid', () => {
   it('renders the month with groups, resource rows, day headers and bars as named buttons', () => {
     const { container, unmount } = mountTimeline()
-    expect(container.querySelector('.rtl-title')?.textContent).toBe('dezembro de 2026')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Dezembro de 2026')
     expect(container.querySelectorAll('.rtl-desktop .rtl-day-head')).toHaveLength(31)
     expect(Array.from(container.querySelectorAll('.rtl-group-title')).map((node) => node.textContent)).toEqual([
       'Bloco 1',
@@ -191,6 +191,44 @@ describe('interaction', () => {
     unmount()
   })
 
+  it('Home and End jump to the first and last day of the row', () => {
+    const { container, unmount } = mountTimeline({ onCellClick: () => undefined })
+    const cell = container.querySelector<HTMLElement>('[data-cell="1:5"]')!
+    act(() => cell.focus())
+    pressKey(cell, 'End')
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:30')
+    pressKey(document.activeElement!, 'Home')
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:0')
+    expect(container.querySelectorAll('button.rtl-cell[tabindex="0"]')).toHaveLength(1)
+    unmount()
+  })
+
+  it('PageDown and PageUp change the period, report the range and keep focus on the same resource and day', () => {
+    const ranges: string[] = []
+    const { container, unmount } = mountTimeline({
+      onCellClick: () => undefined,
+      onRangeChange: (range) => ranges.push(range.start),
+    })
+    const cell = container.querySelector<HTMLElement>('[data-cell="1:30"]')!
+    act(() => cell.focus())
+    pressKey(cell, 'PageDown')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Janeiro de 2027')
+    expect(ranges.at(-1)).toBe('2027-01-01')
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:30')
+    pressKey(document.activeElement!, 'PageUp')
+    pressKey(document.activeElement!, 'PageUp')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Novembro de 2026')
+    expect(document.activeElement?.getAttribute('data-cell')).toBe('1:29')
+    unmount()
+  })
+
+  it('ignores Home, End and PageDown outside the creation cells', () => {
+    const { container, unmount } = mountTimeline()
+    pressKey(container.querySelector('.rtl-scroll')!, 'PageDown')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Dezembro de 2026')
+    unmount()
+  })
+
   it('opens the tooltip on focus, closes on blur and Escape, and prefers the custom tooltip text', () => {
     const { container, unmount } = mountTimeline()
     const bars = container.querySelectorAll<HTMLButtonElement>('.rtl-desktop .rtl-bar')
@@ -217,14 +255,14 @@ describe('navigation', () => {
       onRangeChange: (range, view) => ranges.push(`${view}:${range.start}:${range.end}`),
     })
     click(container.querySelector('[aria-label="Próximo período"]')!)
-    expect(container.querySelector('.rtl-title')?.textContent).toBe('janeiro de 2027')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Janeiro de 2027')
     expect(container.querySelectorAll('.rtl-desktop .rtl-day-head')).toHaveLength(31)
     click(container.querySelector('[aria-label="Período anterior"]')!)
     click(container.querySelector('[aria-label="Período anterior"]')!)
-    expect(container.querySelector('.rtl-title')?.textContent).toBe('novembro de 2026')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Novembro de 2026')
     expect(container.querySelectorAll('.rtl-desktop .rtl-day-head')).toHaveLength(30)
     click(byText(container, 'Hoje'))
-    expect(container.querySelector('.rtl-title')?.textContent).toBe('dezembro de 2026')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Dezembro de 2026')
     expect(ranges).toEqual([
       'month:2026-12-01:2027-01-01',
       'month:2027-01-01:2027-02-01',
@@ -414,7 +452,7 @@ describe('review fixes', () => {
 
   it('falls back to today when defaultAnchor is invalid', () => {
     const { container, unmount } = mountTimeline({ defaultAnchor: '2026-99-99' })
-    expect(container.querySelector('.rtl-title')?.textContent).toBe('dezembro de 2026')
+    expect(container.querySelector('.rtl-title')?.textContent).toBe('Dezembro de 2026')
     unmount()
   })
 
@@ -465,5 +503,26 @@ describe('stylesheet contract', () => {
 
   it('raises the hovered or focused bar slot above the sticky header and resource column', () => {
     expect(css).toMatch(/\.rtl-bar-slot:hover,\s*\.rtl-bar-slot:focus-within \{\s*z-index: 6;/)
+  })
+
+  it('does not title-case text in CSS: capitalization happens in the formatter', () => {
+    expect(css).not.toMatch(/text-transform:\s*capitalize/)
+  })
+
+  it('keeps the Month/Week segments apart and toolbar targets at 44px on touch and small screens', () => {
+    expect(css).toMatch(/\.rtl-segmented \{[^}]*gap: 0\.25rem/)
+    expect(css).not.toMatch(/margin-left: -1px/)
+    expect(css).toMatch(
+      /@media \(pointer: coarse\), \(max-width: 639px\) \{\s*\.rtl-button,\s*\.rtl-segment \{\s*min-height: 2\.75rem;[\s\S]*?\.rtl-button--icon \{\s*width: 2\.75rem;/,
+    )
+  })
+
+  it('gives day markers a focus and hit area of 24px (44px on touch) without resizing the dot', () => {
+    expect(css).toMatch(/\.rtl-tooltip\.rtl-marker-target \{[^}]*min-width: 1\.5rem;[^}]*min-height: 1\.5rem;/)
+    expect(css).toMatch(/@media \(pointer: coarse\) \{[\s\S]*?\.rtl-marker-target \{[^}]*min-height: 2\.75rem;/)
+    expect(css).toMatch(/\.rtl-marker-dot \{\s*display: block;\s*width: 0\.5rem;\s*height: 0\.5rem;/)
+    const { container, unmount } = mountTimeline()
+    expect(container.querySelector('.rtl-day-head .rtl-tooltip')?.className).toContain('rtl-marker-target')
+    unmount()
   })
 })

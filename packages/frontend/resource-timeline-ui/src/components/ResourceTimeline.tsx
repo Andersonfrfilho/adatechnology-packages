@@ -126,6 +126,8 @@ export function ResourceTimeline(props: ResourceTimelineProps) {
                 today={today}
                 onCellClick={props.onCellClick}
                 onItemClick={props.onItemClick}
+                onPreviousPeriod={() => moveTo(view, shiftAnchor(view, anchor, -1))}
+                onNextPeriod={() => moveTo(view, shiftAnchor(view, anchor, 1))}
               />
             )}
           </div>

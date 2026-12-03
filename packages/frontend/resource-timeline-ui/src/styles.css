@@ -61,7 +61,6 @@
   margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
-  text-transform: capitalize;
 }
 
 .rtl-button,
@@ -86,19 +85,7 @@
 
 .rtl-segmented {
   display: inline-flex;
-}
-
-.rtl-segment {
-  border-radius: 0;
-}
-
-.rtl-segment:first-child {
-  border-radius: var(--rtl-radius) 0 0 var(--rtl-radius);
-}
-
-.rtl-segment:last-child {
-  margin-left: -1px;
-  border-radius: 0 var(--rtl-radius) var(--rtl-radius) 0;
+  gap: 0.25rem;
 }
 
 .rtl-segment[aria-pressed='true'] {
@@ -232,7 +219,6 @@
 
 .rtl-day-weekday {
   color: var(--rtl-color-muted);
-  text-transform: capitalize;
 }
 
 .rtl-day-number {
@@ -244,6 +230,15 @@
   border-radius: 999px;
   background: var(--rtl-color-accent);
   color: var(--rtl-color-on-accent);
+}
+
+/* Área de foco e de toque maior que o ponto: a caixa sobe sobre o texto do cabeçalho e o ponto fica onde estava. */
+.rtl-tooltip.rtl-marker-target {
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-top: -1rem;
 }
 
 .rtl-marker-dot {
@@ -419,7 +414,6 @@ button.rtl-cell {
   padding: 0.6rem 0.75rem;
   background: var(--rtl-color-surface-alt);
   font-size: 0.9rem;
-  text-transform: capitalize;
 }
 
 .rtl-day-marker {
@@ -427,7 +421,6 @@ button.rtl-cell {
   border: 1px solid var(--rtl-marker-color);
   border-radius: 999px;
   font-size: 0.75rem;
-  text-transform: none;
 }
 
 .rtl-day-empty {
@@ -482,6 +475,25 @@ button.rtl-cell {
 @media (pointer: coarse) {
   .rtl-root {
     --rtl-lane-height: 2.75rem;
+  }
+
+  .rtl-tooltip.rtl-marker-target {
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin-top: 0;
+  }
+}
+
+/* Alvo de toque de 44px na barra de ferramentas (celular e telas de toque). */
+@media (pointer: coarse), (max-width: 639px) {
+  .rtl-button,
+  .rtl-segment {
+    min-height: 2.75rem;
+  }
+
+  .rtl-button--icon {
+    width: 2.75rem;
   }
 }
 

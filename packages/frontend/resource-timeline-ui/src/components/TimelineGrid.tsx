@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Grade recursos x dias. Rola na horizontal só aqui dentro; cabeçalho e coluna de recursos ficam fixos.
- * As células de criação formam um único ponto de tabulação (setas movem o foco).
+ * As células de criação formam um único ponto de tabulação (setas, Home, End, PageUp e PageDown movem o foco).
  */
 
 import type { CSSProperties } from 'react'
@@ -23,6 +23,8 @@ export type TimelineGridProps = {
   readonly today: string
   readonly onCellClick?: ((resourceId: string, date: string) => void) | undefined
   readonly onItemClick?: ((item: TimelineItem) => void) | undefined
+  readonly onPreviousPeriod: () => void
+  readonly onNextPeriod: () => void
 }
 
 export function TimelineGrid({
@@ -33,10 +35,15 @@ export function TimelineGrid({
   today,
   onCellClick,
   onItemClick,
+  onPreviousPeriod,
+  onNextPeriod,
 }: TimelineGridProps) {
   const text = useTimelineText()
   const rowCount = sections.reduce((total, section) => total + section.rows.length, 0)
-  const { activeCell, handleFocus, handleKeyDown } = useCellNavigation(rowCount, days.length)
+  const { activeCell, handleFocus, handleKeyDown } = useCellNavigation(rowCount, days.length, {
+    onPreviousPeriod,
+    onNextPeriod,
+  })
   let rowIndex = 0
 
   return (

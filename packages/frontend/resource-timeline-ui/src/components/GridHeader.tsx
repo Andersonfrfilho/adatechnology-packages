@@ -31,7 +31,11 @@ export function GridHeader({ days, markersByDate, today }: GridHeaderProps) {
             <span className="rtl-day-weekday">{formatWeekday(date, locale)}</span>
             <span className="rtl-day-number">{formatDayOfMonth(date, locale)}</span>
             {firstMarker ? (
-              <Tooltip text={markers.map((marker) => marker.label).join(' · ')} isTargetFocusable>
+              <Tooltip
+                text={markers.map((marker) => marker.label).join(' · ')}
+                isTargetFocusable
+                wrapperClassName="rtl-marker-target"
+              >
                 <span
                   className="rtl-marker-dot"
                   role="img"

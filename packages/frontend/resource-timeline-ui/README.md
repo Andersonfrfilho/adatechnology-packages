@@ -46,7 +46,9 @@ import '@adatechnology/resource-timeline-ui/styles.css'
   para o host buscar os itens. `defaultAnchor` inválido cai para hoje.
 - **Itens** são botões com nome acessível (rótulo, datas, situação, "provisório") e dica no mouse, no foco e no toque
   (`tooltip` troca o texto). Itens sobrepostos no mesmo recurso ficam em faixas separadas.
-- **Células:** com `onCellClick`, cada dia vira um botão (um só ponto de tabulação; setas movem o foco).
+- **Células:** com `onCellClick`, cada dia vira um botão (um só ponto de tabulação). Teclado na grade: setas movem o foco
+  (←/→ dia, ↑/↓ recurso), **Home**/**End** vão ao primeiro e ao último dia da linha, **PageUp**/**PageDown** trocam para o
+  período anterior/seguinte (o mesmo que os botões da barra, inclusive `onRangeChange`) e o foco continua no mesmo recurso e dia.
 - **Celular (< 640 px):** lista por dia (dia da semana, marcadores) com um cartão por item e pílulas. Só a grade
   **ou** a lista fica no DOM (decidido por `matchMedia`; no servidor, a grade).
 - **Datas inválidas:** item com `start`/`end` inexistente (`2026-02-30`, texto) é ignorado na grade e na lista, sem erro
@@ -103,7 +105,7 @@ todayIsoDate(new Date(), 'America/Sao_Paulo') // '2026-12-02', para o host monta
 ## Acessibilidade: limites
 
 - A grade é um `group` rotulado, não um `grid` ARIA: não há navegação de planilha entre barras.
-- Com `onCellClick`, as células são um só ponto de tabulação (setas movem o foco), mas **cada barra é um ponto de
+- Com `onCellClick`, as células são um só ponto de tabulação (setas, Home, End, PageUp e PageDown movem o foco), mas **cada barra é um ponto de
   tabulação próprio**; com muitos itens, Tab percorre todas.
 - A dica não repete o nome da barra: `aria-describedby` só existe quando `tooltip` traz texto diferente.
 

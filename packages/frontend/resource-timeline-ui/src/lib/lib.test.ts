@@ -19,7 +19,7 @@ import {
   toDayNumber,
   weekdayOf,
 } from './dates'
-import { formatPeriodTitle } from './format'
+import { formatListDayTitle, formatPeriodTitle, formatWeekday } from './format'
 import { assignLanes, buildDayList, buildRows, clipItem, groupRows } from './layout'
 
 function item(id: string, start: string, end: string, resourceId = 'r1'): TimelineItem {
@@ -261,6 +261,13 @@ describe('countdown and titles', () => {
   it('titles the period in the locale', () => {
     expect(formatPeriodTitle('month', '2026-12-01', '2027-01-01', 'en')).toBe('December 2026')
     expect(formatPeriodTitle('week', '2026-11-30', '2026-12-07', 'en')).toContain('Dec 6, 2026')
+  })
+
+  it('capitalizes only the first letter in pt-BR, keeping prepositions lowercase', () => {
+    expect(formatPeriodTitle('month', '2026-12-01', '2027-01-01', 'pt-BR')).toBe('Dezembro de 2026')
+    expect(formatPeriodTitle('week', '2026-11-30', '2026-12-07', 'pt-BR')).toBe('30 de nov. – 6 de dez. de 2026')
+    expect(formatListDayTitle('2026-12-01', 'pt-BR')).toBe('Terça-feira, 1 de dezembro')
+    expect(formatWeekday('2026-12-01', 'pt-BR')).toBe('Ter.')
   })
 })
 
