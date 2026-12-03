@@ -15,6 +15,7 @@ export function ReceiptButton({ chargeId }: { readonly chargeId: string }) {
   const { messages } = usePaymentsText()
   const [isBusy, setIsBusy] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string>()
+  const [blockedUrl, setBlockedUrl] = useState<string>()
   const getReceiptUrl = adminApi?.getReceiptUrl
 
   if (!getReceiptUrl) return <p className="apy-hint">{messages.deskReceiptLink}</p>
@@ -23,10 +24,16 @@ export function ReceiptButton({ chargeId }: { readonly chargeId: string }) {
     if (!getReceiptUrl || isBusy) return
     setIsBusy(true)
     setErrorMessage(undefined)
+    setBlockedUrl(undefined)
+    // A aba abre ainda dentro do clique: depois do await o Safari bloqueia o popup.
+    const tab = window.open('', '_blank')
+    if (tab) tab.opener = null
     try {
       const url = await getReceiptUrl(chargeId)
-      window.open(url, '_blank', 'noopener,noreferrer')
+      if (tab) tab.location.href = url
+      else setBlockedUrl(url)
     } catch (error) {
+      tab?.close()
       setErrorMessage(describeError(messages, error))
     } finally {
       setIsBusy(false)
@@ -43,6 +50,11 @@ export function ReceiptButton({ chargeId }: { readonly chargeId: string }) {
       >
         {messages.deskReceiptView}
       </button>
+      {blockedUrl ? (
+        <a className="apy-link" href={blockedUrl} target="_blank" rel="noopener noreferrer">
+          {messages.deskReceiptView}
+        </a>
+      ) : null}
       {errorMessage ? (
         <p className="apy-error" role="alert">
           {errorMessage}

@@ -2,11 +2,11 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 
 import { describeError } from '../lib/apiError'
 import { formatCents } from '../lib/format'
-import { REFUND_AMOUNT_ERROR, validateRefundAmount } from '../lib/refunds'
+import { createIdempotencyKey, REFUND_AMOUNT_ERROR, validateRefundAmount } from '../lib/refunds'
 import { usePaymentsAdminApi, usePaymentsText } from '../providers/PaymentsProvider'
 import { MoneyControl, TextAreaControl } from './formControls'
 
@@ -25,7 +25,7 @@ export function RefundProposeForm({ chargeId, currency, remainingCents, onPropos
   const [reason, setReason] = useState('')
   const [hasSubmitted, setHasSubmitted] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
-  const idempotencyKey = useRef(crypto.randomUUID())
+  const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey)
   const [errorMessage, setErrorMessage] = useState<string>()
   const [doneMessage, setDoneMessage] = useState<string>()
 
@@ -46,8 +46,8 @@ export function RefundProposeForm({ chargeId, currency, remainingCents, onPropos
     if (isBusy || amountError || reasonText || amountCents === null || !api.proposeRefund) return
     setIsBusy(true)
     try {
-      await api.proposeRefund(chargeId, { amountCents, reason: reason.trim(), idempotencyKey: idempotencyKey.current })
-      idempotencyKey.current = crypto.randomUUID()
+      await api.proposeRefund(chargeId, { amountCents, reason: reason.trim(), idempotencyKey })
+      setIdempotencyKey(createIdempotencyKey())
       setReason('')
       setAmountCents(remainingCents)
       setHasSubmitted(false)

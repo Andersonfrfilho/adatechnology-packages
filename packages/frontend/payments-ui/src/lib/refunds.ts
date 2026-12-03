@@ -63,3 +63,10 @@ export function refundActionSet(refund: Pick<Refund, 'status'>): RefundActionSet
     canReconcile: refund.status === REFUND_STATUS.OUTCOME_UNKNOWN,
   }
 }
+
+/** Chave de idempotência da proposta; `getRandomValues` cobre o host servido sem HTTPS. */
+export function createIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}

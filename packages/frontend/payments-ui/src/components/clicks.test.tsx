@@ -203,23 +203,41 @@ describe('comprovante: clique', () => {
     )
   }
 
-  it('pede a URL ao host no clique e abre sem referrer', async () => {
-    const api = createFakePaymentsApi()
-    const opened: unknown[][] = []
+  function stubOpen(tab: { location: { href: string }; opener: unknown; closed?: boolean; close: () => void } | null) {
+    const calls: unknown[][] = []
     const originalOpen = window.open
     window.open = ((...args: unknown[]) => {
-      opened.push(args)
-      return null
-    }) as typeof window.open
+      calls.push(args)
+      return tab
+    }) as unknown as typeof window.open
+    return { calls, restore: () => (window.open = originalOpen) }
+  }
+
+  it('abre a aba dentro do clique, sem opener, e só depois aponta para a URL do host', async () => {
+    const api = createFakePaymentsApi()
+    const tab = { location: { href: '' }, opener: {} as unknown, close: () => undefined }
+    const stub = stubOpen(tab)
     const { container, unmount } = mountReceipt(api)
     expect(api.calls).toEqual([])
     click(buttonByText(container, 'Ver comprovante'))
+    expect(stub.calls).toEqual([['', '_blank']])
     await wait(0)
-    window.open = originalOpen
+    stub.restore()
     expect(api.calls).toEqual(['receipt:ch-4'])
-    expect(opened).toEqual([
-      ['https://arquivos.exemplo/comprovante/ch-4?assinatura=abc', '_blank', 'noopener,noreferrer'],
-    ])
+    expect(tab.opener).toBeNull()
+    expect(tab.location.href).toBe('https://arquivos.exemplo/comprovante/ch-4?assinatura=abc')
+    unmount()
+  })
+
+  it('popup bloqueado: mostra o link do comprovante sem referrer', async () => {
+    const stub = stubOpen(null)
+    const { container, unmount } = mountReceipt(createFakePaymentsApi())
+    click(buttonByText(container, 'Ver comprovante'))
+    await wait(0)
+    stub.restore()
+    const link = container.querySelector('a.apy-link')
+    expect(link?.getAttribute('href')).toBe('https://arquivos.exemplo/comprovante/ch-4?assinatura=abc')
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer')
     unmount()
   })
 
@@ -230,9 +248,13 @@ describe('comprovante: clique', () => {
         throw new Error('s3 SignatureDoesNotMatch')
       },
     }
+    let closed = 0
+    const stub = stubOpen({ location: { href: '' }, opener: {}, close: () => (closed += 1) })
     const { container, unmount } = mountReceipt(api)
     click(buttonByText(container, 'Ver comprovante'))
     await wait(0)
+    stub.restore()
+    expect(closed).toBe(1)
     const alert = container.querySelector('[role="alert"]')?.textContent ?? ''
     expect(alert).toContain('Não foi possível concluir')
     expect(alert).not.toContain('SignatureDoesNotMatch')
