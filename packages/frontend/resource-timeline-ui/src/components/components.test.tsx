@@ -357,17 +357,30 @@ describe('review fixes', () => {
     unmount()
   })
 
-  it('closes an open tooltip when the grid scrolls', () => {
-    const { container, unmount } = mountTimeline()
-    const bar = container.querySelectorAll<HTMLButtonElement>('.rtl-desktop .rtl-bar')[2]!
-    const bubble = bar.parentElement!.querySelector<HTMLElement>('[role="tooltip"]')!
-    act(() => bar.focus())
-    expect(bubble.hidden).toBe(false)
-    act(() => {
-      container.querySelector('.rtl-scroll')!.dispatchEvent(new Event('scroll'))
-    })
-    expect(bubble.hidden).toBe(true)
-    unmount()
+  it('keeps the tooltip through the focus scroll, then closes it when the grid scrolls', () => {
+    const realNow = Date.now
+    let fakeNow = 1_000_000
+    Date.now = () => fakeNow
+    try {
+      const { container, unmount } = mountTimeline()
+      const bar = container.querySelectorAll<HTMLButtonElement>('.rtl-desktop .rtl-bar')[2]!
+      const bubble = bar.parentElement!.querySelector<HTMLElement>('[role="tooltip"]')!
+      const scroller = container.querySelector('.rtl-scroll')!
+      act(() => bar.focus())
+      expect(bubble.hidden).toBe(false)
+      act(() => {
+        scroller.dispatchEvent(new Event('scroll'))
+      })
+      expect(bubble.hidden).toBe(false)
+      fakeNow += 500
+      act(() => {
+        scroller.dispatchEvent(new Event('scroll'))
+      })
+      expect(bubble.hidden).toBe(true)
+      unmount()
+    } finally {
+      Date.now = realNow
+    }
   })
 
   it('shows a tooltip for a truncated resource label only', () => {

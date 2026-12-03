@@ -20,6 +20,8 @@ import {
 const VIEWPORT_MARGIN_PX = 8
 const BUBBLE_GAP_PX = 6
 const TOUCH_VISIBLE_MS = 2500
+/** O foco do teclado rola a grade até o alvo; esse rolamento não pode fechar a dica recém-aberta. */
+const FOCUS_SCROLL_GRACE_MS = 200
 
 export type TooltipProps = {
   readonly text: string
@@ -53,10 +55,12 @@ export function Tooltip({
 
   useEffect(() => {
     if (!isOpen) return
+    const openedAt = Date.now()
     function handleKey(event: KeyboardEvent): void {
       if (event.key === 'Escape') setIsOpen(false)
     }
     function handleScroll(): void {
+      if (Date.now() - openedAt < FOCUS_SCROLL_GRACE_MS) return
       setIsOpen(false)
     }
     document.addEventListener('keydown', handleKey)

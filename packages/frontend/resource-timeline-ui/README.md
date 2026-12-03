@@ -123,3 +123,8 @@ pnpm --filter @adatechnology/resource-timeline-ui preview
 ```
 
 Dados fictícios (Unidade A/B/C/D), dois temas, pt-BR/en e uma carga de 50 recursos x 31 dias.
+
+## Navegadores
+
+Safari 14 ou mais novo (o layout de celular usa `MediaQueryList.addEventListener`). Em SSR a grade é o padrão:
+no celular, a lista por dia entra logo depois da hidratação.
