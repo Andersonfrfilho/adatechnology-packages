@@ -9,10 +9,17 @@ import { CommunityReportRow } from './CommunityReportRow'
 export type CommunityReportsListProps = {
   readonly state: ReturnType<typeof useCommunityReports>
   readonly onOpenPost: (postId: string) => void
+  readonly getPostAdminHref?: (postId: string) => string
+  readonly getPostSiteHref?: (slug: string) => string
 }
 
 /** Carregando, erro, vazio ou a lista — o corpo da página de denúncias. */
-export function CommunityReportsList({ state, onOpenPost }: CommunityReportsListProps) {
+export function CommunityReportsList({
+  state,
+  onOpenPost,
+  getPostAdminHref,
+  getPostSiteHref,
+}: CommunityReportsListProps) {
   const { messages } = useContentText()
   const { reports, rows } = state
   if (reports.error !== undefined && !reports.isLoading) {
@@ -40,6 +47,8 @@ export function CommunityReportsList({ state, onOpenPost }: CommunityReportsList
           key={report.id}
           report={report}
           isBusy={state.isBusy}
+          {...(getPostAdminHref ? { adminHref: getPostAdminHref(report.postId) } : {})}
+          {...(getPostSiteHref ? { siteHref: getPostSiteHref(report.post.slug) } : {})}
           onOpenPost={onOpenPost}
           onResolve={(id) => void state.resolve(id)}
         />

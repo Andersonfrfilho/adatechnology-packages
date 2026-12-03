@@ -12,10 +12,11 @@ import {
   ReportNotFoundError,
   type Paginated,
   type PostReport,
+  type PostReportWithPost,
 } from '@adatechnology/content-contracts'
 
 import { notifyPostReported } from '../../shared/notifyPostReported'
-import { toPagination, toPostReport } from '../../shared/toContract'
+import { toPagination, toPostReport, toPostReportWithPost } from '../../shared/toContract'
 import { PostUseCaseBase } from '../Post.use-cases'
 import type {
   CommunityDependencies,
@@ -45,12 +46,12 @@ export class CreatePostReportUseCase extends PostReportUseCaseBase {
 }
 
 export class ListPostReportsUseCase extends PostReportUseCaseBase {
-  async execute(params: ListPostReportsParams): Promise<Paginated<PostReport>> {
+  async execute(params: ListPostReportsParams): Promise<Paginated<PostReportWithPost>> {
     const { companyId, ...rawQuery } = params
     const query = listPostReportsQuerySchema.parse(rawQuery)
     const page = await this.dependencies.community.listReports({ companyId, ...query })
     return {
-      data: page.rows.map(toPostReport),
+      data: page.rows.map(toPostReportWithPost),
       pagination: toPagination({ total: page.total, page: query.page, pageSize: query.pageSize }),
     }
   }

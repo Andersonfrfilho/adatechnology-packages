@@ -189,14 +189,17 @@ export class CommunityRepository implements CommunityStorePort {
       eq(postReports.companyId, params.companyId),
       params.status === 'open' ? isNull(postReports.resolvedAt) : isNotNull(postReports.resolvedAt),
     )
+    // Join na mesma consulta (sem N+1), preso à empresa dos dois lados.
     const [rows, [counted]] = await Promise.all([
       this.db
-        .select()
+        .select({ report: postReports, postTitle: posts.title, postSlug: posts.slug })
         .from(postReports)
+        .innerJoin(posts, and(eq(posts.id, postReports.postId), eq(posts.companyId, postReports.companyId)))
         .where(where)
         .orderBy(desc(postReports.createdAt), asc(postReports.id))
         .limit(params.pageSize)
-        .offset((params.page - 1) * params.pageSize),
+        .offset((params.page - 1) * params.pageSize)
+        .then((joined) => joined.map(({ report, postTitle, postSlug }) => ({ ...report, postTitle, postSlug }))),
       this.db
         .select({ value: sql<number>`count(*)::int` })
         .from(postReports)

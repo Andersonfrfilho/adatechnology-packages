@@ -1776,6 +1776,23 @@
   overflow-wrap: anywhere;
 }
 
+.adc-report__post {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adc-report__post-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--adc-color-accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .adc-report__reason {
   margin: 0;
   overflow-wrap: anywhere;

@@ -306,6 +306,7 @@ describe.skipIf(!url)('limite diário com Postgres real', () => {
       expect(list.data.find((post) => post.id === draft.id)?.openReportCount).toBe(1)
       const open = await useCases.listPostReports!.execute({ companyId })
       expect(open.pagination.total).toBe(1)
+      expect(open.data[0]?.post).toEqual({ id: draft.id, title: 'Relato denunciado', slug: expect.any(String) })
       const done = await useCases.listPostReports!.execute({ companyId, status: 'resolved' })
       expect(done.data.map((report) => report.id)).toEqual([first.id])
       await expect(

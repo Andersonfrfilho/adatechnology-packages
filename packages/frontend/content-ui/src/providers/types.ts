@@ -21,6 +21,7 @@ import type {
   PostOrigin,
   PostOriginFilter,
   PostReport,
+  PostReportWithPost,
   ReportStatus,
   PostSortField,
   PostStatus,
@@ -109,7 +110,7 @@ export type ContentAdminApi = {
   moderatePosts?(params: ModeratePostsParams): Promise<BulkModerationResult>
   getSettings?(): Promise<ContentSettings>
   updateSettings?(settings: ContentSettings): Promise<ContentSettings>
-  listReports?(params: ListReportsParams): Promise<Paginated<PostReport>>
+  listReports?(params: ListReportsParams): Promise<Paginated<PostReportWithPost>>
   resolveReport?(id: string): Promise<PostReport>
 }
 

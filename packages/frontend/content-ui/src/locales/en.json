@@ -335,6 +335,7 @@
   "reportsFilterLabel": "Report status",
   "reportsEmpty": "No reports here.",
   "reportsOpenPost": "Open the post",
+  "reportsOpenOnSite": "Open on the site",
   "reportsResolve": "Mark as resolved",
   "reportsResolved": "Resolved",
   "reportsReceivedOn": "Received on {date}",

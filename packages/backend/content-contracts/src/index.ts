@@ -34,6 +34,8 @@ export type {
   Pagination,
   Paginated,
   PostCounts,
+  PostReportWithPost,
+  ReportedPostRef,
   RecurrenceFrequency,
   RecurrenceRule,
 } from './content.types'

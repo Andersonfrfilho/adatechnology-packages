@@ -20,6 +20,9 @@ import type {
 
 import type { NewPostRow, PostReportRow, PostRow, NewRecurrenceRow, RecurrenceRow } from '../schema/schema'
 
+/** Denúncia mais o título e o slug do post, vindos de um join na mesma consulta. */
+export type PostReportListRow = PostReportRow & { readonly postTitle: string; readonly postSlug: string }
+
 export type PostPage = { readonly rows: readonly PostRow[]; readonly total: number }
 
 export type PostAdminListQuery = {
@@ -202,7 +205,7 @@ export interface CommunityStorePort {
     readonly status: ReportStatus
     readonly page: number
     readonly pageSize: number
-  }): Promise<{ readonly rows: readonly PostReportRow[]; readonly total: number }>
+  }): Promise<{ readonly rows: readonly PostReportListRow[]; readonly total: number }>
   /** Idempotente: denúncia já resolvida volta como está, sem trocar quem resolveu. `undefined` = não existe. */
   resolveReport(params: {
     readonly companyId: string

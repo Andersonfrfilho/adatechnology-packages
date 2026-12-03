@@ -335,6 +335,7 @@
   "reportsFilterLabel": "Situação das denúncias",
   "reportsEmpty": "Nenhuma denúncia por aqui.",
   "reportsOpenPost": "Abrir o post",
+  "reportsOpenOnSite": "Abrir no site",
   "reportsResolve": "Marcar como resolvida",
   "reportsResolved": "Resolvida",
   "reportsReceivedOn": "Recebida em {date}",
