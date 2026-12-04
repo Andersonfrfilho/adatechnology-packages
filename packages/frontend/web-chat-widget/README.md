@@ -63,7 +63,7 @@ Os atributos são lidos quando o elemento entra na página.
 | Atributo | O que faz |
 |---|---|
 | `locale` | Idioma da interface: `pt-BR` (padrão), `en`, `es` ou `zh-CN`. Valor desconhecido cai em `pt-BR`. Vale para status, "hoje/ontem", datas, rótulos e notificação |
-| `title` | Título do cabeçalho (e do painel para leitores de tela). Também é o título da notificação do navegador |
+| `header-title` | Título do cabeçalho (e do painel para leitores de tela). Também é o título da notificação do navegador |
 | `subtitle` | Subtítulo do cabeçalho (ex.: "online agora") |
 | `launcher-label` | Texto e rótulo acessível do botão que abre o chat |
 | `avatar-src` | URL de imagem no lugar do mascote (launcher, cabeçalho e bolhas do bot). Só `http(s)` ou caminho relativo do mesmo site; qualquer outra coisa é ignorada e o mascote fica |
@@ -77,7 +77,7 @@ montados por `createElement`; `http://` e outros esquemas continuam texto.
 <ada-chat-widget
   api-base="https://api.minhaempresa.com"
   locale="en"
-  title="Acme Support"
+  header-title="Acme Support"
   subtitle="We reply in minutes"
   launcher-label="Talk to Acme"
   avatar-src="https://cdn.minhaempresa.com/chat-logo.png"

@@ -16,7 +16,7 @@ export const API_BASE_ATTRIBUTE = 'api-base'
 /** Atributos opcionais de marca: ausentes, o widget fica como sempre foi (portugues, mascote da Ada). */
 export const WIDGET_ATTRIBUTE = {
   LOCALE: 'locale',
-  TITLE: 'title',
+  HEADER_TITLE: 'header-title',
   SUBTITLE: 'subtitle',
   LAUNCHER_LABEL: 'launcher-label',
   AVATAR_SRC: 'avatar-src',

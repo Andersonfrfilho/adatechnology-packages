@@ -55,7 +55,7 @@ export class AdaChatWidget extends HTMLElement {
     if (!baseUrl) throw new Error(`<ada-chat-widget> requires the ${API_BASE_ATTRIBUTE} attribute`)
 
     this.#api = new WidgetApi({ baseUrl })
-    const title = this.#readText(WIDGET_ATTRIBUTE.TITLE)
+    const title = this.#readText(WIDGET_ATTRIBUTE.HEADER_TITLE)
     this.#locale = resolveLocale(this.getAttribute(WIDGET_ATTRIBUTE.LOCALE))
     this.#notifier = new WidgetNotifier({
       title: title ?? this.#locale.texts.notification.title,
