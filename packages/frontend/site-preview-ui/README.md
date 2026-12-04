@@ -24,7 +24,8 @@ import '@adatechnology/site-preview-ui/styles.css'
 import { SitePreview } from '@adatechnology/site-preview-ui'
 
 <SitePreview
-  src="/?preview=1"            // rota do site, no mesmo domínio do painel
+  src="/?preview=1"            // rota do site; em outro endereço, use a URL completa e frameOrigin
+  frameOrigin={siteOrigin}     // opcional: origem do site quando ele não mora no domínio do painel
   payload={draft}              // o que o site deve mostrar no lugar do dado salvo (use useMemo)
   focus={focusedSectionKey}    // chave da seção em edição, ex.: 'photos.gallery'
   refreshKey={photosVersion}   // muda quando algo salvo no servidor mudou (foto): o site recarrega os dados
@@ -49,7 +50,8 @@ const guest = createPreviewGuest({
   onState: (draft) => applyDraft(draft),   // valida o formato aqui: vem do painel
   onRefresh: () => reloadSiteData(),       // sem recarregar a página, a rolagem fica
 })
-guest.start()                              // só age dentro de um iframe do mesmo domínio
+guest.start()                              // só age dentro de um iframe
+// Painel em outro endereço: createPreviewGuest({ hostOrigins: ['https://painel.exemplo.com'], ... })
 ```
 
 - Marque as seções com `data-preview-field="chave"` (a mesma chave do painel) ou use `guest.registerSection(chave, elemento)`.
@@ -59,7 +61,10 @@ guest.start()                              // só age dentro de um iframe do mes
   pisca o que acabou de mudar (`.preview-flash`). As classes e o atributo são opções.
 - Rolagem: o guest informa a posição ao painel (limitada a um quadro) e, depois de recarregar, volta a ela quando a página
   já tem altura; qualquer rolagem do usuário cancela a volta. Sem foco e sem posição guardada, nada rola.
-- Segurança: só mensagens da janela pai, do mesmo domínio e do mesmo canal; o que não tem o formato esperado é descartado.
+- Segurança: só mensagens da janela pai, do mesmo canal e de uma origem permitida (padrão: o próprio domínio; `hostOrigins`
+  no site e `frameOrigin` no painel quando os dois moram em endereços diferentes). Até o painel responder, o aviso de
+  "pronto" vai só para as origens permitidas; depois, só para a que respondeu. O site precisa liberar o painel em
+  `Content-Security-Policy: frame-ancestors`. O que não tem o formato esperado é descartado.
 
 ## Protocolo (versão 1)
 

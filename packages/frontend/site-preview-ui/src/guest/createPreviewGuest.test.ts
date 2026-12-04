@@ -48,9 +48,15 @@ function createFakeWindow(elements: FakeElement[], documentHeight: number) {
   fake.scrollY = 0
   const listeners = new Map<string, Array<(event: unknown) => void>>()
   const posted: unknown[] = []
+  const targets: string[] = []
   const scrolls: number[] = []
   let mutationCallback: () => void = () => undefined
-  const parent = { postMessage: (data: unknown) => posted.push(data) }
+  const parent = {
+    postMessage: (data: unknown, target: string) => {
+      posted.push(data)
+      targets.push(target)
+    },
+  }
   const host = {
     parent,
     location: { origin: ORIGIN },
@@ -102,6 +108,7 @@ function createFakeWindow(elements: FakeElement[], documentHeight: number) {
     send,
     dispatch,
     posted,
+    targets,
     scrolls,
     notifyMutation: () => mutationCallback(),
   }
@@ -206,6 +213,27 @@ describe('createPreviewGuest', () => {
     env.send({ type: 'focus', key: 'photos.gallery' }, { origin: 'http://evil.test' })
     env.send({ type: 'focus', key: 'photos.gallery' }, { source: {} })
     expect(env.scrolls).toHaveLength(0)
+  })
+
+  it('painel em outro endereço: só o permitido fala com o site, e a resposta vai só para ele', () => {
+    const gallery = createElement('photos.gallery', 2400, 500)
+    const env = createFakeWindow([gallery], 6000)
+    const panel = 'https://painel.site.test'
+    createPreviewGuest({ window: env.host, hostOrigins: [panel] }).start()
+    expect(env.targets).toEqual([panel])
+    env.send({ type: 'focus', key: 'photos.gallery' }, { origin: ORIGIN })
+    expect(env.scrolls).toHaveLength(0)
+    env.send({ type: 'focus', key: 'photos.gallery' }, { origin: panel })
+    expect(env.scrolls).toEqual([2250])
+    env.dispatch('scroll')
+    expect(env.targets.at(-1)).toBe(panel)
+    expect(new Set(env.targets)).toEqual(new Set([panel]))
+  })
+
+  it('sem hostOrigins conversa só com o próprio domínio', () => {
+    const env = createFakeWindow([], 600)
+    createPreviewGuest({ window: env.host }).start()
+    expect(env.targets).toEqual([ORIGIN])
   })
 
   it('entrega o rascunho e o pedido de recarga ao site', () => {

@@ -27,6 +27,8 @@ const DEVICE_ORDER: readonly PreviewDevice[] = ['desktop', 'tablet', 'mobile']
 
 export type SitePreviewProps = {
   readonly src: string
+  /** Origem do site quando ele mora em outro endereço que o painel (ex.: `https://www.exemplo.com`). Padrão: o domínio do painel. */
+  readonly frameOrigin?: string
   readonly payload?: unknown
   readonly focus?: string | undefined
   readonly refreshKey?: string | number | undefined
@@ -82,6 +84,7 @@ export function SitePreview(props: SitePreviewProps): ReactNode {
     refreshKey,
     ...(props.channel === undefined ? {} : { channel: props.channel }),
     ...(props.storageKey === undefined ? {} : { storageKey: props.storageKey }),
+    ...(props.frameOrigin === undefined ? {} : { frameOrigin: props.frameOrigin }),
   })
 
   function withTooltip(text: string, trigger: ReactNode): ReactNode {

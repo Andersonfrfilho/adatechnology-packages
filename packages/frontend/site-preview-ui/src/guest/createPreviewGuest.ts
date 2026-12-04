@@ -2,7 +2,8 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Lado do site que aparece dentro do iframe da prévia. Sem React: serve a qualquer framework.
- * Fora de um iframe do mesmo domínio ele não faz nada (nenhum ouvinte, nada gravado).
+ * Fora de um iframe ele não faz nada (nenhum ouvinte, nada gravado). Por padrão só conversa com um painel do mesmo
+ * domínio; painel em outro endereço entra por `hostOrigins`.
  */
 
 import {
@@ -33,6 +34,8 @@ export type PreviewGuestOptions = {
   readonly onRefresh?: () => void
   /** A seção em edição mudou (`undefined` = nenhuma): o site pode, por exemplo, abrir um modal que só aparece enquanto se edita. */
   readonly onFocusChange?: (key: string | undefined) => void
+  /** Endereços (origem, ex.: `https://painel.exemplo.com`) de onde o painel pode falar com o site. Padrão: só o próprio domínio. */
+  readonly hostOrigins?: readonly string[]
 }
 
 export type PreviewGuest = {
@@ -55,6 +58,8 @@ export function createPreviewGuest(options: PreviewGuestOptions = {}): PreviewGu
   const flashClass = options.flashClass ?? 'preview-flash'
   const flashMilliseconds = options.flashMilliseconds ?? 1000
   const isActive = host.parent !== host
+  const hostOrigins = new Set(options.hostOrigins ?? [host.location.origin])
+  let parentOrigin: string | undefined
   const registered = new Map<string, Set<HTMLElement>>()
   let focusedKey: string | undefined
   let pendingReveal: string | undefined
@@ -65,8 +70,10 @@ export function createPreviewGuest(options: PreviewGuestOptions = {}): PreviewGu
   let frame = 0
   let isStarted = false
 
+  // Até o painel responder não se sabe em qual dos endereços permitidos ele está: o navegador só entrega ao que bate.
   function post(message: GuestMessage): void {
-    host.parent.postMessage(wrapGuestMessage(channel, message), host.location.origin)
+    const targets = parentOrigin === undefined ? [...hostOrigins] : [parentOrigin]
+    for (const target of targets) host.parent.postMessage(wrapGuestMessage(channel, message), target)
   }
 
   function elementsOf(key: string): HTMLElement[] {
@@ -152,9 +159,10 @@ export function createPreviewGuest(options: PreviewGuestOptions = {}): PreviewGu
   }
 
   function handleMessage(event: MessageEvent): void {
-    if (event.origin !== host.location.origin || event.source !== host.parent) return
+    if (!hostOrigins.has(event.origin) || event.source !== host.parent) return
     const message = parseHostMessage(event.data, channel)
     if (message === undefined) return
+    parentOrigin = event.origin
     if (message.type === 'state') options.onState?.(message.payload)
     if (message.type === 'refresh') options.onRefresh?.()
     if (message.type === 'focus' && message.key !== focusedKey) focus(message.key)
