@@ -28,6 +28,7 @@ export type MarkupTag = (typeof MARKER_TAG)[Marker]
 
 export type MarkupNode =
   | { readonly type: 'text'; readonly value: string }
+  | { readonly type: 'link'; readonly url: string }
   | { readonly type: 'marked'; readonly tag: MarkupTag; readonly children: readonly MarkupNode[] }
 
 type MarkedSpan = {
@@ -37,24 +38,87 @@ type MarkedSpan = {
   readonly content: string
 }
 
+type TextRange = { readonly start: number; readonly end: number }
+
+const URL_PATTERN = /https:\/\/[^\s<>"'`]+/gi
+const TRAILING_PUNCTUATION = /[.,;:!?*_]+$/
+
 const MARKERS = Object.keys(MARKER_TAG) as Marker[]
 
 export function parseMarkup(text: string): readonly MarkupNode[] {
   const nodes: MarkupNode[] = []
+  const urls = findUrlRanges(text)
   let cursor = 0
 
   while (cursor < text.length) {
-    const span = findNextSpan(text, cursor)
+    const span = findNextSpan(text, cursor, urls)
     if (!span) break
 
-    if (span.start > cursor) nodes.push({ type: 'text', value: text.slice(cursor, span.start) })
+    if (span.start > cursor) nodes.push(...splitLinks(text.slice(cursor, span.start)))
     nodes.push({ type: 'marked', tag: span.tag, children: parseMarkup(span.content) })
     cursor = span.end
+  }
+
+  if (cursor < text.length) nodes.push(...splitLinks(text.slice(cursor)))
+
+  return nodes
+}
+
+/** So `https://`: `http://` e `javascript:` ficam como texto, que e o que o visitante le sem clicar. */
+function findUrlRanges(text: string): readonly TextRange[] {
+  const ranges: TextRange[] = []
+
+  for (const match of text.matchAll(URL_PATTERN)) {
+    const url = trimUrl(match[0])
+    if (!isHttpsUrl(url)) continue
+
+    ranges.push({ start: match.index, end: match.index + url.length })
+  }
+
+  return ranges
+}
+
+/** Pontuacao e marcador de fechamento colados ao endereco pertencem a frase, nao ao link. */
+function trimUrl(raw: string): string {
+  let url = raw.replace(TRAILING_PUNCTUATION, '')
+  while (url.endsWith(')') && !url.includes('(')) url = url.slice(0, -1).replace(TRAILING_PUNCTUATION, '')
+
+  return url
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value)
+
+    return protocol === 'https:' && hostname.length > 0
+  } catch {
+    return false
+  }
+}
+
+function splitLinks(text: string): readonly MarkupNode[] {
+  const nodes: MarkupNode[] = []
+  let cursor = 0
+
+  for (const range of findUrlRanges(text)) {
+    if (range.start > cursor) nodes.push({ type: 'text', value: text.slice(cursor, range.start) })
+    nodes.push({ type: 'link', url: text.slice(range.start, range.end) })
+    cursor = range.end
   }
 
   if (cursor < text.length) nodes.push({ type: 'text', value: text.slice(cursor) })
 
   return nodes
+}
+
+function buildLink(url: string): HTMLAnchorElement {
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.target = '_blank'
+  anchor.rel = 'noopener noreferrer'
+  anchor.textContent = url
+
+  return anchor
 }
 
 export function buildFormattedFragment(text: string): DocumentFragment {
@@ -68,6 +132,10 @@ function appendNodes<TParent extends DocumentFragment | HTMLElement>(
   for (const node of nodes) {
     if (node.type === 'text') {
       parent.append(node.value)
+      continue
+    }
+    if (node.type === 'link') {
+      parent.append(buildLink(node.url))
       continue
     }
 
@@ -84,12 +152,12 @@ function appendNodes<TParent extends DocumentFragment | HTMLElement>(
  * antes do fechamento e o que separa um do outro sem precisar de lookbehind — que Safari antigo
  * ainda nao entende.
  */
-function findNextSpan(text: string, from: number): MarkedSpan | undefined {
+function findNextSpan(text: string, from: number, urls: readonly TextRange[]): MarkedSpan | undefined {
   for (let index = from; index < text.length; index++) {
     const marker = text[index]
-    if (!isMarker(marker)) continue
+    if (!isMarker(marker) || isInsideUrl(index, urls)) continue
 
-    const closing = findClosingMarker(text, index, marker)
+    const closing = findClosingMarker(text, index, marker, urls)
     if (closing === undefined) continue
 
     return {
@@ -103,11 +171,21 @@ function findNextSpan(text: string, from: number): MarkedSpan | undefined {
   return undefined
 }
 
-function findClosingMarker(text: string, openingIndex: number, marker: Marker): number | undefined {
+/** `_` e comum em endereco (`/a_b_c`): sem isto o italico cortaria o link no meio. */
+function isInsideUrl(index: number, urls: readonly TextRange[]): boolean {
+  return urls.some((range) => index >= range.start && index < range.end)
+}
+
+function findClosingMarker(
+  text: string,
+  openingIndex: number,
+  marker: Marker,
+  urls: readonly TextRange[],
+): number | undefined {
   if (isBlank(text[openingIndex + 1])) return undefined
 
   for (let index = openingIndex + 2; index < text.length; index++) {
-    if (text[index] !== marker) continue
+    if (text[index] !== marker || isInsideUrl(index, urls)) continue
     if (isBlank(text[index - 1])) continue
 
     return index

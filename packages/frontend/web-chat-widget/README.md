@@ -55,8 +55,57 @@ de falha pelo `code` — `CHANNEL_WIDGET_AUDIO_BUSY` e `RATE_LIMITED` pedem espe
 `Retry-After`), `CHANNEL_WIDGET_AUDIO_UNAVAILABLE` e `..._FAILED` convidam a escrever,
 `..._NOT_UNDERSTOOD` pede que repita. Status HTTP é só a rede para resposta de proxy sem corpo nosso.
 
-## Ainda não parametrizado
+## Personalização (todos os atributos são opcionais)
 
-Textos (`widget.locale.json`), cores e o mascote são fixos no bundle. O primeiro consumidor fora da
-Ada Technology é o que justifica abrir `locale` e `theme` como portas — antes disso seria abstração
-sem consumidor.
+Sem nenhum deles o widget fica como sempre foi: português, mascote e textos da Ada Technology.
+Os atributos são lidos quando o elemento entra na página.
+
+| Atributo | O que faz |
+|---|---|
+| `locale` | Idioma da interface: `pt-BR` (padrão), `en`, `es` ou `zh-CN`. Valor desconhecido cai em `pt-BR`. Vale para status, "hoje/ontem", datas, rótulos e notificação |
+| `header-title` | Título do cabeçalho (e do painel para leitores de tela). Também é o título da notificação do navegador |
+| `subtitle` | Subtítulo do cabeçalho (ex.: "online agora") |
+| `launcher-label` | Texto e rótulo acessível do botão que abre o chat |
+| `avatar-src` | URL de imagem no lugar do mascote (launcher, cabeçalho e bolhas do bot). Só `http(s)` ou caminho relativo do mesmo site; qualquer outra coisa é ignorada e o mascote fica |
+| `session-id` | Usa essa conversa em vez de criar uma com `POST /sessions` (o host já abriu a do usuário logado). Não é trocada pelo valor do `sessionStorage` e, se abrir falhar, o widget **não** cria outra |
+| `theme` | `light` ou `dark`; sem ele segue o sistema do visitante |
+
+Nas mensagens, URLs `https://…` viram links (`target="_blank"`, `rel="noopener noreferrer"`),
+montados por `createElement`; `http://` e outros esquemas continuam texto.
+
+```html
+<ada-chat-widget
+  api-base="https://api.minhaempresa.com"
+  locale="en"
+  header-title="Acme Support"
+  subtitle="We reply in minutes"
+  launcher-label="Talk to Acme"
+  avatar-src="https://cdn.minhaempresa.com/chat-logo.png"
+  session-id="a1b2c3"
+  style="--ada-blue: #e11d48; --ada-cyan: #f59e0b"
+></ada-chat-widget>
+```
+
+### Cores e formato (CSS custom properties)
+
+Declaradas em `:host`; o host sobrescreve no próprio elemento (`style` ou regra de CSS para
+`ada-chat-widget`), sem tocar no shadow DOM.
+
+| Propriedade | Para quê |
+|---|---|
+| `--ada-navy` | Cor escura da marca (cabeçalho, mascote) |
+| `--ada-blue` | Cor principal (launcher, botões) |
+| `--ada-cyan` | Cor de destaque (acento do mascote) |
+| `--ada-surface` | Fundo do painel e do campo de texto |
+| `--ada-bg` | Fundo da área de conversa |
+| `--ada-bubble-bot` | Fundo da bolha do bot |
+| `--ada-bubble-visitor` | Fundo da bolha do visitante |
+| `--ada-text` | Cor do texto |
+| `--ada-muted` | Texto secundário (horário, subtítulo) |
+| `--ada-danger` | Mensagens de erro |
+| `--ada-border` | Bordas e divisores |
+| `--ada-radius` | Raio dos cantos |
+| `--ada-touch` | Altura mínima de alvos de toque |
+| `--ada-font` | Família de fonte |
+
+Estilo do documento vence o `:host` do shadow DOM, então o valor do host vale também no tema escuro.

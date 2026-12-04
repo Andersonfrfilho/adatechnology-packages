@@ -6,8 +6,6 @@
  * strictly prohibited without prior written permission from Ada Technology.
  */
 
-import locale from './widget.locale.json'
-
 const BEEP_FREQUENCY_HZ = 880
 const BEEP_SECONDS = 0.14
 const BEEP_GAIN = 0.06
@@ -27,8 +25,15 @@ const BEEP_GAIN = 0.06
  * e conteudo de conversa, e o titulo de uma notificacao do sistema aparece na tela de bloqueio.
  */
 export class WidgetNotifier {
+  readonly #title: string
+  readonly #body: string
   #audioContext?: AudioContext
   #hasAskedPermission = false
+
+  constructor({ title, body }: { readonly title: string; readonly body: string }) {
+    this.#title = title
+    this.#body = body
+  }
 
   /** Chamado no gesto que abre o painel: e a unica janela em que o navegador libera as duas coisas. */
   unlock(): void {
@@ -86,7 +91,7 @@ export class WidgetNotifier {
     if (!document.hidden) return
 
     try {
-      new Notification(locale.notification.title, { body: locale.notification.body })
+      new Notification(this.#title, { body: this.#body })
     } catch {
       // Alguns navegadores exigem service worker para o construtor; sem ele, so o badge e o som.
     }
