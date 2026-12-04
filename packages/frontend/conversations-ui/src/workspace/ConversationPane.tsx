@@ -43,6 +43,7 @@ import { queuedAttachmentsFromQuickReply } from '../quickReplies/quickReplyAttac
 import { resolveConversationVariables } from '../quickReplies/resolveConversationVariables'
 import { QueuedAttachmentsList } from './QueuedAttachmentsList'
 import { useComposerQueue } from './useComposerQueue'
+import { senderNameOf, startsMessageGroup } from './messageGroup'
 
 export interface ConversationPaneProps {
   readonly conversation: ConversationSummary
@@ -462,7 +463,8 @@ export function ConversationPane({
                   message={message}
                   isMine={message.direction === 'outbound'}
                   channel={conversation.channel}
-                  isFirstInGroup={!previous || previous.sender !== message.sender}
+                  isFirstInGroup={startsMessageGroup(previous, message)}
+                  {...(senderNameOf(message) ? { senderName: senderNameOf(message) } : {})}
                   {...(messageSelection
                     ? {
                         isSelecting: selectedMessageIds.size > 0,
