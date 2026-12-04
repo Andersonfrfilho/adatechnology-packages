@@ -30,5 +30,24 @@ Regras:
   ter terminado, ou folga de saída.
 - **Divergência**: toda entrada cuja soma das diárias se afasta do preço do produto em mais de 1 centavo por noite.
 
+## Reservas do portal e janela de envio
+
+```ts
+import { nextPushWindow, planBookingSync } from '@adatechnology/channel-sync-module'
+
+const actions = planBookingSync({
+  external: await channel.listBookingsModifiedSince({ since }), // ou a reserva do webhook
+  known, // { externalBookingId, status: 'active' | 'cancelled', checkIn, checkOut, externalRoomId }[] do produto
+})
+// create | update | cancel | ignore (reason: unchanged, pending, blocked, unknown_cancelled, already_cancelled, cancelled_locally)
+
+const { bucket, runAt } = nextPushWindow({ now: new Date() }) // chave `channel_push:<empresa>:<bucket>`, roda 1 janela depois
+```
+
+- Pura e idempotente: aplicar as ações e rodar de novo com o estado novo só devolve `ignore`.
+- Reserva repetida na mesma rodada (webhook e reconciliação): vale a de `modifiedAt` mais recente.
+- Bloqueio do channel manager e pedido ainda pendente nunca criam reserva: voltam como `ignore` com o motivo.
+- Reserva que a equipe cancelou no produto não reabre sozinha enquanto o portal a mostra confirmada.
+
 Próximas peças (mesmo pacote): fila de envio coalescida por quarto sobre o `job-queue-module` respeitando a cota do
 fornecedor, recebimento do webhook com releitura, reconciliação periódica e a ligação recurso ↔ quarto em schema próprio.
