@@ -1,5 +1,6 @@
 import type {
   WhatsAppMessage,
+  WhatsAppMessageReferral,
   WhatsAppPhoneNumberQualityUpdate,
   WhatsAppStatus,
   WhatsAppTemplateStatusUpdate,
@@ -20,6 +21,16 @@ export type MessageHookOutcome = { outcome: 'handled' } | { outcome: 'continue' 
 export type InboundContact = {
   /** Nome que a pessoa escolheu no WhatsApp dela. Ausente quando ela não definiu um. */
   readonly profileName?: string
+}
+
+/** Entrada de `onReferralReceived`: uma mensagem que veio de um anúncio "clique para o WhatsApp". */
+export type InboundReferralParams = {
+  readonly companyId: string
+  readonly referral: WhatsAppMessageReferral
+  readonly message: WhatsAppMessage
+  /** `null` quando a conversa ainda não tem sessão gravada. */
+  readonly session: ConversationSession | null
+  readonly contact: InboundContact
 }
 
 export interface MetaWhatsAppHooks {
@@ -48,6 +59,17 @@ export interface MetaWhatsAppHooks {
    * A URL de download da Meta expira, então quem implementa deve tratar como trabalho urgente.
    */
   onMediaReceived?: (media: InboundMediaDescriptor) => Promise<void>
+  /**
+   * Mensagem recebida com `referral` (clique em anúncio "clique para o WhatsApp"): é por aqui que o
+   * host registra a atribuição (`referral.ctwa_clid`, `source_id`, `source_url`).
+   *
+   * Hook próprio, e não parte do `onMessageReceived`, porque aquele nem é chamado com a conversa em
+   * atendimento humano — e o clique no anúncio vale igual com atendente na conversa. Roda antes da
+   * checagem de modo, uma vez por mensagem com `referral`. Erro lançado sobe e a fila reenvia.
+   *
+   * O conteúdo de `referral` e o número de quem escreveu nunca vão para log do módulo.
+   */
+  onReferralReceived?: (params: InboundReferralParams) => Promise<void>
   /**
    * Falha ao enviar UM arquivo da biblioteca num nó `send_media`.
    *

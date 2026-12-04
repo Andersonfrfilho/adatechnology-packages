@@ -150,6 +150,19 @@ export class InboundEffectsDispatcher {
     }
 
     const sessionRow = await this.params.sessionRepository.getContext(companyId, message.from)
+
+    // Antes do desvio de modo: o clique no anúncio é atribuição, não fluxo do bot, e vale também
+    // com atendente na conversa ou sem sessão gravada.
+    if (message.referral) {
+      await this.params.hooks?.onReferralReceived?.({
+        companyId,
+        referral: message.referral,
+        message,
+        session: sessionRow ? toSessionContract(sessionRow) : null,
+        contact: job.profileName === undefined ? {} : { profileName: job.profileName },
+      })
+    }
+
     if (!sessionRow) return
 
     // Conversa em atendimento humano não é processada pelo bot — o atendente responde.

@@ -446,6 +446,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Para quê:** Contratos do trio WhatsApp Meta: schemas zod do webhook, tipos do grafo de fluxo, portas de canal e erros. Só contrato.
 - **O que você ganha:**
   - Schemas do webhook da Meta (`whatsAppWebhookPayloadSchema`, mensagens, status, qualidade, template)
+  - **Origem de anúncio "clique para o WhatsApp"** (a publicar na próxima minor): `whatsAppMessage.referral` (`whatsAppMessageReferralSchema`, tipo `WhatsAppMessageReferral`: `source_url`, `source_id`, `source_type`, `headline`, `body`, `media_type`, `image_url`, `video_url`, `thumbnail_url`, `ctwa_clid`; chaves novas da Meta passam) e o tipo `InboundReferralParams` do hook `onReferralReceived`
   - Modelo do grafo de fluxo compartilhado com o editor visual: nós `question`, `entrada_choice`, `action`, `menu`, `condition`; ações `handoff`, `rate_limited_handoff`, `send_product_list`, `send_media`; salto entre fluxos `flow:<chave>` (`FLOW_ACTION_KIND`, `flowGraphNodesSchema`, `isCrossFlowTarget`)
   - Limites do WhatsApp para botões e listas (`WHATSAPP_CHOICE_LIMIT`)
   - **Respostas rápidas** (a publicar na 0.7.0): `whatsAppQuickReplyInputSchema`, `listWhatsAppQuickRepliesQuerySchema`, `WhatsAppQuickReply`, limites (`QUICK_REPLY_LIMITS`: título 40, atalho 20, texto 1000, 500 por empresa), `QUICK_REPLY_SHORTCUT_PATTERN` e erros `QuickReplyNotFoundError` (404), `QuickReplyShortcutTakenError` (409) e `QuickReplyLimitReachedError` (422)
@@ -461,6 +462,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Para quê:** Módulo de atendimento pela WhatsApp Cloud API, com banco: webhook, sessões, mensagens, **motor de fluxos (robô)**, takeover humano, mídia e transcrição.
 - **O que você ganha:**
   - Webhook com verificação de assinatura, desafio de verificação e deduplicação idempotente (`ReceiveWebhookUseCase`, `verifyWebhookSignature`, `claimWebhookDelivery`)
+  - **Atribuição de anúncio "clique para o WhatsApp"** (a publicar na próxima minor): a mensagem entregue aos hooks traz `message.referral` (inclui `ctwa_clid`), e `hooks.onReferralReceived({ companyId, referral, message, session, contact })` roda uma vez por mensagem com `referral`, em modo bot ou humano (o `onMessageReceived` não roda em humano)
   - **Motor de fluxos:** `FlowInterpreter` executa o grafo (`question`, `entrada_choice`, `menu`, `condition`, `action`) com contexto, salto entre fluxos e limite de passos; ações plugáveis (`createSendProductListAction`, `createSendMediaAction`, handoff)
   - Grafos de fluxo persistidos com lock otimista e cache opcional (`FlowGraphRepository`, `Create/Save/Get/List/DeleteFlowGraphUseCase`); `GetLiveFlowPositionsUseCase` mostra em que nó cada conversa está
   - **Runner de fluxo** (`features.flowRunner`): pergunta de horário (`questionType: 'time'`, faixas permitidas pelo contexto), validador do host (`validateAnswer`), textos do bot resolvidos por empresa/conversa (`FlowConfigText`: string ou `(ctx) => string | undefined`), escolha digitada casada com o título já interpolado, `listButtonLabel` (nó ou config) com `{{chave}}`
