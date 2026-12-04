@@ -46,15 +46,27 @@ const MASCOT_SVG = `
 `
 
 /**
+ * Com `avatarSrc` (ja validado por `resolveAvatarSrc`) a imagem da empresa ocupa o lugar do mascote.
+ *
  * `innerHTML` aqui e sobre uma constante do proprio bundle, sem interpolacao de nada.
  *
  * A regra que proibe `innerHTML` no widget existe por causa do texto do fluxo, que e editado no
  * painel e chega pela rede; este markup nao atravessa fronteira nenhuma. Para SVG, `createElementNS`
  * no atributo por atributo custaria trinta linhas sem ganhar seguranca alguma.
  */
-export function buildMascot(className: string): HTMLElement {
+export function buildMascot(className: string, avatarSrc?: string): HTMLElement {
   const holder = document.createElement('span')
   holder.className = className
+
+  if (avatarSrc) {
+    const image = document.createElement('img')
+    image.src = avatarSrc
+    image.alt = ''
+    holder.append(image)
+
+    return holder
+  }
+
   holder.innerHTML = MASCOT_SVG
 
   return holder

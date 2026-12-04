@@ -12,7 +12,7 @@ import {
   AUDIO_STATUS_BY_HTTP_STATUS,
 } from './widget.constant'
 import { WidgetRequestError } from './widget.error'
-import locale from './widget.locale.json'
+import { resolveLocale, type WidgetLocale } from './widget.locale'
 
 /**
  * Que frase o visitante le quando o audio nao vira mensagem.
@@ -22,7 +22,7 @@ import locale from './widget.locale.json'
  * mesmo botao que acabou de falhar. Todas terminam convidando a escrever, que e o caminho que
  * continua funcionando quando a transcricao nao esta.
  */
-export function toAudioFailureMessage(error: unknown): string {
+export function toAudioFailureMessage(error: unknown, locale: WidgetLocale = resolveLocale(undefined).texts): string {
   if (!(error instanceof WidgetRequestError)) return locale.status.audioFailed
 
   const key = AUDIO_STATUS_BY_ERROR_CODE[error.code] ?? AUDIO_STATUS_BY_HTTP_STATUS[error.status]

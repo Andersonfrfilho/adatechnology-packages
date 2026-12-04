@@ -9,30 +9,33 @@
 import { BUBBLE_GROUP_WINDOW_MS, MESSAGE_DIRECTION } from './widget.constant'
 import { buildFormattedFragment } from './widget.markup'
 import { buildMascot } from './widget.mascot'
-import locale from './widget.locale.json'
+import type { WidgetLocale } from './widget.locale'
 import type { WidgetMessage } from './types/widget.types'
 
-const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
-const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long' })
+export type TranscriptOptions = {
+  readonly localeCode: string
+  readonly texts: WidgetLocale
+  readonly avatarSrc?: string | undefined
+}
 
 function startOfDay(value: Date): number {
   return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
 }
 
 /** "hoje" e "ontem" por dia de calendario, nao por 24 horas: 23h50 e 00h10 sao dias diferentes. */
-function formatDay(value: Date): string {
+function formatDay(value: Date, { localeCode, texts }: TranscriptOptions): string {
   const days = Math.round((startOfDay(new Date()) - startOfDay(value)) / 86_400_000)
 
-  if (days === 0) return locale.transcript.today
-  if (days === 1) return locale.transcript.yesterday
+  if (days === 0) return texts.transcript.today
+  if (days === 1) return texts.transcript.yesterday
 
-  return dateFormatter.format(value)
+  return new Intl.DateTimeFormat(localeCode, { day: '2-digit', month: 'long' }).format(value)
 }
 
-function buildDivider(value: Date): HTMLElement {
+function buildDivider(value: Date, options: TranscriptOptions): HTMLElement {
   const divider = document.createElement('p')
   divider.className = 'divider'
-  divider.textContent = formatDay(value)
+  divider.textContent = formatDay(value, options)
 
   return divider
 }
@@ -51,12 +54,12 @@ function startsGroup(message: WidgetMessage, previous: WidgetMessage | undefined
   return !Number.isFinite(gap) || gap > BUBBLE_GROUP_WINDOW_MS
 }
 
-function buildMeta(sentAt: Date, isVisitor: boolean): HTMLElement {
+function buildMeta(sentAt: Date, isVisitor: boolean, localeCode: string): HTMLElement {
   const meta = document.createElement('span')
   meta.className = 'meta'
 
   const time = document.createElement('span')
-  time.textContent = timeFormatter.format(sentAt)
+  time.textContent = new Intl.DateTimeFormat(localeCode, { hour: '2-digit', minute: '2-digit' }).format(sentAt)
   meta.append(time)
 
   // Os dois tiques valem o que valem: a mensagem chegou ao servidor. Nao ha leitura de atendente
@@ -71,7 +74,11 @@ function buildMeta(sentAt: Date, isVisitor: boolean): HTMLElement {
   return meta
 }
 
-function buildRow(message: WidgetMessage, previous: WidgetMessage | undefined): HTMLElement {
+function buildRow(
+  message: WidgetMessage,
+  previous: WidgetMessage | undefined,
+  options: TranscriptOptions,
+): HTMLElement {
   const isVisitor = message.direction === MESSAGE_DIRECTION.INBOUND
   const isFirst = startsGroup(message, previous)
   const sentAt = new Date(message.createdAt)
@@ -83,9 +90,9 @@ function buildRow(message: WidgetMessage, previous: WidgetMessage | undefined): 
 
   const bubble = document.createElement('div')
   bubble.className = `bubble ${isVisitor ? 'bubble-visitor' : 'bubble-bot'}`
-  bubble.append(buildFormattedFragment(message.content ?? ''), buildMeta(sentAt, isVisitor))
+  bubble.append(buildFormattedFragment(message.content ?? ''), buildMeta(sentAt, isVisitor, options.localeCode))
 
-  if (!isVisitor) row.append(isFirst ? buildMascot('mascot mascot-bubble') : buildSpacer())
+  if (!isVisitor) row.append(isFirst ? buildMascot('mascot mascot-bubble', options.avatarSrc) : buildSpacer())
   row.append(bubble)
 
   return row
@@ -99,7 +106,7 @@ function buildSpacer(): HTMLElement {
   return spacer
 }
 
-export function buildTranscriptNodes(messages: readonly WidgetMessage[]): readonly Node[] {
+export function buildTranscriptNodes(messages: readonly WidgetMessage[], options: TranscriptOptions): readonly Node[] {
   const nodes: Node[] = []
   let lastDay = 0
 
@@ -109,10 +116,10 @@ export function buildTranscriptNodes(messages: readonly WidgetMessage[]): readon
 
     if (Number.isFinite(day) && day !== lastDay) {
       lastDay = day
-      nodes.push(buildDivider(sentAt))
+      nodes.push(buildDivider(sentAt, options))
     }
 
-    nodes.push(buildRow(message, messages[index - 1]))
+    nodes.push(buildRow(message, messages[index - 1], options))
   })
 
   return nodes
