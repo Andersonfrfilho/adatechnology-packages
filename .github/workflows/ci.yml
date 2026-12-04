@@ -125,6 +125,10 @@ jobs:
         with:
           bun-version: "1.4.4"
 
+      # With an affected-only filter the build cache may not hold the cryptography dependencies (secret-envelope).
+      - name: Build cryptography dependencies
+        run: ./node_modules/.bin/turbo run build --filter='@adatechnology/cryptography^...'
+
       - name: Test cryptography ML-DSA on Bun 1.4
         working-directory: packages/backend/cryptography
         env:
