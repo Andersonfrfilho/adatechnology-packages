@@ -22,6 +22,8 @@ export type UseSitePreviewChannelParams = {
   /** Onde guardar a rolagem; padrão `channel`. Uma chave por tela de prévia. */
   readonly storageKey?: string
   readonly debounceMilliseconds?: number
+  /** Origem do site dentro do iframe quando ele mora em outro endereço (ex.: `https://www.exemplo.com`). Padrão: o domínio do painel. */
+  readonly frameOrigin?: string
 }
 
 export function useSitePreviewChannel(params: UseSitePreviewChannelParams): void {
@@ -29,18 +31,24 @@ export function useSitePreviewChannel(params: UseSitePreviewChannelParams): void
   const channel = params.channel ?? DEFAULT_PREVIEW_CHANNEL
   const storageKey = params.storageKey ?? channel
   const delay = params.debounceMilliseconds ?? DEFAULT_DEBOUNCE_MILLISECONDS
+  const frameOriginRef = useRef(params.frameOrigin)
+  frameOriginRef.current = params.frameOrigin
+
+  function expectedOrigin(): string {
+    return frameOriginRef.current ?? window.location.origin
+  }
   const latestRef = useRef({ payload, focus })
   latestRef.current = { payload, focus }
 
   function post(message: HostMessage): void {
     const target = frameRef.current?.contentWindow
     if (target === null || target === undefined) return
-    target.postMessage(wrapHostMessage(channel, message), window.location.origin)
+    target.postMessage(wrapHostMessage(channel, message), expectedOrigin())
   }
 
   useEffect(() => {
     function handleMessage(event: MessageEvent): void {
-      if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return
+      if (event.origin !== expectedOrigin() || event.source !== frameRef.current?.contentWindow) return
       const message = parseGuestMessage(event.data, channel)
       if (message === undefined) return
       if (message.type === 'scroll') {

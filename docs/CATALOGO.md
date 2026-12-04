@@ -1001,11 +1001,12 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Para quê:** Prévia ao vivo do site dentro do painel que o edita, sem reimplementar o iframe, o zoom nem o protocolo de rolagem.
 - **O que você ganha:**
   - Painel (host): `SitePreview` (iframe em escala, seletor Computador/Tablet/Celular, zoom, "Ajustar", mão, Expandir lado a lado, tela cheia com foco preso, coluna fixa `spv-sticky`) ou, para desenhar a própria moldura, `useSitePreviewChannel` (envio do rascunho com debounce, foco, recarga de dados e rolagem guardada), `usePreviewPan`, `computePreviewScale`
-  - Site (guest, sem React): `createPreviewGuest` registra as seções por `data-preview-field="chave"` (ou `registerSection`), destaca a seção em edição e rola até ela só se não estiver inteira na janela, devolve a rolagem depois de recarregar e entrega o rascunho (`onState`) e o pedido de recarga (`onRefresh`); fora de um iframe do mesmo domínio não faz nada
-  - Protocolo versionado (`parseHostMessage`, `parseGuestMessage`): só mensagens do mesmo domínio e do canal; formato inválido é descartado
+  - Site (guest, sem React): `createPreviewGuest` registra as seções por `data-preview-field="chave"` (ou `registerSection`), destaca a seção em edição e rola até ela só se não estiver inteira na janela, devolve a rolagem depois de recarregar e entrega o rascunho (`onState`) e o pedido de recarga (`onRefresh`); fora de um iframe não faz nada
+  - Painel e site em endereços diferentes (`painel.<zona>` e `<zona>`): `frameOrigin` no painel e `hostOrigins` no site; sem eles, só o mesmo domínio
+  - Protocolo versionado (`parseHostMessage`, `parseGuestMessage`): só mensagens de origem permitida e do canal; formato inválido é descartado
   - Tema por `--spv-*`; rótulos `sitePreviewLabelsPtBr`/`En`; tooltip da casa por `renderTooltip`
 - **Entradas:** `src/index.ts` (host), `src/guest/index.ts` (site), `styles.css`
-- **Precisa de:** Nenhuma no servidor. O site precisa servir uma rota de prévia (ex.: `/?preview=1`) no mesmo domínio do painel. Peers: `react`, `react-dom` (opcionais: o subpath `./guest` não usa React).
+- **Precisa de:** Nenhuma no servidor. O site precisa servir uma rota de prévia (ex.: `/?preview=1`); em outro domínio, liberar o painel em `frame-ancestors`. Peers: `react`, `react-dom` (opcionais: o subpath `./guest` não usa React).
 - **Compatibilidade:** React 18+; navegadores com `MutationObserver` e `sessionStorage` opcional.
 - **Usado por:** `reservada` (hoje com a cópia local de mesma API em `apps/frontend-panel/src/ui/sitePreview` e `apps/frontend-site/src/preview/sdk`, até a publicação)
 
