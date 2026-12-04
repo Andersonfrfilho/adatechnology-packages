@@ -11,6 +11,8 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "tsconfig*.json"
+      - "turbo.json"
+      - ".github/**"
   pull_request:
     branches: [main]
 
@@ -18,7 +20,70 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Build once; check and test restore its turbo cache and run in parallel.
   build:
+    runs-on: ubuntu-latest
+    outputs:
+      filter: ${{ steps.scope.outputs.filter }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # PRs run only what the diff touches plus its dependents. Anything that can change every
+      # package (lockfile, workspace/tsconfig/turbo config, workflows) runs everything, and so
+      # does push to main, because publish trusts that run.
+      - name: Scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          filter=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base_sha=$(git rev-parse "origin/$BASE_REF")
+            if git diff --name-only "$base_sha...HEAD" | grep -Eq '^(pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|bun\.lock|\.npmrc|turbo\.json|tsconfig[^/]*\.json|eslint\.config\.mjs|\.github/)'; then
+              echo "Root file changed: full run"
+            else
+              filter="...[$base_sha]"
+              echo "Affected-only run: $filter"
+            fi
+          fi
+          echo "filter=$filter" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup
+        with:
+          save-turbo-cache: 'true'
+
+      - name: Build all packages
+        env:
+          FILTER: ${{ steps.scope.outputs.filter }}
+        run: ./node_modules/.bin/turbo run build --concurrency=4 --log-order=grouped --filter='!bun-app-example' --filter='!fiscal-example' --filter='!fiscal-example-frontend' ${FILTER:+--filter="$FILTER"}
+
+  # nestjs-auth-keycloak and nestjs-keycloak-admin reference a "../http" project that does
+  # not exist on main, and nestjs-http-client's project reference to @adatechnology/logger
+  # requires logger to be a composite project, which conflicts with logger's tsup dts build
+  # (TS6307). All three are pre-existing, unrelated to this branch — excluded in the check step so that
+  # defect doesn't block every other package's publish gate.
+  typecheck:
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Typecheck all packages
+        env:
+          FILTER: ${{ needs.build.outputs.filter }}
+        run: ./node_modules/.bin/turbo run check --concurrency=4 --log-order=grouped --filter='!@adatechnology/nestjs-http-client' --filter='!@adatechnology/nestjs-auth-keycloak' --filter='!@adatechnology/nestjs-keycloak-admin' ${FILTER:+--filter="$FILTER"}
+
+  test:
+    needs: build
     runs-on: ubuntu-latest
 
     services:
@@ -43,39 +108,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
         with:
-          version: "10.28.2"
+          fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "pnpm"
+      - uses: ./.github/actions/setup
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.3.14"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build all packages
-        run: pnpm run build:all
-
-      # nestjs-auth-keycloak and nestjs-keycloak-admin reference a "../http" project that does
-      # not exist on main, and nestjs-http-client's project reference to @adatechnology/logger
-      # requires logger to be a composite project, which conflicts with logger's tsup dts build
-      # (TS6307). All three are pre-existing, unrelated to this branch — excluded here so that
-      # defect doesn't block every other package's publish gate.
-      - name: Typecheck all packages
-        run: pnpm --filter='!@adatechnology/nestjs-http-client' --filter='!@adatechnology/nestjs-auth-keycloak' --filter='!@adatechnology/nestjs-keycloak-admin' -r --if-present run check
-
+      # Tests are never cached (turbo.json: cache false): a green run always executed them.
+      # turbo is called directly (not via `pnpm run`) so node_modules/.bin stays off PATH.
       - name: Test all packages
-        run: pnpm -r --if-present run test
+        env:
+          FILTER: ${{ needs.build.outputs.filter }}
+        run: ./node_modules/.bin/turbo run test --concurrency=4 --log-order=grouped --filter='!bun-app-example' --filter='!fiscal-example' --filter='!fiscal-example-frontend' ${FILTER:+--filter="$FILTER"}
 
       - name: Setup Bun 1.4 (ML-DSA)
         uses: oven-sh/setup-bun@v2

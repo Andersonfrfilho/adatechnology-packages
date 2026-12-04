@@ -48,8 +48,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # CI on this same commit already built everything and saved the turbo cache under this key,
+      # so the build below is cache hits; any miss is simply rebuilt.
+      - name: Restore turbo cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.event.workflow_run.head_sha || github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-
+
       - name: Build all packages
-        run: pnpm run build:all
+        run: ./node_modules/.bin/turbo run build --concurrency=4 --log-order=grouped --filter='!bun-app-example' --filter='!fiscal-example' --filter='!fiscal-example-frontend'
 
       - name: Version packages
         run: pnpm changeset version

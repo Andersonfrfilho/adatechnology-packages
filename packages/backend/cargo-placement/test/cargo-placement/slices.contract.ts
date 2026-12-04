@@ -463,8 +463,11 @@ describe('os limites do baú na carga dividida (spec 095)', () => {
    * lugar nunca saturava o limite e cada caixa pagava a varredura inteira do baú.
    */
   test('não varre o baú inteiro por caixa quando a sobra não tem lugar', () => {
-    const startedAt = performance.now()
+    let seatAttempts = 0
     const plan = resolveCargoPlacement({
+      onSeatAttempt: () => {
+        seatAttempts += 1
+      },
       bed: BED,
       boxes: Array.from({ length: 12 }, (_, stop) =>
         box({
@@ -479,7 +482,8 @@ describe('os limites do baú na carga dividida (spec 095)', () => {
     })
 
     expect(plan).not.toBeNull()
-    expect(performance.now() - startedAt).toBeLessThan(50)
+    /** Mede só o laço de assento por caixa (não os demais usos de `failedAt`): 900 caixas fazem ~318 tentativas; sem a memória de formato, ~18 mil. */
+    expect(seatAttempts).toBeLessThan(1000)
   })
 })
 
