@@ -1,0 +1,37 @@
+{
+  "launcher": {
+    "open": "Chat with us",
+    "close": "Close chat"
+  },
+  "header": {
+    "title": "Chat",
+    "subtitle": "online now"
+  },
+  "transcript": {
+    "today": "today",
+    "yesterday": "yesterday"
+  },
+  "composer": {
+    "placeholder": "Message",
+    "send": "Send message",
+    "record": "Record audio",
+    "stopRecording": "Stop recording"
+  },
+  "notification": {
+    "title": "Chat",
+    "body": "You have a new message in the conversation."
+  },
+  "launcherBadge": "unread messages",
+  "status": {
+    "starting": "Opening conversation…",
+    "startFailed": "We couldn't open the conversation. Please try again in a moment.",
+    "sendFailed": "Your message wasn't sent. Please try again.",
+    "handedOff": "A team member has been called and will reply here.",
+    "recording": "Recording… tap the microphone to send.",
+    "transcribing": "Transcribing your audio…",
+    "audioFailed": "I couldn't understand the audio. Could you type it?",
+    "audioBusy": "Too many audio messages right now. Try again in {seconds}s — or type your message and I'll answer right away.",
+    "audioUnavailable": "Audio is unavailable at the moment. Type your message here and I'll continue with you.",
+    "microphoneDenied": "No access to the microphone. You can type here."
+  }
+}

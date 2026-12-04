@@ -1,0 +1,37 @@
+{
+  "launcher": {
+    "open": "在线咨询",
+    "close": "关闭对话"
+  },
+  "header": {
+    "title": "在线客服",
+    "subtitle": "当前在线"
+  },
+  "transcript": {
+    "today": "今天",
+    "yesterday": "昨天"
+  },
+  "composer": {
+    "placeholder": "输入消息",
+    "send": "发送消息",
+    "record": "录制语音",
+    "stopRecording": "停止录音"
+  },
+  "notification": {
+    "title": "在线客服",
+    "body": "对话中有一条新消息。"
+  },
+  "launcherBadge": "条未读消息",
+  "status": {
+    "starting": "正在开启对话…",
+    "startFailed": "无法开启对话，请稍后再试。",
+    "sendFailed": "消息未能发送，请重试。",
+    "handedOff": "已通知工作人员，将在此回复您。",
+    "recording": "正在录音…点击麦克风发送。",
+    "transcribing": "正在转写您的语音…",
+    "audioFailed": "我没能听懂这段语音，可以改用文字吗？",
+    "audioBusy": "当前语音消息过多，请在 {seconds} 秒后重试，或直接输入文字，我会马上回复。",
+    "audioUnavailable": "语音功能暂时不可用，请在此输入文字，我会继续为您服务。",
+    "microphoneDenied": "无法使用麦克风，您可以在此输入文字。"
+  }
+}

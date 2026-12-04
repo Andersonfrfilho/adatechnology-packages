@@ -55,3 +55,47 @@ describe('parseMarkup', () => {
     expect(parseMarkup('')).toEqual([])
   })
 })
+
+describe('parseMarkup — links', () => {
+  it('transforma https em link', () => {
+    expect(parseMarkup('Veja https://exemplo.com/a?b=1 agora')).toEqual([
+      { type: 'text', value: 'Veja ' },
+      { type: 'link', url: 'https://exemplo.com/a?b=1' },
+      { type: 'text', value: ' agora' },
+    ])
+  })
+
+  it('deixa a pontuacao final fora do link', () => {
+    expect(parseMarkup('Acesse https://exemplo.com.')).toEqual([
+      { type: 'text', value: 'Acesse ' },
+      { type: 'link', url: 'https://exemplo.com' },
+      { type: 'text', value: '.' },
+    ])
+  })
+
+  it('mantem http e javascript como texto', () => {
+    expect(parseMarkup('http://exemplo.com')).toEqual([{ type: 'text', value: 'http://exemplo.com' }])
+    expect(parseMarkup('javascript:alert(1)')).toEqual([{ type: 'text', value: 'javascript:alert(1)' }])
+  })
+
+  it('aceita marcacao em volta do link', () => {
+    expect(parseMarkup('*veja https://exemplo.com*')).toEqual([
+      {
+        type: 'marked',
+        tag: 'strong',
+        children: [
+          { type: 'text', value: 'veja ' },
+          { type: 'link', url: 'https://exemplo.com' },
+        ],
+      },
+    ])
+  })
+
+  it('nao deixa o sublinhado do endereco virar italico', () => {
+    expect(parseMarkup('https://exemplo.com/a_b_c e _ok_')).toEqual([
+      { type: 'link', url: 'https://exemplo.com/a_b_c' },
+      { type: 'text', value: ' e ' },
+      { type: 'marked', tag: 'em', children: [{ type: 'text', value: 'ok' }] },
+    ])
+  })
+})

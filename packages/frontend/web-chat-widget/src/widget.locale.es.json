@@ -1,0 +1,37 @@
+{
+  "launcher": {
+    "open": "Hablar con nosotros",
+    "close": "Cerrar conversación"
+  },
+  "header": {
+    "title": "Chat",
+    "subtitle": "en línea ahora"
+  },
+  "transcript": {
+    "today": "hoy",
+    "yesterday": "ayer"
+  },
+  "composer": {
+    "placeholder": "Mensaje",
+    "send": "Enviar mensaje",
+    "record": "Grabar audio",
+    "stopRecording": "Detener grabación"
+  },
+  "notification": {
+    "title": "Chat",
+    "body": "Tienes un mensaje nuevo en la conversación."
+  },
+  "launcherBadge": "mensajes sin leer",
+  "status": {
+    "starting": "Abriendo conversación…",
+    "startFailed": "No se pudo abrir la conversación. Inténtalo de nuevo en unos instantes.",
+    "sendFailed": "Tu mensaje no se envió. Inténtalo de nuevo.",
+    "handedOff": "Se avisó a una persona del equipo y responderá por aquí.",
+    "recording": "Grabando… toca el micrófono para enviar.",
+    "transcribing": "Transcribiendo tu audio…",
+    "audioFailed": "No pude entender el audio. ¿Puedes escribirlo?",
+    "audioBusy": "Demasiados audios al mismo tiempo. Inténtalo de nuevo en {seconds}s, o escribe tu mensaje y respondo ahora mismo.",
+    "audioUnavailable": "El audio no está disponible en este momento. Escribe tu mensaje aquí y sigo contigo.",
+    "microphoneDenied": "Sin acceso al micrófono. Puedes escribir aquí."
+  }
+}

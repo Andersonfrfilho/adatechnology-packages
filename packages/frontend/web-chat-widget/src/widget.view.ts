@@ -11,8 +11,16 @@ import { applyIcon } from './widget.icon'
 import { buildMascot } from './widget.mascot'
 import { applyWidgetStyle } from './widget.style'
 import { buildTranscriptNodes } from './widget.transcript'
-import locale from './widget.locale.json'
+import type { ResolvedLocale } from './widget.locale'
 import type { WidgetViewHandlers, WidgetViewState } from './types/widget.types'
+
+export type WidgetViewBranding = {
+  readonly locale: ResolvedLocale
+  readonly title?: string | undefined
+  readonly subtitle?: string | undefined
+  readonly launcherLabel?: string | undefined
+  readonly avatarSrc?: string | undefined
+}
 
 /**
  * Monta a arvore uma vez e so troca conteudo depois.
@@ -23,6 +31,8 @@ import type { WidgetViewHandlers, WidgetViewState } from './types/widget.types'
  */
 export class WidgetView {
   readonly #handlers: WidgetViewHandlers
+  readonly #branding: WidgetViewBranding
+  readonly #locale: ResolvedLocale['texts']
   readonly #launcher = document.createElement('button')
   readonly #badge = document.createElement('span')
   readonly #panel = document.createElement('section')
@@ -35,8 +45,10 @@ export class WidgetView {
   readonly #send = document.createElement('button')
   #renderedIds = ''
 
-  constructor(root: ShadowRoot, handlers: WidgetViewHandlers) {
+  constructor(root: ShadowRoot, handlers: WidgetViewHandlers, branding: WidgetViewBranding) {
     this.#handlers = handlers
+    this.#branding = branding
+    this.#locale = branding.locale.texts
 
     applyWidgetStyle(root)
     root.append(this.#launcher, this.#panel)
@@ -50,19 +62,20 @@ export class WidgetView {
     this.#launcher.type = 'button'
 
     const label = document.createElement('span')
-    label.textContent = locale.launcher.open
+    label.textContent = this.#branding.launcherLabel ?? this.#locale.launcher.open
 
     this.#badge.className = 'badge'
     this.#badge.hidden = true
 
-    this.#launcher.append(buildMascot('mascot mascot-launcher'), label, this.#badge)
+    this.#launcher.setAttribute('aria-label', label.textContent)
+    this.#launcher.append(buildMascot('mascot mascot-launcher', this.#branding.avatarSrc), label, this.#badge)
     this.#launcher.addEventListener('click', this.#handlers.onToggle)
   }
 
   #buildPanel(): void {
     this.#panel.className = 'panel'
     this.#panel.hidden = true
-    this.#panel.setAttribute('aria-label', locale.header.title)
+    this.#panel.setAttribute('aria-label', this.#branding.title ?? this.#locale.header.title)
 
     this.#transcript.className = 'transcript'
     this.#transcript.setAttribute('role', 'log')
@@ -94,20 +107,20 @@ export class WidgetView {
     heading.className = 'header-heading'
     const title = document.createElement('p')
     title.className = 'header-title'
-    title.textContent = locale.header.title
+    title.textContent = this.#branding.title ?? this.#locale.header.title
     const subtitle = document.createElement('p')
     subtitle.className = 'header-subtitle'
-    subtitle.textContent = locale.header.subtitle
+    subtitle.textContent = this.#branding.subtitle ?? this.#locale.header.subtitle
     heading.append(title, subtitle)
 
     const close = document.createElement('button')
     close.className = 'close'
     close.type = 'button'
     close.textContent = '×'
-    close.setAttribute('aria-label', locale.launcher.close)
+    close.setAttribute('aria-label', this.#locale.launcher.close)
     close.addEventListener('click', this.#handlers.onToggle)
 
-    header.append(buildMascot('mascot mascot-header'), heading, close)
+    header.append(buildMascot('mascot mascot-header', this.#branding.avatarSrc), heading, close)
 
     return header
   }
@@ -120,13 +133,13 @@ export class WidgetView {
     this.#input.type = 'text'
     this.#input.maxLength = MESSAGE_MAX_LENGTH
     this.#input.autocomplete = 'off'
-    this.#input.placeholder = locale.composer.placeholder
-    this.#input.setAttribute('aria-label', locale.composer.placeholder)
+    this.#input.placeholder = this.#locale.composer.placeholder
+    this.#input.setAttribute('aria-label', this.#locale.composer.placeholder)
 
     this.#send.className = 'icon-button send'
     this.#send.type = 'submit'
     applyIcon(this.#send, 'send')
-    this.#send.setAttribute('aria-label', locale.composer.send)
+    this.#send.setAttribute('aria-label', this.#locale.composer.send)
 
     composer.addEventListener('submit', (event) => {
       event.preventDefault()
@@ -163,7 +176,7 @@ export class WidgetView {
 
     this.#badge.hidden = state.unreadCount === 0
     this.#badge.textContent = String(state.unreadCount)
-    this.#badge.setAttribute('aria-label', `${state.unreadCount} ${locale.launcherBadge}`)
+    this.#badge.setAttribute('aria-label', `${state.unreadCount} ${this.#locale.launcherBadge}`)
 
     this.#send.disabled = state.isBusy
     this.#typing.hidden = !state.isBusy
@@ -188,7 +201,10 @@ export class WidgetView {
     this.#input.type = hint.type
 
     this.#mic.classList.toggle('mic-recording', state.isRecording)
-    this.#mic.setAttribute('aria-label', state.isRecording ? locale.composer.stopRecording : locale.composer.record)
+    this.#mic.setAttribute(
+      'aria-label',
+      state.isRecording ? this.#locale.composer.stopRecording : this.#locale.composer.record,
+    )
     this.#mic.setAttribute('aria-pressed', String(state.isRecording))
   }
 
@@ -198,7 +214,13 @@ export class WidgetView {
     if (ids === this.#renderedIds) return
 
     this.#renderedIds = ids
-    this.#transcript.replaceChildren(...buildTranscriptNodes(state.transcript.messages))
+    this.#transcript.replaceChildren(
+      ...buildTranscriptNodes(state.transcript.messages, {
+        localeCode: this.#branding.locale.code,
+        texts: this.#locale,
+        avatarSrc: this.#branding.avatarSrc,
+      }),
+    )
     this.#transcript.scrollTop = this.#transcript.scrollHeight
   }
 

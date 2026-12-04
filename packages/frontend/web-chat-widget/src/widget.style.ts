@@ -119,6 +119,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 .mascot { display: block; color: var(--ada-navy); --ada-mascot-accent: var(--ada-cyan); }
 .mascot svg { display: block; width: 100%; height: 100%; }
+.mascot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 /* Sobre o gradiente azul do launcher e do cabecalho o ciano da marca encostaria no fundo. */
 .mascot-launcher { width: 34px; height: 34px; color: #ffffff; --ada-mascot-accent: #a5f3fc; }
@@ -250,6 +251,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   box-shadow: 0 1px 1px rgba(13, 27, 62, 0.10);
 }
 
+.bubble a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
 .bubble-bot { background: var(--ada-bubble-bot); border-top-left-radius: 4px; }
 .bubble-visitor { background: var(--ada-bubble-visitor); border-top-right-radius: 4px; }
 

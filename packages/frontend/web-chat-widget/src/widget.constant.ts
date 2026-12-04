@@ -13,6 +13,16 @@ export const WIDGET_TAG_NAME = 'ada-chat-widget'
 /** Atributo obrigatorio: a origem da API muda por ambiente e nunca e chutada no codigo. */
 export const API_BASE_ATTRIBUTE = 'api-base'
 
+/** Atributos opcionais de marca: ausentes, o widget fica como sempre foi (portugues, mascote da Ada). */
+export const WIDGET_ATTRIBUTE = {
+  LOCALE: 'locale',
+  TITLE: 'title',
+  SUBTITLE: 'subtitle',
+  LAUNCHER_LABEL: 'launcher-label',
+  AVATAR_SRC: 'avatar-src',
+  SESSION_ID: 'session-id',
+} as const
+
 export const WIDGET_PATH = {
   SESSIONS: '/v1/widget/sessions',
   MESSAGES: (sessionId: string): string => `/v1/widget/sessions/${sessionId}/messages`,

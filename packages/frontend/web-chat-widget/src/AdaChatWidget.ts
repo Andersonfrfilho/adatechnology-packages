@@ -13,11 +13,14 @@ import {
   HANDOFF_OUTCOME,
   MESSAGE_DIRECTION,
   SESSION_STORAGE_KEY,
+  WIDGET_ATTRIBUTE,
 } from './widget.constant'
 import { toAudioFailureMessage } from './widget.failure'
-import locale from './widget.locale.json'
+import { resolveAvatarSrc } from './widget.avatar'
+import { resolveLocale, type ResolvedLocale } from './widget.locale'
 import { WidgetNotifier } from './widget.notify'
 import { AudioRecorder, isRecordingSupported } from './widget.recorder'
+import { resolveInitialSession } from './widget.session'
 import { WidgetView } from './widget.view'
 import type { WidgetTranscript } from './types/widget.types'
 
@@ -33,7 +36,9 @@ export class AdaChatWidget extends HTMLElement {
   #api?: WidgetApi
   #view?: WidgetView
   readonly #recorder = new AudioRecorder()
-  readonly #notifier = new WidgetNotifier()
+  #notifier = new WidgetNotifier({ title: '', body: '' })
+  #locale: ResolvedLocale = resolveLocale(undefined)
+  #hasFixedSession = false
   #unsubscribe: (() => void) | undefined
   #sessionId = ''
   #isOpen = false
@@ -50,16 +55,43 @@ export class AdaChatWidget extends HTMLElement {
     if (!baseUrl) throw new Error(`<ada-chat-widget> requires the ${API_BASE_ATTRIBUTE} attribute`)
 
     this.#api = new WidgetApi({ baseUrl })
-    this.#sessionId = sessionStorage.getItem(SESSION_STORAGE_KEY) ?? ''
-    this.#view = new WidgetView(this.attachShadow({ mode: 'open' }), {
-      onToggle: () => void this.#toggle(),
-      onSubmit: (text) => void this.#submit(text),
-      // Navegador sem `MediaRecorder` nao recebe o callback, e o microfone nem chega a existir.
-      ...(isRecordingSupported() ? { onToggleRecording: () => void this.#toggleRecording() } : {}),
+    const title = this.#readText(WIDGET_ATTRIBUTE.TITLE)
+    this.#locale = resolveLocale(this.getAttribute(WIDGET_ATTRIBUTE.LOCALE))
+    this.#notifier = new WidgetNotifier({
+      title: title ?? this.#locale.texts.notification.title,
+      body: this.#locale.texts.notification.body,
     })
+
+    const session = resolveInitialSession(
+      this.getAttribute(WIDGET_ATTRIBUTE.SESSION_ID),
+      sessionStorage.getItem(SESSION_STORAGE_KEY),
+    )
+    this.#sessionId = session.sessionId
+    this.#hasFixedSession = session.isFixed
+
+    this.#view = new WidgetView(
+      this.attachShadow({ mode: 'open' }),
+      {
+        onToggle: () => void this.#toggle(),
+        onSubmit: (text) => void this.#submit(text),
+        // Navegador sem `MediaRecorder` nao recebe o callback, e o microfone nem chega a existir.
+        ...(isRecordingSupported() ? { onToggleRecording: () => void this.#toggleRecording() } : {}),
+      },
+      {
+        locale: this.#locale,
+        title,
+        subtitle: this.#readText(WIDGET_ATTRIBUTE.SUBTITLE),
+        launcherLabel: this.#readText(WIDGET_ATTRIBUTE.LAUNCHER_LABEL),
+        avatarSrc: resolveAvatarSrc(this.getAttribute(WIDGET_ATTRIBUTE.AVATAR_SRC)),
+      },
+    )
 
     document.addEventListener('visibilitychange', this.#handleVisibilityChange)
     this.#render()
+  }
+
+  #readText(attribute: string): string | undefined {
+    return this.getAttribute(attribute)?.trim() || undefined
   }
 
   disconnectedCallback(): void {
@@ -117,7 +149,7 @@ export class AdaChatWidget extends HTMLElement {
     if (!this.#api || this.#isBusy) return
 
     this.#isBusy = true
-    this.#setStatus(this.#sessionId ? '' : locale.status.starting)
+    this.#setStatus(this.#sessionId ? '' : this.#locale.texts.status.starting)
 
     try {
       if (!this.#sessionId) await this.#openSession()
@@ -125,9 +157,12 @@ export class AdaChatWidget extends HTMLElement {
       this.#listen()
       this.#setStatus('')
     } catch {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY)
-      this.#sessionId = ''
-      this.#setStatus(locale.status.startFailed, true)
+      // Sessao do host nao se descarta: ele a abriu, e criar outra desligaria o usuario da conversa dele.
+      if (!this.#hasFixedSession) {
+        sessionStorage.removeItem(SESSION_STORAGE_KEY)
+        this.#sessionId = ''
+      }
+      this.#setStatus(this.#locale.texts.status.startFailed, true)
     } finally {
       this.#isBusy = false
       this.#render()
@@ -204,9 +239,9 @@ export class AdaChatWidget extends HTMLElement {
     try {
       await this.#recorder.start(() => void this.#finishRecording())
       this.#isRecording = true
-      this.#setStatus(locale.status.recording)
+      this.#setStatus(this.#locale.texts.status.recording)
     } catch {
-      this.#setStatus(locale.status.microphoneDenied, true)
+      this.#setStatus(this.#locale.texts.status.microphoneDenied, true)
     }
   }
 
@@ -217,14 +252,14 @@ export class AdaChatWidget extends HTMLElement {
     if (!audio || !this.#api || !this.#sessionId) return this.#setStatus('')
 
     this.#isBusy = true
-    this.#setStatus(locale.status.transcribing)
+    this.#setStatus(this.#locale.texts.status.transcribing)
 
     try {
       const { outcome } = await this.#api.postAudio({ sessionId: this.#sessionId, audio })
       await this.#refresh()
-      this.#setStatus(HANDOFF_OUTCOME.includes(outcome) ? locale.status.handedOff : '')
+      this.#setStatus(HANDOFF_OUTCOME.includes(outcome) ? this.#locale.texts.status.handedOff : '')
     } catch (error) {
-      this.#setStatus(toAudioFailureMessage(error), true)
+      this.#setStatus(toAudioFailureMessage(error, this.#locale.texts), true)
     } finally {
       this.#isBusy = false
       this.#render()
@@ -240,9 +275,9 @@ export class AdaChatWidget extends HTMLElement {
     try {
       const { outcome } = await this.#api.postMessage({ sessionId: this.#sessionId, text })
       await this.#refresh()
-      this.#setStatus(HANDOFF_OUTCOME.includes(outcome) ? locale.status.handedOff : '')
+      this.#setStatus(HANDOFF_OUTCOME.includes(outcome) ? this.#locale.texts.status.handedOff : '')
     } catch {
-      this.#setStatus(locale.status.sendFailed, true)
+      this.#setStatus(this.#locale.texts.status.sendFailed, true)
     } finally {
       this.#isBusy = false
       this.#render()
