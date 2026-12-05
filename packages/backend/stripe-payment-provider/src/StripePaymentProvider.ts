@@ -53,6 +53,7 @@ import type {
 } from '@adatechnology/payment-contracts'
 
 import {
+  STRIPE_API_VERSION,
   STRIPE_BOLETO_MAX_DAYS,
   STRIPE_HANDLED_EVENTS,
   STRIPE_METADATA,
@@ -73,7 +74,7 @@ export type StripeProviderConfig = {
   readonly webhookSecret: string
   /** Sufixo do texto da fatura do cartão (até 22 caracteres, junto do nome da conta). */
   readonly statementDescriptorSuffix?: string | undefined
-  /** Fixa a versão da API (`Stripe-Version`). Sem valor vale a versão padrão da conta. */
+  /** Versão da API (`Stripe-Version`). Sem valor vale `STRIPE_API_VERSION`, fixada no pacote. */
   readonly apiVersion?: string | undefined
   readonly apiUrl?: string | undefined
   /** Relógio para a tolerância da assinatura (testes). */
@@ -250,7 +251,7 @@ export function createStripePaymentProvider(config: StripeProviderConfig): Strip
   const http = createStripeHttp({
     secretKey,
     apiUrl: config.apiUrl,
-    apiVersion: config.apiVersion,
+    apiVersion: config.apiVersion ?? STRIPE_API_VERSION,
     fetch: config.fetch,
   })
   const isLiveMode = STRIPE_SECRET_KEY_PREFIX.LIVE.some((prefix) => secretKey.startsWith(prefix))
@@ -333,7 +334,7 @@ export function createStripePaymentProvider(config: StripeProviderConfig): Strip
       body: {
         ...baseIntent(params),
         // Cartão inclui Apple Pay e Google Pay no Payment Element (o navegador decide se mostra a carteira).
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         statement_descriptor_suffix: config.statementDescriptorSuffix?.slice(0, 22),
         ...(installments ? { payment_method_options: { card: { installments: { enabled: true } } } } : {}),
       },
@@ -355,7 +356,7 @@ export function createStripePaymentProvider(config: StripeProviderConfig): Strip
       idempotencyKey: params.idempotencyKey,
       body: {
         ...baseIntent(params),
-        payment_method_types: ['pix'],
+        allowed_payment_method_types: ['pix'],
         payment_method_data: {
           type: 'pix',
           billing_details: { ...billingDetails(params.payer), tax_id: digitsOnly(params.payer?.document) },
@@ -386,7 +387,7 @@ export function createStripePaymentProvider(config: StripeProviderConfig): Strip
       idempotencyKey: params.idempotencyKey,
       body: {
         ...baseIntent(params),
-        payment_method_types: ['boleto'],
+        allowed_payment_method_types: ['boleto'],
         payment_method_data: {
           type: 'boleto',
           billing_details: billingDetails(params.payer),
@@ -536,7 +537,7 @@ export function createStripePaymentProvider(config: StripeProviderConfig): Strip
         idempotencyKey: params.idempotencyKey,
         body: {
           ...baseIntent({ ...params, kind: CHARGE_KIND.EMBEDDED }),
-          payment_method_types: ['card'],
+          allowed_payment_method_types: ['card'],
           payment_method: params.cardToken,
           capture_method: 'manual',
           confirm: true,

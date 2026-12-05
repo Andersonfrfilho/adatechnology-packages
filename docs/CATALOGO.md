@@ -1251,6 +1251,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
   - Webhook `Stripe-Signature` (HMAC sobre o corpo cru, tolerância de 5 min, vários `v1`), estado lido em `GET /v1/payment_intents/:id`; `eventId` = `<intent>:<estado>`; aviso de outro modo (teste × produção) ignorado
   - `getPaymentDetails`: estado, recebido, estornado, contestação, meio (carteira/crédito/débito/Pix/boleto) e bruto/taxa/líquido/data do repasse, para conferir aviso e fechar o caixa
   - **Cartão salvo** (`EmbeddedSavedCardPort` do contracts): `prepareCardSaving` (cliente da Stripe sem dado pessoal + `setup_future_usage` na intenção aberta; o navegador chama `elements.fetchUpdates()`), `savedCardOf` (token `pm_...`, bandeira com Elo/Hipercard por `display_brand`, final e validade, só se a cobrança foi marcada e paga), `payWithSavedCard` (confirma a mesma intenção; 3DS volta com `requiresAction` e o `clientSecret`; recusa = `CardRefusedError`) e `forgetSavedCard` (detach)
+  - Tipos de pagamento por `allowed_payment_method_types` (lista explícita; nunca `payment_method_types`) e versão da API fixada em `STRIPE_API_VERSION` (`2026-11-18.endive`; `apiVersion` na configuração troca)
 - **Entradas:** `src/index.ts`
 - **Precisa de:** chave secreta da conta recebedora e segredo do endpoint do webhook (uma instância por conta); no navegador, Stripe.js com a chave pública.
 - **Compatibilidade:** Bun/Node; sem o SDK oficial (`fetch` injetável).
