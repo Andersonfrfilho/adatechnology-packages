@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/asaas-payment-provider",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "license": "MIT",
   "description": "Asaas plugin for the payment trio: Pix (QR + copy-paste), boleto, card payment links with installments, refunds, card pre-authorization and a webhook with access-token check and normalized payment events",
   "keywords": [
