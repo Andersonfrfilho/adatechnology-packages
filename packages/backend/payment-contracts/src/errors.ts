@@ -19,6 +19,10 @@ export const PAYMENT_ERROR_CODE = {
   OUTCOME_UNKNOWN: 'PAYMENT_OUTCOME_UNKNOWN',
   /** Já existe cobrança com esta chave de idempotência, mas com outro valor ou tipo. */
   CHARGE_CONFLICT: 'PAYMENT_CHARGE_CONFLICT',
+  /** O banco ou o antifraude recusou o cartão. A mensagem pode ir para quem paga. */
+  CARD_REFUSED: 'PAYMENT_CARD_REFUSED',
+  /** Cartão salvo que não existe, foi removido ou é de outra pessoa. */
+  SAVED_CARD_NOT_FOUND: 'PAYMENT_SAVED_CARD_NOT_FOUND',
 } as const
 
 export type PaymentErrorCode = (typeof PAYMENT_ERROR_CODE)[keyof typeof PAYMENT_ERROR_CODE]
@@ -44,6 +48,8 @@ const STATUS_BY_CODE: Readonly<Record<PaymentErrorCode, number>> = {
   [PAYMENT_ERROR_CODE.PROVIDER_UNAVAILABLE]: 503,
   [PAYMENT_ERROR_CODE.OUTCOME_UNKNOWN]: 504,
   [PAYMENT_ERROR_CODE.CHARGE_CONFLICT]: 409,
+  [PAYMENT_ERROR_CODE.CARD_REFUSED]: 402,
+  [PAYMENT_ERROR_CODE.SAVED_CARD_NOT_FOUND]: 404,
 }
 
 export class PaymentError extends Error {
@@ -140,6 +146,25 @@ export class PaymentOutcomeUnknownError extends PaymentError {
 export class PaymentChargeConflictError extends PaymentError {
   constructor(provider: string, reason: string) {
     super(`Cobrança em conflito no provedor ${provider}: ${reason}`, PAYMENT_ERROR_CODE.CHARGE_CONFLICT, { provider })
+  }
+}
+
+/**
+ * Recusa do cartão. `buyerMessage` é o motivo do provedor sem números (nunca ecoa o cartão) e pode ir
+ * para a tela; recusa é permanente para aquele cartão, então o host não repete.
+ */
+export class CardRefusedError extends PaymentError {
+  constructor(
+    provider: string,
+    readonly buyerMessage: string,
+  ) {
+    super(buyerMessage, PAYMENT_ERROR_CODE.CARD_REFUSED, { provider })
+  }
+}
+
+export class SavedCardNotFoundError extends PaymentError {
+  constructor() {
+    super('Cartão salvo não encontrado.', PAYMENT_ERROR_CODE.SAVED_CARD_NOT_FOUND)
   }
 }
 

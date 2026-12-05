@@ -360,10 +360,10 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 
 | Pacote | O que resolve | Entrada |
 |---|---|---|
-| [`payment-module`](#adatechnologypayment-module) | assinatura, checkout, webhook idempotente; **cobrança avulsa** por referência do host (Pix, link, boleto, balcão, caução), webhook na fila, estorno com aprovação | `createPaymentModule`, `createChargeModule` |
+| [`payment-module`](#adatechnologypayment-module) | assinatura, checkout, webhook idempotente; **cobrança avulsa** por referência do host (Pix, link, boleto, balcão, caução), webhook na fila, estorno com aprovação; **cartões salvos** (token, bandeira, 4 últimos, padrão) | `createPaymentModule`, `createChargeModule`, `createSavedCardsModule` |
 | [`payments-ui`](#adatechnologypayments-ui) | painel de cobranças (lista, detalhe, estornos com aprovação, balcão, avisos do provedor), cartão de quem paga (Pix, cartão, boleto) e conexão do provedor | `ChargesTable`, `ChargeDetail`, `PayerPaymentCard`, `ProviderConnectionForm` |
 | [`mercadopago-payment-provider`](#adatechnologymercadopago-payment-provider) | Pix, link de cartão e estorno | `createMercadoPagoPaymentProvider` |
-| [`asaas-payment-provider`](#adatechnologyasaas-payment-provider) | Pix, boleto, link de cartão com parcelas, estorno e caução | `createAsaasPaymentProvider` |
+| [`asaas-payment-provider`](#adatechnologyasaas-payment-provider) | Pix, boleto, link de cartão com parcelas, cartão digitado no app, cartão salvo (token), estorno e caução | `createAsaasPaymentProvider` |
 | [`stripe-payment-provider`](#adatechnologystripe-payment-provider) | cartão, **Apple Pay e Google Pay** no navegador (Payment Element, sem número de cartão no servidor), Pix, boleto, caução, estorno, taxa e líquido do pagamento | `createStripePaymentProvider` |
 | [`hotmart-payment-provider`](#adatechnologyhotmart-payment-provider) | Hotmart (hottok) | `createHotmartPaymentProvider` |
 
@@ -1187,6 +1187,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
   - Porta de provedor de pagamento, cobranças e eventos normalizados
   - Cobrança `embedded` (pagamento no componente do provedor dentro da página do host: `Charge.embedded.clientSecret`, nunca guardado), `resumeCharge?` + `supportsResume`, endereço do pagador (`ChargePayer.address`) para boleto
   - DTOs HTTP das cobranças (`ChargeDto`, `RefundDto`, `ChargeWithRefundsDto`, datas ISO, sem campos internos) e constantes `CHARGE_RECORD_KIND`, `CHARGE_RECORD_STATUS`, `REFUND_RECORD_STATUS`
+  - **Cartão no app e cartão salvo**: `CardPaymentPort` (`tokenizeCard`, `chargeCard` com `CardSource` = cartão digitado ou token, salvo ou gerado no navegador), guard `supportsCardPayments`, `CardToken` (token, bandeira, 4 últimos, validade, cliente do provedor), `CARD_BRAND`, erros `CardRefusedError` (402, `buyerMessage` sem números) e `SavedCardNotFoundError` (404). Independente de provedor: Asaas hoje, outro amanhã com a mesma tela
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
 - **Compatibilidade:** Isomórfico.
@@ -1197,6 +1198,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Versão:** `0.2.2` · `packages/backend/payment-module` · subpaths: `./schema`, `./testing`
 - **Para quê:** Pagamentos e assinaturas com banco: webhook idempotente, plano da pessoa, checkout, cancelamento e rotas.
 - **O que você ganha:**
+  - **Cartões salvos** (`createSavedCardsModule`, `DrizzleSavedCardStore`, tabela `payment.saved_cards`, `createInMemorySavedCardStore` em `./testing`): `saveCard` (sem duplicar o mesmo cartão; o primeiro vira padrão; máximo por pessoa), `listCards` (padrão primeiro, `isExpired`, filtro por provedor, nunca o token), `setDefaultCard`, `removeCard` (apaga o token, promove outro padrão), `resolveCardSource` (token aberto para `chargeCard`; vencido ou de outra pessoa = 404) e `markCardUsed`; `tokenCipher` opcional do host sela o token no banco
   - `createPaymentModule` com planos e ofertas; `createPaymentRoutes`
   - Webhook idempotente e entitlements
   - Provedores plugáveis (README mostra Hotmart; `mercadopago-payment-provider` segue o mesmo contrato)
@@ -1235,8 +1237,9 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **O que você ganha:**
   - `createAsaasPaymentProvider`: `createCharge` (`pix`, `boleto`, `payment_link` com `maxInstallments`), `refundCharge` (parcial), `preAuthorize`/`captureCharge`, `cancelCharge`
   - Webhook `asaas-access-token` fail-closed, evento normalizado; erros `AsaasTemporaryError`/`AsaasPermanentError`
+  - Cartão digitado no app (`chargeCard`, à vista ou parcelado, sem ir à página do Asaas) e cartão salvo (`tokenizeCard`, `chargeCard` com `{ kind: 'token' }`); recusa vira `CardRefusedError`; procura pela chave antes de criar (não cobra duas vezes); `cardBrandOf`
 - **Entradas:** `src/index.ts`
-- **Precisa de:** Chave de API da conta recebedora e token do webhook (uma instância por conta).
+- **Precisa de:** Chave de API da conta recebedora; para salvar cartão em produção, a tokenização liberada pelo Asaas na conta e token do webhook (uma instância por conta).
 - **Compatibilidade:** Bun/Node.
 - **Usado por:** `reservada` (previsto)
 
