@@ -3,12 +3,13 @@
  */
 
 import {
+  INFRA_CRON_PAUSED_SCHEDULE,
   INFRA_POWER_DIRECTION,
   INFRA_RESTART_POLICY_TYPE,
   INFRA_SERVICE_OUTCOME,
   INFRA_SERVICE_POWER_STATE,
 } from '@adatechnology/infra-contracts'
-import type { InfraRestartPolicyStoreInterface } from '@adatechnology/infra-contracts'
+import type { InfraCronScheduleStoreInterface, InfraRestartPolicyStoreInterface } from '@adatechnology/infra-contracts'
 import { isDatabaseService } from './isDatabaseService'
 import { orderServicesForPower } from './orderServicesForPower'
 import { resolveServiceErrorCode } from './resolveServiceErrorCode'
@@ -28,6 +29,8 @@ type Dependencies = {
   readonly databaseWaitSeconds: number
   /** Ausente = sem segunda tentativa: o serviço que não parar falha. */
   readonly restartPolicyStore?: InfraRestartPolicyStoreInterface
+  /** Ausente = serviço com agenda cron não é pausado: o provedor segue disparando deploys. */
+  readonly cronScheduleStore?: InfraCronScheduleStoreInterface
 }
 
 type ServiceHandler = (service: InfraServiceInstance) => Promise<InfraServiceResult>
@@ -95,7 +98,7 @@ export class RunPowerOperation {
 
   private async powerOff(context: PowerContext): Promise<readonly InfraServiceResult[]> {
     const { databases, applications, params } = context
-    const handler: ServiceHandler = (service) => this.stopService(service)
+    const handler: ServiceHandler = (service) => this.stopService({ service, environmentId: params.environmentId })
     const applicationResults = await this.runGroup({ services: applications, handler, onProgress: params.onProgress })
     const databaseResults = await this.runGroup({ services: databases, handler, onProgress: params.onProgress })
     return this.confirmStopped({ results: [...applicationResults, ...databaseResults], params })
@@ -250,7 +253,39 @@ export class RunPowerOperation {
     })
   }
 
-  private async stopService(service: InfraServiceInstance): Promise<InfraServiceResult> {
+  /**
+   * Parar o deployment não cancela a agenda cron do provedor: o próximo disparo cria deployment novo
+   * (reason "redeploy") e religa o serviço sozinho. Guarda a agenda e troca pela de pausa; o ligar devolve.
+   * Vale também para serviço já parado, que é justamente o caso em que ele continua disparando.
+   */
+  private async pauseCronSchedule(service: InfraServiceInstance, environmentId: string): Promise<void> {
+    const { gateway, cronScheduleStore } = this.dependencies
+    if (!cronScheduleStore) return
+    const reference = { environmentId, serviceId: service.serviceId }
+    const current = await gateway.getCronSchedule(reference).catch(() => null)
+    if (current === null || current === INFRA_CRON_PAUSED_SCHEDULE) return
+    await cronScheduleStore.save(reference, current)
+    await gateway.setCronSchedule({ ...reference, cronSchedule: INFRA_CRON_PAUSED_SCHEDULE })
+  }
+
+  private async restoreCronSchedule(service: InfraServiceInstance, environmentId: string): Promise<boolean> {
+    const { gateway, cronScheduleStore } = this.dependencies
+    if (!cronScheduleStore) return false
+    const reference = { environmentId, serviceId: service.serviceId }
+    const saved = await cronScheduleStore.get(reference)
+    if (!saved) return false
+    await gateway.setCronSchedule({ ...reference, cronSchedule: saved })
+    await cronScheduleStore.delete(reference)
+    return true
+  }
+
+  private async stopService(params: StartServiceParams): Promise<InfraServiceResult> {
+    // Pausa a agenda antes: parar primeiro deixa uma janela em que o disparo recria o deployment.
+    await this.pauseCronSchedule(params.service, params.environmentId)
+    return this.stopDeployments(params.service)
+  }
+
+  private async stopDeployments(service: InfraServiceInstance): Promise<InfraServiceResult> {
     const state = resolveServicePowerState(service)
     const isAlreadyOff =
       state === INFRA_SERVICE_POWER_STATE.STOPPED || state === INFRA_SERVICE_POWER_STATE.NO_DEPLOYMENT
@@ -286,6 +321,7 @@ export class RunPowerOperation {
   private async startService(params: StartServiceParams): Promise<InfraServiceResult> {
     const { service, environmentId } = params
     const { gateway } = this.dependencies
+    await this.restoreCronSchedule(service, environmentId)
     const state = resolveServicePowerState(service)
 
     // Um servico que ja esta subindo nao leva segundo comando: a espera dos bancos cobre o resto.

@@ -78,6 +78,9 @@ export const restartPolicyResponseSchema = z.object({
     restartPolicyMaxRetries: z.number().nullish(),
   }),
 })
+export const cronScheduleResponseSchema = z.object({
+  serviceInstance: z.object({ cronSchedule: z.string().nullish() }),
+})
 export const setRestartPolicyResponseSchema = z.object({ serviceInstanceUpdate: z.boolean() })
 export const deploymentRemoveResponseSchema = z.object({ deploymentRemove: z.boolean() })
 export const deploymentRestartResponseSchema = z.object({ deploymentRestart: z.boolean() })

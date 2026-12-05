@@ -5,6 +5,7 @@
 export * from './InfraGatewayProvider'
 export * from './InfraModule'
 export * from './InfraOperationLock'
+export * from './CronScheduleStore'
 export * from './RestartPolicyStore'
 export * from './assertIntegrationPreconditions'
 export * from './assertServicesExist'
