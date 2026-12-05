@@ -121,3 +121,60 @@ export function supportsCardPayments<T extends object>(provider: T): provider is
 export function lastFourDigits(number: string): string {
   return number.replace(/\D/g, '').slice(-4)
 }
+
+/**
+ * Cartão salvo quando o cartão é digitado no navegador, no elemento do provedor (o número nunca chega
+ * ao host, como na Stripe). Capacidade opcional: o host pergunta com `supportsEmbeddedSavedCards`.
+ *
+ * Salvar: antes de confirmar, o host pede `prepareCardSaving` (prende a cobrança a um cliente do
+ * provedor e marca para guardar o meio de pagamento); depois do pagamento aprovado, `savedCardOf`
+ * devolve o token com bandeira e final, só se aquela cobrança foi marcada.
+ * Pagar com o salvo: `payWithSavedCard` confirma a mesma cobrança com o token. Se o banco pedir
+ * autenticação (3DS), a cobrança volta pendente com `embedded.clientSecret` e `requiresAction`, e o
+ * navegador conclui com o script do provedor.
+ */
+export type PrepareCardSavingParams = {
+  /** Id da cobrança `embedded` ainda em aberto. */
+  readonly chargeId: string
+  /** Cliente do provedor de um cartão já salvo da mesma pessoa; `null` cria um novo. */
+  readonly providerCustomerId: string | null
+  /** Referência opaca de quem guarda (nunca dado pessoal); volta em `savedCardOf`. */
+  readonly ownerRef: string
+}
+
+export type PayWithSavedCardParams = {
+  readonly chargeId: string
+  readonly token: string
+  readonly providerCustomerId: string | null
+}
+
+export type PayWithSavedCardResult = {
+  readonly charge: Charge
+  /** O banco pediu autenticação: o navegador conclui com `charge.embedded.clientSecret`. */
+  readonly requiresAction: boolean
+}
+
+export type EmbeddedSavedCard = {
+  readonly card: CardToken
+  /** O `ownerRef` passado em `prepareCardSaving`. */
+  readonly ownerRef: string
+}
+
+export interface EmbeddedSavedCardPort {
+  prepareCardSaving(params: PrepareCardSavingParams): Promise<{ readonly providerCustomerId: string }>
+  /** `null` quando a cobrança não foi marcada para guardar ou ainda não foi paga. */
+  savedCardOf(params: { readonly chargeId: string }): Promise<EmbeddedSavedCard | null>
+  payWithSavedCard(params: PayWithSavedCardParams): Promise<PayWithSavedCardResult>
+  /** Desliga o token na conta do provedor (a pessoa removeu o cartão). */
+  forgetSavedCard(params: { readonly token: string }): Promise<void>
+}
+
+export function supportsEmbeddedSavedCards<T extends object>(provider: T): provider is T & EmbeddedSavedCardPort {
+  const candidate = provider as Partial<EmbeddedSavedCardPort>
+  return (
+    typeof candidate.prepareCardSaving === 'function' &&
+    typeof candidate.savedCardOf === 'function' &&
+    typeof candidate.payWithSavedCard === 'function' &&
+    typeof candidate.forgetSavedCard === 'function'
+  )
+}

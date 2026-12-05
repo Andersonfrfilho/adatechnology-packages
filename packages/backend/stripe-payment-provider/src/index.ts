@@ -2,7 +2,12 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-export { createStripePaymentProvider, stripeChargeStatusOf, stripePaymentMethodOf } from './StripePaymentProvider'
+export {
+  createStripePaymentProvider,
+  stripeCardBrandOf,
+  stripeChargeStatusOf,
+  stripePaymentMethodOf,
+} from './StripePaymentProvider'
 export type { StripePaymentDetails, StripePaymentProvider, StripeProviderConfig } from './StripePaymentProvider'
 export { StripeApiError, encodeForm } from './stripeHttp'
 export type { FetchLike } from './stripeHttp'

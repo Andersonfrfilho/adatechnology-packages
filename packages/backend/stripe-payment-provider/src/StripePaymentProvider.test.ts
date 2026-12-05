@@ -60,7 +60,7 @@ function provider(fetcher: FetchLike, overrides: { secretKey?: string; webhookSe
   return createStripePaymentProvider({
     secretKey: overrides.secretKey ?? 'sk_test_123',
     webhookSecret: overrides.webhookSecret ?? SECRET,
-    statementDescriptorSuffix: 'RESERVA SITIO VEINHA 2026',
+    statementDescriptorSuffix: 'RESERVA POUSADA EXEMPLO 2026',
     now: () => NOW,
     fetch: fetcher,
   })
@@ -496,5 +496,136 @@ describe('parseWebhook', () => {
       PAYMENT_EVENT_TYPE.IGNORED,
     )
     expect(api.calls).toHaveLength(1)
+  })
+})
+
+describe('cartão salvo', () => {
+  test('a capacidade aparece para o host', async () => {
+    const { supportsEmbeddedSavedCards } = await import('@adatechnology/payment-contracts')
+    expect(supportsEmbeddedSavedCards(provider(fakeApi({}).fetcher))).toBe(true)
+  })
+
+  test('preparar cria o cliente sem dado pessoal e marca a intenção para guardar', async () => {
+    const { calls, fetcher } = fakeApi({
+      'POST /v1/customers': { body: { id: 'cus_1' } },
+      'POST /v1/payment_intents/pi_1': { body: INTENT_EMBEDDED },
+    })
+    const result = await provider(fetcher).prepareCardSaving({
+      chargeId: 'pi_1',
+      providerCustomerId: null,
+      ownerRef: 'guest:g1',
+    })
+    expect(result.providerCustomerId).toBe('cus_1')
+    const customer = calls.find((call) => call.url.endsWith('/v1/customers'))
+    expect([...customer!.body.keys()]).toEqual(['metadata[ada_save_owner]'])
+    const update = calls.find((call) => call.url.endsWith('/v1/payment_intents/pi_1'))
+    expect(update?.body.get('customer')).toBe('cus_1')
+    expect(update?.body.get('setup_future_usage')).toBe('on_session')
+    expect(update?.body.get('metadata[ada_save_owner]')).toBe('guest:g1')
+  })
+
+  test('preparar com cliente que já existe não cria outro', async () => {
+    const { calls, fetcher } = fakeApi({ 'POST /v1/payment_intents/pi_1': { body: INTENT_EMBEDDED } })
+    await provider(fetcher).prepareCardSaving({ chargeId: 'pi_1', providerCustomerId: 'cus_9', ownerRef: 'guest:g1' })
+    expect(calls.some((call) => call.url.endsWith('/v1/customers'))).toBe(false)
+    expect(calls[0]?.body.get('customer')).toBe('cus_9')
+  })
+
+  test('depois de pago devolve o token com bandeira e final', async () => {
+    const { fetcher } = fakeApi({
+      'GET /v1/payment_intents/pi_1': {
+        body: {
+          ...INTENT_EMBEDDED,
+          status: 'succeeded',
+          customer: 'cus_1',
+          setup_future_usage: 'on_session',
+          metadata: { ...INTENT_EMBEDDED.metadata, ada_save_owner: 'guest:g1' },
+          payment_method: {
+            id: 'pm_1',
+            card: { brand: 'visa', display_brand: 'elo', last4: '4242', exp_month: 8, exp_year: 2030 },
+          },
+        },
+      },
+    })
+    const saved = await provider(fetcher).savedCardOf({ chargeId: 'pi_1' })
+    expect(saved).toEqual({
+      ownerRef: 'guest:g1',
+      card: {
+        provider: 'stripe',
+        token: 'pm_1',
+        brand: 'elo',
+        last4: '4242',
+        expiryMonth: 8,
+        expiryYear: 2030,
+        providerCustomerId: 'cus_1',
+      },
+    })
+  })
+
+  test('intenção não marcada ou não paga não devolve cartão', async () => {
+    const { fetcher } = fakeApi({
+      'GET /v1/payment_intents/pi_1': {
+        body: {
+          ...INTENT_EMBEDDED,
+          customer: 'cus_1',
+          payment_method: { id: 'pm_1', card: { brand: 'visa', last4: '1' } },
+        },
+      },
+    })
+    expect(await provider(fetcher).savedCardOf({ chargeId: 'pi_1' })).toBeNull()
+  })
+
+  test('pagar com o salvo confirma a mesma intenção', async () => {
+    const { calls, fetcher } = fakeApi({
+      'POST /v1/payment_intents/pi_1': { body: INTENT_EMBEDDED },
+      'POST /v1/payment_intents/pi_1/confirm': { body: { ...INTENT_EMBEDDED, status: 'succeeded' } },
+    })
+    const result = await provider(fetcher).payWithSavedCard({
+      chargeId: 'pi_1',
+      token: 'pm_1',
+      providerCustomerId: 'cus_1',
+    })
+    expect(result.requiresAction).toBe(false)
+    expect(result.charge.status).toBe(CHARGE_STATUS.APPROVED)
+    expect(calls[0]?.body.get('customer')).toBe('cus_1')
+    expect(calls[1]?.body.get('payment_method')).toBe('pm_1')
+  })
+
+  test('3DS volta pendente com o segredo para o navegador', async () => {
+    const { fetcher } = fakeApi({
+      'POST /v1/payment_intents/pi_1': { body: INTENT_EMBEDDED },
+      'POST /v1/payment_intents/pi_1/confirm': { body: { ...INTENT_EMBEDDED, status: 'requires_action' } },
+    })
+    const result = await provider(fetcher).payWithSavedCard({
+      chargeId: 'pi_1',
+      token: 'pm_1',
+      providerCustomerId: 'cus_1',
+    })
+    expect(result.requiresAction).toBe(true)
+    expect(result.charge.embedded?.clientSecret).toBe('pi_1_secret_abc')
+  })
+
+  test('recusa do banco vira CardRefusedError', async () => {
+    const { fetcher } = fakeApi({
+      'POST /v1/payment_intents/pi_1': { body: INTENT_EMBEDDED },
+      'POST /v1/payment_intents/pi_1/confirm': {
+        status: 402,
+        body: { error: { type: 'card_error', code: 'card_declined', message: 'Your card was declined.' } },
+      },
+    })
+    const error = await provider(fetcher)
+      .payWithSavedCard({ chargeId: 'pi_1', token: 'pm_1', providerCustomerId: 'cus_1' })
+      .catch((caught: unknown) => caught)
+    expect((error as { code?: string }).code).toBe(PAYMENT_ERROR_CODE.CARD_REFUSED)
+  })
+
+  test('esquecer solta o cartão e ignora o que já não existe', async () => {
+    const { calls, fetcher } = fakeApi({ 'POST /v1/payment_methods/pm_1/detach': { body: { id: 'pm_1' } } })
+    await provider(fetcher).forgetSavedCard({ token: 'pm_1' })
+    await provider(fetcher).forgetSavedCard({ token: 'pm_2' })
+    expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
+      '/v1/payment_methods/pm_1/detach',
+      '/v1/payment_methods/pm_2/detach',
+    ])
   })
 })

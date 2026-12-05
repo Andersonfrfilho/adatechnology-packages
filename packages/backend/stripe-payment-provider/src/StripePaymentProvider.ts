@@ -14,8 +14,10 @@
  */
 
 import {
+  CARD_BRAND,
   CHARGE_KIND,
   CHARGE_STATUS,
+  CardRefusedError,
   PAYMENT_EVENT_TYPE,
   PAYMENT_METHOD,
   REFUND_STATUS,
@@ -26,6 +28,12 @@ import {
 } from '@adatechnology/payment-contracts'
 import type {
   CaptureChargeParams,
+  CardBrand,
+  EmbeddedSavedCard,
+  EmbeddedSavedCardPort,
+  PayWithSavedCardParams,
+  PayWithSavedCardResult,
+  PrepareCardSavingParams,
   Charge,
   ChargeCapablePaymentProvider,
   ChargeKind,
@@ -97,13 +105,42 @@ export type StripePaymentDetails = {
   readonly isLiveMode: boolean
 }
 
-export type StripePaymentProvider = ChargeCapablePaymentProvider & {
-  readonly isLiveMode: boolean
-  /** Lê a PaymentIntent na conta (com a cobrança e o lançamento do saldo). `undefined` quando não existe. */
-  getPaymentDetails(params: { readonly id: string }): Promise<StripePaymentDetails | undefined>
-}
+export type StripePaymentProvider = ChargeCapablePaymentProvider &
+  EmbeddedSavedCardPort & {
+    readonly isLiveMode: boolean
+    /** Lê a PaymentIntent na conta (com a cobrança e o lançamento do saldo). `undefined` quando não existe. */
+    getPaymentDetails(params: { readonly id: string }): Promise<StripePaymentDetails | undefined>
+  }
 
 const KIND_VALUES: ReadonlySet<string> = new Set(Object.values(CHARGE_KIND))
+
+const CARD_BRAND_BY_STRIPE: Readonly<Record<string, CardBrand>> = {
+  visa: CARD_BRAND.VISA,
+  mastercard: CARD_BRAND.MASTERCARD,
+  amex: CARD_BRAND.AMEX,
+  american_express: CARD_BRAND.AMEX,
+  diners: CARD_BRAND.DINERS,
+  diners_club: CARD_BRAND.DINERS,
+  discover: CARD_BRAND.DISCOVER,
+  jcb: CARD_BRAND.JCB,
+  elo: CARD_BRAND.ELO,
+  hipercard: CARD_BRAND.HIPERCARD,
+}
+
+/** Bandeira do cartão; `display_brand` (que nomeia Elo e Hipercard) vence `brand`. */
+export function stripeCardBrandOf(card: unknown): CardBrand {
+  const display = text(pick(card, 'display_brand'))?.toLowerCase()
+  const brand = text(pick(card, 'brand'))?.toLowerCase()
+  return (display && CARD_BRAND_BY_STRIPE[display]) || (brand && CARD_BRAND_BY_STRIPE[brand]) || CARD_BRAND.OTHER
+}
+
+/** Recusa do banco ao confirmar no servidor (HTTP 402): vira a recusa do contrato, com texto para quem compra. */
+const CARD_REFUSAL_MESSAGE = 'O cartão foi recusado pelo banco. Use outro cartão ou fale com o banco.'
+function asCardRefusal(error: unknown): unknown {
+  return error instanceof StripeApiError && error.httpStatus === 402
+    ? new CardRefusedError(STRIPE_PROVIDER_NAME, CARD_REFUSAL_MESSAGE)
+    : error
+}
 
 function isWalletType(value: string | null): boolean {
   return value === 'apple_pay' || value === 'google_pay' || value === 'samsung_pay' || value === 'link'
@@ -531,6 +568,101 @@ export function createStripePaymentProvider(config: StripeProviderConfig): Strip
     },
 
     getPaymentDetails: ({ id }) => details(id),
+
+    /**
+     * Antes de confirmar no Payment Element: prende a intenção a um cliente da conta e pede para guardar
+     * o cartão (`setup_future_usage`). O navegador chama `elements.fetchUpdates()` e confirma como sempre.
+     */
+    async prepareCardSaving(params: PrepareCardSavingParams): Promise<{ readonly providerCustomerId: string }> {
+      let customerId = params.providerCustomerId
+      if (!customerId) {
+        // Sem nome, e-mail nem documento: o cliente da Stripe só agrupa os cartões da pessoa.
+        const customer = await http.call({
+          method: 'POST',
+          path: '/v1/customers',
+          idempotencyKey: `customer-${params.chargeId}`,
+          body: { metadata: { [STRIPE_METADATA.SAVE_OWNER]: params.ownerRef } },
+        })
+        customerId = text(customer['id'])
+        if (!customerId) throw new StripeApiError(502, null, 'resposta sem id do cliente')
+      }
+      await http.call({
+        method: 'POST',
+        path: `/v1/payment_intents/${encodeURIComponent(params.chargeId)}`,
+        body: {
+          customer: customerId,
+          setup_future_usage: 'on_session',
+          metadata: { [STRIPE_METADATA.SAVE_OWNER]: params.ownerRef },
+        },
+      })
+      return { providerCustomerId: customerId }
+    },
+
+    async savedCardOf({ chargeId }): Promise<EmbeddedSavedCard | null> {
+      const intent = await http.call({
+        method: 'GET',
+        path: `/v1/payment_intents/${encodeURIComponent(chargeId)}`,
+        query: { expand: ['payment_method'] },
+      })
+      const ownerRef = text(pick(intent, `metadata.${STRIPE_METADATA.SAVE_OWNER}`))
+      const customerId = text(intent['customer'], pick(intent, 'customer.id'))
+      const method = asObject(intent['payment_method'])
+      const card = asObject(method?.['card'])
+      const token = text(method?.['id'])
+      if (text(intent['status']) !== 'succeeded' || !ownerRef || !customerId || !card || !token) return null
+      if (text(intent['setup_future_usage']) === null) return null
+      return {
+        ownerRef,
+        card: {
+          provider: STRIPE_PROVIDER_NAME,
+          token,
+          brand: stripeCardBrandOf(card),
+          last4: text(card['last4']) ?? '',
+          expiryMonth: cents(card['exp_month']),
+          expiryYear: cents(card['exp_year']),
+          providerCustomerId: customerId,
+        },
+      }
+    },
+
+    /** Confirma a cobrança aberta com o cartão salvo; com 3DS volta pendente para o navegador concluir. */
+    async payWithSavedCard(params: PayWithSavedCardParams): Promise<PayWithSavedCardResult> {
+      const path = `/v1/payment_intents/${encodeURIComponent(params.chargeId)}`
+      let intent: Json
+      try {
+        if (params.providerCustomerId) {
+          await http.call({ method: 'POST', path, body: { customer: params.providerCustomerId } })
+        }
+        intent = await http.call({
+          method: 'POST',
+          path: `${path}/confirm`,
+          idempotencyKey: `saved-card-${params.chargeId}-${params.token}`,
+          body: { payment_method: params.token },
+        })
+      } catch (error) {
+        throw asCardRefusal(error)
+      }
+      const charge = toCharge(intent, {
+        kind: CHARGE_KIND.EMBEDDED,
+        amount: { cents: 0, currency: 'BRL' },
+        reference: '',
+        expiresAt: null,
+      })
+      if (text(intent['status']) === 'requires_payment_method') {
+        throw new CardRefusedError(STRIPE_PROVIDER_NAME, CARD_REFUSAL_MESSAGE)
+      }
+      return { charge, requiresAction: text(intent['status']) === 'requires_action' }
+    },
+
+    async forgetSavedCard({ token }): Promise<void> {
+      try {
+        await http.call({ method: 'POST', path: `/v1/payment_methods/${encodeURIComponent(token)}/detach` })
+      } catch (error) {
+        // Já solto (ou apagado na conta): nada a fazer.
+        if (error instanceof StripeApiError && (error.httpStatus === 400 || error.httpStatus === 404)) return
+        throw error
+      }
+    },
 
     async parseWebhook({ headers, rawBody }: IncomingWebhook): Promise<PaymentEvent> {
       const signature =
