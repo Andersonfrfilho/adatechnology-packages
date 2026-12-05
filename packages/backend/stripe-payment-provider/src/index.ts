@@ -14,6 +14,7 @@ export type { FetchLike } from './stripeHttp'
 export { isStripeSignatureValid, parseStripeSignature, signStripeWebhook } from './stripeWebhook'
 export {
   STRIPE_API_URL,
+  STRIPE_API_VERSION,
   STRIPE_HANDLED_EVENTS,
   STRIPE_METADATA,
   STRIPE_PROVIDER_NAME,

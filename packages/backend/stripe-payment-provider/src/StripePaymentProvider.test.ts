@@ -22,6 +22,7 @@ import {
 } from '@adatechnology/payment-contracts'
 
 import { createStripePaymentProvider } from './StripePaymentProvider'
+import { STRIPE_API_VERSION } from './stripeConstants'
 import { encodeForm } from './stripeHttp'
 import type { FetchLike } from './stripeHttp'
 import { isStripeSignatureValid, parseStripeSignature, signStripeWebhook } from './stripeWebhook'
@@ -165,9 +166,10 @@ describe('cobrança embutida (cartão, Apple Pay, Google Pay)', () => {
     const [call] = api.calls
     expect(call?.headers['Idempotency-Key']).toBe('reservation-r1-full')
     expect(call?.headers['Authorization']).toBe('Bearer sk_test_123')
+    expect(call?.headers['Stripe-Version']).toBe(STRIPE_API_VERSION)
     expect(call?.body.get('amount')).toBe('150000')
     expect(call?.body.get('currency')).toBe('brl')
-    expect(call?.body.get('payment_method_types[0]')).toBe('card')
+    expect(call?.body.get('allowed_payment_method_types[0]')).toBe('card')
     expect(call?.body.get('metadata[reference]')).toBe('reservation:r1')
     expect(call?.body.get('metadata[ada_charge_kind]')).toBe('embedded')
     expect(call?.body.get('statement_descriptor_suffix')).toHaveLength(22)

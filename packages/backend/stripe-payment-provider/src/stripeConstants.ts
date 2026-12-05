@@ -4,6 +4,8 @@
 
 export const STRIPE_PROVIDER_NAME = 'stripe'
 export const STRIPE_API_URL = 'https://api.stripe.com'
+/** Versão da API fixada (`Stripe-Version`): o comportamento não muda quando a Stripe troca o padrão da conta. `allowed_payment_method_types` existe nesta versão. */
+export const STRIPE_API_VERSION = '2026-11-18.endive'
 export const STRIPE_SIGNATURE_HEADER = 'stripe-signature'
 /** A Stripe recomenda recusar assinatura com mais de 5 minutos (ataque de repetição). */
 export const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300
