@@ -1187,7 +1187,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
   - Porta de provedor de pagamento, cobranças e eventos normalizados
   - Cobrança `embedded` (pagamento no componente do provedor dentro da página do host: `Charge.embedded.clientSecret`, nunca guardado), `resumeCharge?` + `supportsResume`, endereço do pagador (`ChargePayer.address`) para boleto
   - DTOs HTTP das cobranças (`ChargeDto`, `RefundDto`, `ChargeWithRefundsDto`, datas ISO, sem campos internos) e constantes `CHARGE_RECORD_KIND`, `CHARGE_RECORD_STATUS`, `REFUND_RECORD_STATUS`
-  - **Cartão no app e cartão salvo**: `CardPaymentPort` (`tokenizeCard`, `chargeCard` com `CardSource` = cartão digitado ou token, salvo ou gerado no navegador), guard `supportsCardPayments`, `CardToken` (token, bandeira, 4 últimos, validade, cliente do provedor), `CARD_BRAND`, erros `CardRefusedError` (402, `buyerMessage` sem números) e `SavedCardNotFoundError` (404). Independente de provedor: Asaas hoje, outro amanhã com a mesma tela
+  - **Cartão no app e cartão salvo**: `CardPaymentPort` (`tokenizeCard`, `chargeCard` com `CardSource` = cartão digitado ou token, salvo ou gerado no navegador), guard `supportsCardPayments`; **cartão salvo com o cartão digitado no elemento do provedor** (o número nunca chega ao host): `EmbeddedSavedCardPort` (`prepareCardSaving`, `savedCardOf`, `payWithSavedCard`, `forgetSavedCard`) e guard `supportsEmbeddedSavedCards`; `CardToken` (token, bandeira, 4 últimos, validade, cliente do provedor), `CARD_BRAND`, erros `CardRefusedError` (402, `buyerMessage` sem números) e `SavedCardNotFoundError` (404). Independente de provedor: Asaas hoje, outro amanhã com a mesma tela
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
 - **Compatibilidade:** Isomórfico.
@@ -1241,15 +1241,16 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Chave de API da conta recebedora; para salvar cartão em produção, a tokenização liberada pelo Asaas na conta e token do webhook (uma instância por conta).
 - **Compatibilidade:** Bun/Node.
-- **Usado por:** `reservada` (previsto)
+- **Usado por:** `reservada`
 
 ### @adatechnology/stripe-payment-provider
-- **Versão:** `0.1.0` · `packages/backend/stripe-payment-provider`
+- **Versão:** `0.3.0` · `packages/backend/stripe-payment-provider`
 - **Para quê:** Plugin Stripe: cartão, Apple Pay e Google Pay pelo Payment Element (o número do cartão vai do navegador direto à Stripe), Pix, boleto, caução e estorno, com o webhook assinado relido na API.
 - **O que você ganha:**
   - `createStripePaymentProvider`: `createCharge` (`embedded` devolve `clientSecret`; `pix` com copia-e-cola; `boleto` com linha digitável e PDF), `resumeCharge`, `cancelCharge`, `refundCharge` (parcial), `preAuthorize`/`captureCharge` (caução com `pm_...` do navegador)
   - Webhook `Stripe-Signature` (HMAC sobre o corpo cru, tolerância de 5 min, vários `v1`), estado lido em `GET /v1/payment_intents/:id`; `eventId` = `<intent>:<estado>`; aviso de outro modo (teste × produção) ignorado
   - `getPaymentDetails`: estado, recebido, estornado, contestação, meio (carteira/crédito/débito/Pix/boleto) e bruto/taxa/líquido/data do repasse, para conferir aviso e fechar o caixa
+  - **Cartão salvo** (`EmbeddedSavedCardPort` do contracts): `prepareCardSaving` (cliente da Stripe sem dado pessoal + `setup_future_usage` na intenção aberta; o navegador chama `elements.fetchUpdates()`), `savedCardOf` (token `pm_...`, bandeira com Elo/Hipercard por `display_brand`, final e validade, só se a cobrança foi marcada e paga), `payWithSavedCard` (confirma a mesma intenção; 3DS volta com `requiresAction` e o `clientSecret`; recusa = `CardRefusedError`) e `forgetSavedCard` (detach)
 - **Entradas:** `src/index.ts`
 - **Precisa de:** chave secreta da conta recebedora e segredo do endpoint do webhook (uma instância por conta); no navegador, Stripe.js com a chave pública.
 - **Compatibilidade:** Bun/Node; sem o SDK oficial (`fetch` injetável).

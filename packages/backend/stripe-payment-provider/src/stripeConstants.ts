@@ -15,7 +15,11 @@ export const STRIPE_PUBLISHABLE_KEY_PREFIX = { TEST: 'pk_test_', LIVE: 'pk_live_
 export const STRIPE_WEBHOOK_SECRET_PREFIX = 'whsec_'
 
 /** Metadados que o provedor grava na PaymentIntent para reconhecer a cobrança no webhook. */
-export const STRIPE_METADATA = { REFERENCE: 'reference', KIND: 'ada_charge_kind' } as const
+export const STRIPE_METADATA = {
+  REFERENCE: 'reference',
+  KIND: 'ada_charge_kind',
+  SAVE_OWNER: 'ada_save_owner',
+} as const
 
 /** Eventos que mudam o estado de uma cobrança; o resto é `ignored`. */
 export const STRIPE_HANDLED_EVENTS: ReadonlySet<string> = new Set([
