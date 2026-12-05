@@ -10,7 +10,18 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { check, index, integer, pgSchema, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgSchema,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core'
 
 export const paymentSchema = pgSchema('payment')
 
@@ -219,3 +230,43 @@ export const paymentWebhookEvents = paymentSchema.table(
 export type ChargeRow = typeof charges.$inferSelect
 export type ChargeRefundRow = typeof chargeRefunds.$inferSelect
 export type PaymentWebhookEventRow = typeof paymentWebhookEvents.$inferSelect
+
+/**
+ * Cartão salvo de uma pessoa para a próxima compra. Guarda só o token do provedor (selado pelo host
+ * quando ele passa um `tokenCipher`), a bandeira, os 4 últimos dígitos e a validade: nunca o número
+ * nem o CVV. `owner_ref` é opaca, do host (`guest:<id>`). Remover apaga o token na hora e deixa só o
+ * resumo, para o histórico.
+ */
+export const savedCards = paymentSchema.table(
+  'saved_cards',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantKey: varchar('tenant_key', { length: 200 }).notNull(),
+    ownerRef: varchar('owner_ref', { length: 200 }).notNull(),
+    provider: varchar('provider', { length: 40 }).notNull(),
+    /** Token (ou o token selado). Nulo depois de removido. */
+    token: text('token'),
+    /** SHA-256 do token em claro: acha o mesmo cartão salvo duas vezes sem abrir o selo. */
+    tokenHash: varchar('token_hash', { length: 64 }).notNull(),
+    providerCustomerId: varchar('provider_customer_id', { length: 200 }),
+    brand: varchar('brand', { length: 20 }).notNull(),
+    last4: varchar('last4', { length: 4 }).notNull(),
+    expiryMonth: integer('expiry_month').notNull(),
+    expiryYear: integer('expiry_year').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_saved_cards_owner').on(table.tenantKey, table.ownerRef),
+    index('idx_saved_cards_token_hash').on(table.tenantKey, table.provider, table.tokenHash),
+    uniqueIndex('idx_saved_cards_one_default')
+      .on(table.tenantKey, table.ownerRef)
+      .where(sql`${table.isDefault} AND ${table.removedAt} IS NULL`),
+    check('saved_cards_last4_digits', sql`${table.last4} ~ '^[0-9]{0,4}$'`),
+  ],
+)
+
+export type SavedCardRow = typeof savedCards.$inferSelect
