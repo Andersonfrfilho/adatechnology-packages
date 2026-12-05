@@ -157,7 +157,7 @@ describe('Asaas: cartão digitado e cartão salvo', () => {
         status: 400,
         body: {
           errors: [
-            { code: 'invalid_creditCard', description: 'Transação não autorizada para o cartão 5162306000004242.' },
+            { code: 'invalid_creditCard', description: 'Transação não autorizada para o cartão 5162 3060 0000 4242.' },
           ],
         },
       }),

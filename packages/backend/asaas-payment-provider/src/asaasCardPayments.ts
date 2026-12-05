@@ -41,6 +41,7 @@ import { assertSameCharge, assertValidChargeParams } from './asaasPaymentCreatio
 import { paymentListSchema } from './asaasSchemas'
 
 const MAX_INSTALLMENTS = 21
+const MIN_REASON_LENGTH = 8
 const REFUSAL_FALLBACK = 'O cartão foi recusado. Confira os dados ou use outro cartão.'
 
 const creditCardSchema = z.object({
@@ -114,10 +115,13 @@ function payerFromHolder(holder: CardHolderInfo, payer: ChargePayer | undefined)
 function asRefusal(error: unknown): never {
   if (error instanceof AsaasPermanentError && error.httpStatus === 400) {
     const reason = error.message.replace(/^Asaas recusou a chamada \(\d+\): /, '')
+    // Sem nenhum trecho numérico (cartão em grupos "4000 0000 ...", documento): só o texto do motivo.
     const clean = redactProviderText(reason)
       .replace(/\[digits\]|\[email\]/g, '')
+      .replace(/\d[\d\s.-]{3,}\d/g, '')
+      .replace(/\s+/g, ' ')
       .trim()
-    throw new CardRefusedError(ASAAS_PROVIDER_NAME, clean.length > 0 ? clean : REFUSAL_FALLBACK)
+    throw new CardRefusedError(ASAAS_PROVIDER_NAME, clean.length >= MIN_REASON_LENGTH ? clean : REFUSAL_FALLBACK)
   }
   throw error
 }
