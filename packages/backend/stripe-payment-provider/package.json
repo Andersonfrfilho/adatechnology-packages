@@ -1,6 +1,6 @@
 {
   "name": "@adatechnology/stripe-payment-provider",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "description": "Stripe plugin for the payment trio: card, Apple Pay and Google Pay in the browser (Payment Element, no card number on the server), Pix, boleto, card hold/capture, refunds and a Stripe-Signature webhook that re-reads the PaymentIntent",
   "keywords": [
