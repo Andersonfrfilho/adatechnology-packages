@@ -269,6 +269,7 @@ export type FakeChargeProvider = ChargeCapablePaymentProvider & {
       readonly cents: number | undefined
     }[]
     readonly captureCharge: string[]
+    readonly resumeCharge: string[]
   }
 }
 
@@ -285,7 +286,13 @@ export function createFakeChargeProvider(params: {
   const base = createFakePaymentProvider({ secret: params.secret, ...(params.name ? { name: params.name } : {}) })
   const created = new Map<string, Charge>()
   let sequence = 0
-  const calls: FakeChargeProvider['calls'] = { createCharge: [], cancelCharge: [], refundCharge: [], captureCharge: [] }
+  const calls: FakeChargeProvider['calls'] = {
+    createCharge: [],
+    cancelCharge: [],
+    refundCharge: [],
+    captureCharge: [],
+    resumeCharge: [],
+  }
 
   function build(
     input: { kind: ChargeKind; amount: Charge['amount']; reference: string; expiresAt?: Date | undefined },
@@ -304,7 +311,9 @@ export function createFakeChargeProvider(params: {
       paymentMethod: null,
       ...(input.kind === CHARGE_KIND.PIX
         ? { pix: { copyPaste: `000201fake${id}`, qrCodeBase64: null, ticketUrl: null } }
-        : { paymentUrl: `https://pay.example/${id}` }),
+        : input.kind === CHARGE_KIND.EMBEDDED
+          ? { embedded: { clientSecret: `${id}_secret_${sequence}` } }
+          : { paymentUrl: `https://pay.example/${id}` }),
     }
   }
 
@@ -312,7 +321,7 @@ export function createFakeChargeProvider(params: {
     ...base,
     refundBehavior: 'approved',
     calls,
-    chargeKinds: params.chargeKinds ?? [CHARGE_KIND.PIX, CHARGE_KIND.PAYMENT_LINK],
+    chargeKinds: params.chargeKinds ?? [CHARGE_KIND.PIX, CHARGE_KIND.PAYMENT_LINK, CHARGE_KIND.EMBEDDED],
 
     async createCharge(input) {
       calls.createCharge.push(input)
@@ -325,6 +334,12 @@ export function createFakeChargeProvider(params: {
     },
     async cancelCharge({ id }) {
       calls.cancelCharge.push(id)
+    },
+    async resumeCharge({ id }) {
+      calls.resumeCharge.push(id)
+      const known = [...created.values()].find((charge) => charge.id === id)
+      if (!known) throw new PaymentError('cobrança desconhecida', PAYMENT_ERROR_CODE.CONFIG_INVALID)
+      return known
     },
     async refundCharge({ paymentId, amount, idempotencyKey }): Promise<ChargeRefund> {
       calls.refundCharge.push({ paymentId, idempotencyKey, cents: amount?.cents })

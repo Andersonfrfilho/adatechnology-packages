@@ -24,6 +24,12 @@ export const CHARGE_KIND = {
   PAYMENT_LINK: 'payment_link',
   /** Boleto bancário: URL do PDF e linha digitável. */
   BOLETO: 'boleto',
+  /**
+   * Pagamento dentro da página do host, no componente do provedor (Stripe Payment Element: cartão,
+   * Apple Pay, Google Pay). O servidor só cria a intenção com o valor dele; o navegador confirma com
+   * `embedded.clientSecret`. O número do cartão vai do navegador direto ao provedor, nunca ao host.
+   */
+  EMBEDDED: 'embedded',
 } as const
 export type ChargeKind = (typeof CHARGE_KIND)[keyof typeof CHARGE_KIND]
 export const CHARGE_KIND_VALUES = Object.values(CHARGE_KIND) as [ChargeKind, ...ChargeKind[]]
@@ -70,6 +76,22 @@ export type ChargePayer = {
   readonly document?: string | undefined
   /** Pagador estrangeiro, sem CPF/CNPJ: o provedor decide se aceita sem documento. */
   readonly isForeign?: boolean | undefined
+  /** Endereço de cobrança. Boleto de alguns provedores (Stripe, Mercado Pago) exige; vai só para o provedor. */
+  readonly address?: ChargePayerAddress | undefined
+}
+
+export type ChargePayerAddress = {
+  readonly street: string
+  readonly number?: string | undefined
+  readonly complement?: string | undefined
+  readonly district?: string | undefined
+  readonly city: string
+  /** UF com duas letras. */
+  readonly state: string
+  /** CEP, só dígitos. */
+  readonly postalCode: string
+  /** ISO 3166-1 alfa-2; sem valor, `BR`. */
+  readonly country?: string | undefined
 }
 
 export type Charge = {
@@ -100,6 +122,12 @@ export type Charge = {
   }
   /** Só no link de pagamento (e na página da fatura, no boleto). */
   readonly paymentUrl?: string | undefined
+  /**
+   * Só no `embedded`: o segredo que o componente do provedor usa no navegador para confirmar esta
+   * cobrança. Entregue só a quem vai pagar; nunca vai para log nem para banco (o provedor devolve de
+   * novo em `resumeCharge`).
+   */
+  readonly embedded?: { readonly clientSecret: string } | undefined
   readonly paymentMethod: PaymentMethod | null
 }
 
@@ -179,6 +207,18 @@ export interface ChargeProviderPort {
   preAuthorize?(params: PreAuthorizeParams): Promise<Charge>
   /** Captura, inteira ou em parte, uma cobrança pré-autorizada. */
   captureCharge?(params: CaptureChargeParams): Promise<Charge>
+  /**
+   * Lê de novo uma cobrança no provedor, no estado atual. No `embedded` é como o host recupera o
+   * `clientSecret` quando a pessoa volta à página (o segredo não é guardado).
+   */
+  resumeCharge?(params: { readonly id: string }): Promise<Charge>
+}
+
+/** O provedor relê a cobrança (e devolve o `clientSecret` do `embedded`)? */
+export function supportsResume(
+  provider: ChargeProviderPort,
+): provider is ChargeProviderPort & Required<Pick<ChargeProviderPort, 'resumeCharge'>> {
+  return typeof provider.resumeCharge === 'function'
 }
 
 /** O provedor pré-autoriza e captura cartão (caução)? */

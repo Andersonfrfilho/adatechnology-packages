@@ -47,6 +47,7 @@ type ChargeSeed = {
 const PAYMENT_METHOD_BY_KIND: Record<ChargeKind, Charge['paymentMethod']> = {
   pix: 'pix',
   payment_link: 'credit_card',
+  embedded: 'credit_card',
   boleto: 'boleto',
   desk: null,
 }

@@ -194,6 +194,24 @@ export function registerChargeScenarios(setup: ScenarioSetup): void {
     expect(context.provider.calls.createCharge).toHaveLength(1)
   })
 
+  it('cobrança embutida devolve o clientSecret na criação e na repetição, sem guardar', async () => {
+    const context = await setup()
+    const input = baseCharge({ idempotencyKey: 'order-1-embedded', kind: CHARGE_KIND.EMBEDDED })
+    const first = await context.module.useCases.createCharge(input)
+    expect(first.created).toBe(true)
+    expect(first.embedded?.clientSecret).toContain('_secret_')
+    expect(JSON.stringify(first.charge)).not.toContain('_secret_')
+    const again = await context.module.useCases.createCharge(input)
+    expect(again.created).toBe(false)
+    expect(again.embedded?.clientSecret).toBe(first.embedded?.clientSecret)
+    expect(context.provider.calls.createCharge).toHaveLength(1)
+    expect(context.provider.calls.resumeCharge).toEqual([first.charge.providerChargeId!])
+    const resumed = await context.module.useCases.resumeEmbeddedCharge({ chargeId: first.charge.id })
+    expect(resumed?.clientSecret).toBe(first.embedded?.clientSecret)
+    const pix = await context.module.useCases.createCharge(baseCharge())
+    expect(pix.embedded).toBeUndefined()
+  })
+
   it('a mesma chave com outro valor é conflito', async () => {
     const context = await setup()
     await context.module.useCases.createCharge(baseCharge({ idempotencyKey: 'k1' }))

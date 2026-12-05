@@ -24,6 +24,7 @@ export const STATUS_LABEL_KEY: Record<ChargeStatus, keyof PaymentsMessages> = {
 export const KIND_LABEL_KEY: Record<ChargeKind, keyof PaymentsMessages> = {
   pix: 'kindPix',
   payment_link: 'kindPaymentLink',
+  embedded: 'kindEmbedded',
   boleto: 'kindBoleto',
   desk: 'kindDesk',
 }
