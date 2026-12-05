@@ -364,6 +364,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 | [`payments-ui`](#adatechnologypayments-ui) | painel de cobranças (lista, detalhe, estornos com aprovação, balcão, avisos do provedor), cartão de quem paga (Pix, cartão, boleto) e conexão do provedor | `ChargesTable`, `ChargeDetail`, `PayerPaymentCard`, `ProviderConnectionForm` |
 | [`mercadopago-payment-provider`](#adatechnologymercadopago-payment-provider) | Pix, link de cartão e estorno | `createMercadoPagoPaymentProvider` |
 | [`asaas-payment-provider`](#adatechnologyasaas-payment-provider) | Pix, boleto, link de cartão com parcelas, estorno e caução | `createAsaasPaymentProvider` |
+| [`stripe-payment-provider`](#adatechnologystripe-payment-provider) | cartão, **Apple Pay e Google Pay** no navegador (Payment Element, sem número de cartão no servidor), Pix, boleto, caução, estorno, taxa e líquido do pagamento | `createStripePaymentProvider` |
 | [`hotmart-payment-provider`](#adatechnologyhotmart-payment-provider) | Hotmart (hottok) | `createHotmartPaymentProvider` |
 
 ### Delivery (iFood, 99Food, Open Delivery)
@@ -1184,6 +1185,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Para quê:** Contratos de pagamentos e assinaturas: tipos, máquina de estados da assinatura, porta do provedor e erros.
 - **O que você ganha:**
   - Porta de provedor de pagamento, cobranças e eventos normalizados
+  - Cobrança `embedded` (pagamento no componente do provedor dentro da página do host: `Charge.embedded.clientSecret`, nunca guardado), `resumeCharge?` + `supportsResume`, endereço do pagador (`ChargePayer.address`) para boleto
   - DTOs HTTP das cobranças (`ChargeDto`, `RefundDto`, `ChargeWithRefundsDto`, datas ISO, sem campos internos) e constantes `CHARGE_RECORD_KIND`, `CHARGE_RECORD_STATUS`, `REFUND_RECORD_STATUS`
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Nenhuma.
@@ -1236,6 +1238,18 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **Entradas:** `src/index.ts`
 - **Precisa de:** Chave de API da conta recebedora e token do webhook (uma instância por conta).
 - **Compatibilidade:** Bun/Node.
+- **Usado por:** `reservada` (previsto)
+
+### @adatechnology/stripe-payment-provider
+- **Versão:** `0.1.0` · `packages/backend/stripe-payment-provider`
+- **Para quê:** Plugin Stripe: cartão, Apple Pay e Google Pay pelo Payment Element (o número do cartão vai do navegador direto à Stripe), Pix, boleto, caução e estorno, com o webhook assinado relido na API.
+- **O que você ganha:**
+  - `createStripePaymentProvider`: `createCharge` (`embedded` devolve `clientSecret`; `pix` com copia-e-cola; `boleto` com linha digitável e PDF), `resumeCharge`, `cancelCharge`, `refundCharge` (parcial), `preAuthorize`/`captureCharge` (caução com `pm_...` do navegador)
+  - Webhook `Stripe-Signature` (HMAC sobre o corpo cru, tolerância de 5 min, vários `v1`), estado lido em `GET /v1/payment_intents/:id`; `eventId` = `<intent>:<estado>`; aviso de outro modo (teste × produção) ignorado
+  - `getPaymentDetails`: estado, recebido, estornado, contestação, meio (carteira/crédito/débito/Pix/boleto) e bruto/taxa/líquido/data do repasse, para conferir aviso e fechar o caixa
+- **Entradas:** `src/index.ts`
+- **Precisa de:** chave secreta da conta recebedora e segredo do endpoint do webhook (uma instância por conta); no navegador, Stripe.js com a chave pública.
+- **Compatibilidade:** Bun/Node; sem o SDK oficial (`fetch` injetável).
 - **Usado por:** `reservada` (previsto)
 
 ### @adatechnology/hotmart-payment-provider

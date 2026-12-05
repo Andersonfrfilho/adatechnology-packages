@@ -10,6 +10,7 @@ import {
   REFUND_STATUS_VALUES,
   supportsPreAuthorization,
   supportsRefunds,
+  supportsResume,
 } from './charges'
 import type { ChargeProviderPort } from './charges'
 
@@ -53,9 +54,23 @@ describe('supportsPreAuthorization', () => {
   })
 })
 
+describe('supportsResume', () => {
+  test('só com resumeCharge', () => {
+    expect(supportsResume(base)).toBe(false)
+    expect(
+      supportsResume({
+        ...base,
+        resumeCharge: async () => {
+          throw new Error('não usado')
+        },
+      }),
+    ).toBe(true)
+  })
+})
+
 describe('vocabulário da cobrança', () => {
-  test('boleto e autorizada existem', () => {
-    expect(CHARGE_KIND_VALUES).toEqual(['pix', 'payment_link', 'boleto'])
+  test('boleto, embutida e autorizada existem', () => {
+    expect(CHARGE_KIND_VALUES).toEqual(['pix', 'payment_link', 'boleto', 'embedded'])
     expect(CHARGE_STATUS_VALUES).toContain('authorized')
   })
 })

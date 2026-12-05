@@ -10,7 +10,9 @@ import {
   PaymentChargeConflictError,
   PaymentProviderCapabilityMissingError,
   PaymentProviderNotConfiguredError,
+  CHARGE_KIND,
   supportsPreAuthorization,
+  supportsResume,
 } from '@adatechnology/payment-contracts'
 import type {
   Charge,
@@ -63,7 +65,15 @@ export type RecordManualChargeInput = {
   readonly receiptObjectKey?: string | undefined
 }
 
-export type ChargeResult = { readonly charge: StoredCharge; readonly created: boolean }
+export type ChargeResult = {
+  readonly charge: StoredCharge
+  readonly created: boolean
+  /**
+   * Só na cobrança `embedded` ainda aberta: o segredo do componente do provedor para o navegador
+   * confirmar. Nunca guardado aqui; na repetição da chamada vem de `resumeCharge` do provedor.
+   */
+  readonly embedded?: { readonly clientSecret: string } | undefined
+}
 
 export function createChargeOperations(deps: ChargeDeps) {
   const { store } = deps
@@ -156,8 +166,19 @@ export function createChargeOperations(deps: ChargeDeps) {
     return result.charge
   }
 
+  /** O segredo do `embedded` não é guardado: quem volta à página recebe o atual, lido no provedor. */
+  async function resumeEmbedded(charge: StoredCharge): Promise<{ readonly clientSecret: string } | undefined> {
+    if (charge.kind !== CHARGE_KIND.EMBEDDED || charge.status !== CHARGE_STATUS.PENDING || !charge.providerChargeId)
+      return undefined
+    const provider = await requireProvider(charge.tenantKey, charge.provider)
+    if (!supportsResume(provider)) return undefined
+    const remote = await provider.resumeCharge({ id: charge.providerChargeId })
+    return remote.embedded
+  }
+
   return {
     applyLocalStatus,
+    resumeEmbedded,
     requireCharge,
     requireProvider,
 
@@ -169,7 +190,7 @@ export function createChargeOperations(deps: ChargeDeps) {
         const existing = await store.findChargeByKey({ tenantKey, idempotencyKey: input.idempotencyKey })
         if (existing) {
           assertSameIntent(existing, input)
-          return { charge: existing, created: false }
+          return { charge: existing, created: false, embedded: await resumeEmbedded(existing) }
         }
         const provider = await requireProvider(tenantKey, input.provider)
         if (!provider.chargeKinds.includes(input.kind)) {
@@ -188,7 +209,7 @@ export function createChargeOperations(deps: ChargeDeps) {
         })
         const { row, created } = await store.insertCharge(toNewCharge({ ...input, tenantKey }, remote))
         deps.logger?.info('payment: cobrança criada', { chargeId: row.id, provider: provider.name, kind: row.kind })
-        return { charge: row, created }
+        return { charge: row, created, embedded: remote.embedded }
       })
     },
 
@@ -270,7 +291,7 @@ export function createChargeOperations(deps: ChargeDeps) {
         const existing = await store.findChargeByKey({ tenantKey, idempotencyKey: input.idempotencyKey })
         if (existing) {
           assertSameIntent(existing, input)
-          return { charge: existing, created: false }
+          return { charge: existing, created: false, embedded: await resumeEmbedded(existing) }
         }
         const provider = await requireProvider(tenantKey, input.provider)
         if (!supportsPreAuthorization(provider)) {

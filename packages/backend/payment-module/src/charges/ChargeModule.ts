@@ -65,6 +65,9 @@ export function createChargeModule(params: CreateChargeModuleParams) {
     captureCharge: charges.captureCharge,
     getCharge: charges.getCharge,
     listByReference: charges.listByReference,
+    /** O `clientSecret` atual de uma cobrança `embedded` aberta, para a página de pagamento (nunca guardado). */
+    resumeEmbeddedCharge: async (params: { readonly chargeId: string; readonly tenantKey?: string }) =>
+      charges.resumeEmbedded(await charges.requireCharge(params.chargeId, params.tenantKey)),
   }
 
   return {
