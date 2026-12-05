@@ -3,6 +3,7 @@
  */
 
 export { createAsaasPaymentProvider } from './AsaasPaymentProvider'
+export { cardBrandOf } from './asaasCardPayments'
 export { AsaasApiError, AsaasPermanentError, AsaasTemporaryError } from './asaasErrors'
 export {
   ASAAS_API_KEY_PREFIX,

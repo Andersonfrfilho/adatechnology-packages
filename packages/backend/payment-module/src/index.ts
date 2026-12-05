@@ -54,3 +54,20 @@ export { canAdvanceChargeStatus } from './charges/chargeStatus'
 export { createChargeRoutes } from './http/chargeRoutes'
 export type { CreateChargeRoutesParams } from './http/chargeRoutes'
 export { toChargeDto, toChargeWithRefundsDto, toRefundDto } from './http/chargeDto'
+
+export { createSavedCardsModule, hashCardToken, isCardExpired } from './savedCards/SavedCardsModule'
+export type {
+  CreateSavedCardsModuleParams,
+  SaveCardInput,
+  SavedCardSource,
+  SavedCardsModule,
+} from './savedCards/SavedCardsModule'
+export { DrizzleSavedCardStore } from './savedCards/DrizzleSavedCardStore'
+export type { SavedCardStore } from './savedCards/SavedCardStore'
+export type {
+  NewSavedCard,
+  OwnerScope,
+  SavedCardTokenCipher,
+  SavedCardView,
+  StoredSavedCard,
+} from './savedCards/savedCard.types'
