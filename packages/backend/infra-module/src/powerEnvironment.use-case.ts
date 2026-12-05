@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
+import { CronScheduleStore } from './CronScheduleStore'
 import { RestartPolicyStore } from './RestartPolicyStore'
 import { assertServicesExist } from './assertServicesExist'
 import type { InfraAuditRecorderInterface } from '@adatechnology/infra-contracts'
@@ -183,6 +184,7 @@ export class PowerEnvironmentUseCase {
       sleep,
       databaseWaitSeconds,
       restartPolicyStore: new RestartPolicyStore(this.dependencies.cache),
+      cronScheduleStore: new CronScheduleStore(this.dependencies.cache),
     })
   }
 

@@ -16,6 +16,7 @@ import {
   RAILWAY_OPERATION,
   REDEPLOY_MUTATION,
   REMOVE_MUTATION,
+  CRON_SCHEDULE_QUERY,
   RESTART_POLICY_QUERY,
   SET_RESTART_POLICY_MUTATION,
   RESTART_MUTATION,
@@ -27,6 +28,7 @@ import {
   billingCycleResponseSchema,
   deploymentRemoveResponseSchema,
   deploymentRestartResponseSchema,
+  cronScheduleResponseSchema,
   restartPolicyResponseSchema,
   setRestartPolicyResponseSchema,
   deploymentStopResponseSchema,
@@ -43,6 +45,7 @@ import {
   type InfraRestartPolicy,
   type InfraRestartPolicyType,
   type InfraServiceReference,
+  type SetCronScheduleParams,
   type SetRestartPolicyParams,
 } from '@adatechnology/infra-contracts'
 import type {
@@ -141,6 +144,28 @@ export class RailwayGateway implements InfraGatewayInterface {
     })
 
     assertAccepted(data.serviceInstanceUpdate, RAILWAY_OPERATION.SET_RESTART_POLICY)
+  }
+
+  async getCronSchedule(reference: InfraServiceReference): Promise<string | null> {
+    const data = await this.client.execute({
+      operationName: RAILWAY_OPERATION.GET_CRON_SCHEDULE,
+      query: CRON_SCHEDULE_QUERY,
+      variables: { environmentId: reference.environmentId, serviceId: reference.serviceId },
+      schema: cronScheduleResponseSchema,
+    })
+    return data.serviceInstance.cronSchedule ?? null
+  }
+
+  async setCronSchedule(params: SetCronScheduleParams): Promise<void> {
+    const { environmentId, serviceId, cronSchedule } = params
+    const data = await this.client.execute({
+      operationName: RAILWAY_OPERATION.SET_CRON_SCHEDULE,
+      query: SET_RESTART_POLICY_MUTATION,
+      variables: { environmentId, serviceId, input: { cronSchedule } },
+      schema: setRestartPolicyResponseSchema,
+    })
+
+    assertAccepted(data.serviceInstanceUpdate, RAILWAY_OPERATION.SET_CRON_SCHEDULE)
   }
 
   async removeDeployment(params: RemoveDeploymentParams): Promise<void> {

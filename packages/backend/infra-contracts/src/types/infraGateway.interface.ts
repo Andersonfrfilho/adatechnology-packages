@@ -2,7 +2,12 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-import type { InfraRestartPolicy, InfraServiceReference, SetRestartPolicyParams } from './infraRestartPolicy.types'
+import type {
+  InfraRestartPolicy,
+  InfraServiceReference,
+  SetCronScheduleParams,
+  SetRestartPolicyParams,
+} from './infraRestartPolicy.types'
 import type { InfraPricing } from '../infraUsage.constant'
 import type { InfraAccessStatus } from '../infra.constant'
 import type {
@@ -33,6 +38,9 @@ export interface InfraGatewayInterface {
   /** Política de reinício do serviço: é ela que faz um banco voltar sozinho depois de parado. */
   getRestartPolicy(reference: InfraServiceReference): Promise<InfraRestartPolicy>
   setRestartPolicy(params: SetRestartPolicyParams): Promise<void>
+  /** Agenda cron do serviço no provedor; `null` quando o serviço não é um cron. */
+  getCronSchedule(reference: InfraServiceReference): Promise<string | null>
+  setCronSchedule(params: SetCronScheduleParams): Promise<void>
   restartDeployment(params: RestartDeploymentParams): Promise<void>
   redeployService(params: RedeployServiceParams): Promise<void>
   getBillingCycle(): Promise<InfraBillingCycle>

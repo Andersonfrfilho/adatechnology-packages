@@ -9,6 +9,8 @@ export const RAILWAY_OPERATION = {
   REMOVE: 'deploymentRemove',
   GET_RESTART_POLICY: 'getRestartPolicy',
   SET_RESTART_POLICY: 'setRestartPolicy',
+  GET_CRON_SCHEDULE: 'getCronSchedule',
+  SET_CRON_SCHEDULE: 'setCronSchedule',
   RESTART: 'deploymentRestart',
   REDEPLOY: 'serviceInstanceRedeploy',
   BILLING_CYCLE: 'getBillingCycle',
@@ -51,6 +53,9 @@ export const RESTART_POLICY_QUERY = `query RestartPolicy($environmentId: String!
 }`
 export const SET_RESTART_POLICY_MUTATION = `mutation SetRestartPolicy($environmentId: String!, $serviceId: String!, $input: ServiceInstanceUpdateInput!) {
   serviceInstanceUpdate(environmentId: $environmentId, serviceId: $serviceId, input: $input)
+}`
+export const CRON_SCHEDULE_QUERY = `query CronSchedule($environmentId: String!, $serviceId: String!) {
+  serviceInstance(environmentId: $environmentId, serviceId: $serviceId) { cronSchedule }
 }`
 export const REMOVE_MUTATION = 'mutation RemoveDeployment($id: String!) { deploymentRemove(id: $id) }'
 export const RESTART_MUTATION = 'mutation RestartDeployment($id: String!) { deploymentRestart(id: $id) }'

@@ -64,6 +64,8 @@ export function buildFakeGateway(options: FakeGatewayOptions): FakeGateway {
     stopDeployment: ({ deploymentId }: { deploymentId: string }) => mutate(`stop:${deploymentId}`),
     getRestartPolicy: async () => ({ type: 'ON_FAILURE' as const, maxRetries: 10 }),
     setRestartPolicy: ({ policy }: { policy: { type: string } }) => mutate(`policy:${policy.type}`),
+    getCronSchedule: async () => null,
+    setCronSchedule: ({ cronSchedule }: { cronSchedule: string }) => mutate(`cron:${cronSchedule}`),
     removeDeployment: ({ deploymentId }: { deploymentId: string }) => mutate(`remove:${deploymentId}`),
     restartDeployment: ({ deploymentId }: { deploymentId: string }) => mutate(`restart:${deploymentId}`),
     redeployService: ({ environmentId, serviceId }: { environmentId: string; serviceId: string }) =>

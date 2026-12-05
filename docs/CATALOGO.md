@@ -1604,6 +1604,7 @@ Necessidade → pacote: "vender os quartos no Booking.com, Airbnb, Expedia e Dec
 - **O que você ganha:**
   - `PowerOffEnvironmentUseCase`, `PowerOnEnvironmentUseCase`, `SaveEnvironmentScheduleUseCase`, `GetInfraCostsUseCase`, `RunInfraSchedulesUseCase`
   - Integração do token do workspace, guardado cifrado
+  - Desligar pausa a agenda cron do serviço (troca por `INFRA_CRON_PAUSED_SCHEDULE`, 29/fev) e ligar devolve a original; sem isso o provedor segue criando deployments de um serviço desligado
 - **Entradas:** `src/InfraModule.ts`; `createRailwayGateway`; `./testing`
 - **Precisa de:** PostgreSQL (Drizzle); portas de cache com compare-and-set, auditoria e verificação de senha; token Railway. Peers: `drizzle-orm`.
 - **Compatibilidade:** Drizzle peer `>=0.36.0 <1` (não aceita 1.x); schema `infra`.

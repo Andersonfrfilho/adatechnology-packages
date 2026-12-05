@@ -111,6 +111,10 @@ function buildHarness(params: {
       return { type: 'ON_FAILURE' as const }
     },
     async setRestartPolicy() {},
+    async getCronSchedule() {
+      return null
+    },
+    async setCronSchedule() {},
     async restartDeployment() {},
     async redeployService() {},
     async getBillingCycle() {
