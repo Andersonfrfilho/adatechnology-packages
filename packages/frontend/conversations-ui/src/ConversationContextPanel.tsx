@@ -161,7 +161,8 @@ export function ConversationContextPanel({
           type="button"
           onClick={() => setManualOpen(!open)}
           aria-expanded={open}
-          data-cv-tooltip={open ? labels.collapse : labels.expand} aria-label={open ? labels.collapse : labels.expand}
+          data-cv-tooltip={open ? labels.collapse : labels.expand}
+          aria-label={open ? labels.collapse : labels.expand}
           className={cn(
             'flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors hover:bg-blue-100/40 dark:hover:bg-blue-900/20',
             classNames?.toggle,
@@ -243,10 +244,7 @@ export function ConversationContextPanel({
                   const status = statusOf(entry)
 
                   return (
-                    <div
-                      key={entry.key}
-                      className={cn('min-w-0 rounded-lg p-2.5 transition-all', CARD_STYLE[status])}
-                    >
+                    <div key={entry.key} className={cn('min-w-0 rounded-lg p-2.5 transition-all', CARD_STYLE[status])}>
                       <dt className="mb-1 flex items-center justify-center gap-1">
                         {entry.icon ? (
                           <span aria-hidden className="text-base leading-none">
