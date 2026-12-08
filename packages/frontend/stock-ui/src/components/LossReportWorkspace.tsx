@@ -51,12 +51,28 @@ function LossFilters({ state }: { readonly state: LossReportState }) {
         <>
           <Field id="ast-loss-from" label={messages.periodFrom} {...(invalid ? { error: messages.invalidDate } : {})}>
             {(aria) => (
-              <input id="ast-loss-from" className="arc-input" inputMode="numeric" placeholder="dd/mm/aaaa" value={filters.fromText} onChange={(event) => setFilter('fromText', maskDate(event.target.value))} {...aria} />
+              <input
+                id="ast-loss-from"
+                className="arc-input"
+                inputMode="numeric"
+                placeholder="dd/mm/aaaa"
+                value={filters.fromText}
+                onChange={(event) => setFilter('fromText', maskDate(event.target.value))}
+                {...aria}
+              />
             )}
           </Field>
           <Field id="ast-loss-to" label={messages.periodTo}>
             {(aria) => (
-              <input id="ast-loss-to" className="arc-input" inputMode="numeric" placeholder="dd/mm/aaaa" value={filters.toText} onChange={(event) => setFilter('toText', maskDate(event.target.value))} {...aria} />
+              <input
+                id="ast-loss-to"
+                className="arc-input"
+                inputMode="numeric"
+                placeholder="dd/mm/aaaa"
+                value={filters.toText}
+                onChange={(event) => setFilter('toText', maskDate(event.target.value))}
+                {...aria}
+              />
             )}
           </Field>
         </>
@@ -65,14 +81,20 @@ function LossFilters({ state }: { readonly state: LossReportState }) {
         id="ast-loss-category"
         label={messages.lossCategory}
         value={filters.category}
-        options={[{ id: '', label: messages.allCategories }, ...LOSS_CATEGORIES.map((category) => ({ id: category, label: messages[`lossCategory_${category}`] }))]}
+        options={[
+          { id: '', label: messages.allCategories },
+          ...LOSS_CATEGORIES.map((category) => ({ id: category, label: messages[`lossCategory_${category}`] })),
+        ]}
         onChange={(value) => setFilter('category', value as LossReportState['filters']['category'])}
       />
       <SelectField
         id="ast-loss-bucket"
         label={messages.bucket}
         value={filters.bucket}
-        options={(['day', 'week', 'month'] as const).map((bucket) => ({ id: bucket, label: messages[`bucket_${bucket}`] }))}
+        options={(['day', 'week', 'month'] as const).map((bucket) => ({
+          id: bucket,
+          label: messages[`bucket_${bucket}`],
+        }))}
         onChange={(value) => setFilter('bucket', value as LossReportState['filters']['bucket'])}
       />
     </div>
@@ -83,7 +105,11 @@ function LossTable({ state, rows }: { readonly state: LossReportState; readonly 
   const { messages } = useStockText()
   const { locale, currency, messages: recipeMessages } = useRecipesText()
   const header = (label: string, sort: LossReportSort) => (
-    <SortHeader label={label} direction={state.sort === sort ? state.order : undefined} onToggle={() => state.toggleSort(sort)} />
+    <SortHeader
+      label={label}
+      direction={state.sort === sort ? state.order : undefined}
+      onToggle={() => state.toggleSort(sort)}
+    />
   )
   return (
     <div className="arc-table-wrap">
@@ -102,9 +128,14 @@ function LossTable({ state, rows }: { readonly state: LossReportState; readonly 
             <tr key={`${row.ingredientId}:${row.category}`}>
               <td data-label={messages.columnIngredient}>{row.ingredientName ?? row.ingredientId}</td>
               <td data-label={messages.columnCategory}>
-                <span className={`arc-chip ast-loss ast-loss--${row.category}`}>{messages[`lossCategory_${row.category}`]}</span>
+                <span className={`arc-chip ast-loss ast-loss--${row.category}`}>
+                  {messages[`lossCategory_${row.category}`]}
+                </span>
               </td>
-              <td data-label={messages.columnQuantity} className="arc-number">{`${formatQuantity({ value: row.quantity, locale })} ${recipeMessages[`unit_${row.unit}`]}`}</td>
+              <td
+                data-label={messages.columnQuantity}
+                className="arc-number"
+              >{`${formatQuantity({ value: row.quantity, locale })} ${recipeMessages[`unit_${row.unit}`]}`}</td>
               <td data-label={messages.columnValue} className="arc-number">
                 {formatCents({ cents: row.valueCents, locale, currency })}
                 {row.unvaluedMovementCount > 0 ? (
@@ -113,7 +144,9 @@ function LossTable({ state, rows }: { readonly state: LossReportState; readonly 
                   </span>
                 ) : null}
               </td>
-              <td data-label={messages.columnMovements} className="arc-number">{row.movementCount}</td>
+              <td data-label={messages.columnMovements} className="arc-number">
+                {row.movementCount}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -136,7 +169,14 @@ export function LossReportWorkspace({ now }: { readonly now?: () => Date } = {})
     const table = lossRowsTable({
       rows,
       categoryLabel,
-      header: [messages.columnIngredient, messages.columnCategory, messages.columnQuantity, recipeMessages.columnUnit, messages.columnValue, messages.columnMovements],
+      header: [
+        messages.columnIngredient,
+        messages.columnCategory,
+        messages.columnQuantity,
+        recipeMessages.columnUnit,
+        messages.columnValue,
+        messages.columnMovements,
+      ],
     })
     downloadBlob(buildSpreadsheetBlob(table, exportFormat), `${messages.exportLossesFile}.${exportFormat}`)
   }
@@ -184,13 +224,19 @@ export function LossReportWorkspace({ now }: { readonly now?: () => Date } = {})
           <LossTrend series={data.series} />
           <div className="arc-toolbar">
             <span className="arc-total" aria-live="polite">
-              {data.pagination.total === 1 ? recipeMessages.resultCountOne : recipeMessages.resultCount.replace('{count}', String(data.pagination.total))}
+              {data.pagination.total === 1
+                ? recipeMessages.resultCountOne
+                : recipeMessages.resultCount.replace('{count}', String(data.pagination.total))}
             </span>
             <div className="arc-toolbar-actions">
               <ExportMenu onExport={handleExport} canExportAll />
             </div>
           </div>
-          {data.rows.length === 0 ? <p className="arc-empty">{messages.emptyLosses}</p> : <LossTable state={state} rows={data.rows} />}
+          {data.rows.length === 0 ? (
+            <p className="arc-empty">{messages.emptyLosses}</p>
+          ) : (
+            <LossTable state={state} rows={data.rows} />
+          )}
           <Pagination
             id="ast-losses-pagination"
             page={state.page}

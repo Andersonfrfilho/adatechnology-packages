@@ -5,12 +5,25 @@
  */
 
 import { Field, readErrorCode, SelectField } from '@adatechnology/recipes-ui'
-import { createSupplierSchema, STOCK_ERROR_CODES, type CreateSupplierInput, type Supplier } from '@adatechnology/stock-contracts'
+import {
+  createSupplierSchema,
+  STOCK_ERROR_CODES,
+  type CreateSupplierInput,
+  type Supplier,
+} from '@adatechnology/stock-contracts'
 import { useState, type FormEvent } from 'react'
 
 import { useStockApi, useStockText } from '../providers/StockProvider'
 
-type Form = { name: string; document: string; contactName: string; email: string; phone: string; notes: string; isActive: 'true' | 'false' }
+type Form = {
+  name: string
+  document: string
+  contactName: string
+  email: string
+  phone: string
+  notes: string
+  isActive: 'true' | 'false'
+}
 type FormErrors = Partial<Record<keyof Form, string>>
 
 export type SupplierDialogProps = {
@@ -70,7 +83,10 @@ export function SupplierDialog({ supplier, onSaved, onCancel }: SupplierDialogPr
     setIsSaving(true)
     setSubmitError(undefined)
     try {
-      const saved = supplier && api.updateSupplier ? await api.updateSupplier(supplier.id, input) : await api.createSupplier?.(input)
+      const saved =
+        supplier && api.updateSupplier
+          ? await api.updateSupplier(supplier.id, input)
+          : await api.createSupplier?.(input)
       if (saved) onSaved(saved)
     } catch (error) {
       const taken = readErrorCode(error) === STOCK_ERROR_CODES.SUPPLIER_DOCUMENT_TAKEN
@@ -81,17 +97,36 @@ export function SupplierDialog({ supplier, onSaved, onCancel }: SupplierDialogPr
     }
   }
 
-  const text = (field: Exclude<keyof Form, 'isActive' | 'notes'>, label: string, extra: { inputMode?: 'email' | 'tel' | 'text'; maxLength: number }) => (
+  const text = (
+    field: Exclude<keyof Form, 'isActive' | 'notes'>,
+    label: string,
+    extra: { inputMode?: 'email' | 'tel' | 'text'; maxLength: number },
+  ) => (
     <Field id={`ast-supplier-${field}`} label={label} {...(errors[field] ? { error: errors[field] as string } : {})}>
       {(aria) => (
-        <input id={`ast-supplier-${field}`} className="arc-input" value={form[field]} maxLength={extra.maxLength} inputMode={extra.inputMode ?? 'text'} onChange={(event) => change(field, event.target.value)} {...aria} />
+        <input
+          id={`ast-supplier-${field}`}
+          className="arc-input"
+          value={form[field]}
+          maxLength={extra.maxLength}
+          inputMode={extra.inputMode ?? 'text'}
+          onChange={(event) => change(field, event.target.value)}
+          {...aria}
+        />
       )}
     </Field>
   )
 
   return (
     <div className="arc-root arc-scrim" onClick={(event) => event.target === event.currentTarget && onCancel()}>
-      <form className="arc-dialog ast-dialog" role="dialog" aria-modal="true" aria-labelledby="ast-supplier-title" onSubmit={handleSubmit} noValidate>
+      <form
+        className="arc-dialog ast-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ast-supplier-title"
+        onSubmit={handleSubmit}
+        noValidate
+      >
         <h2 className="arc-title" id="ast-supplier-title">
           {supplier ? messages.editSupplier : messages.newSupplier}
         </h2>
@@ -114,7 +149,14 @@ export function SupplierDialog({ supplier, onSaved, onCancel }: SupplierDialogPr
         </div>
         <Field id="ast-supplier-notes" label={messages.supplierNotes}>
           {(aria) => (
-            <textarea id="ast-supplier-notes" className="arc-input arc-textarea" value={form.notes} maxLength={1000} onChange={(event) => change('notes', event.target.value)} {...aria} />
+            <textarea
+              id="ast-supplier-notes"
+              className="arc-input arc-textarea"
+              value={form.notes}
+              maxLength={1000}
+              onChange={(event) => change('notes', event.target.value)}
+              {...aria}
+            />
           )}
         </Field>
         {submitError ? (

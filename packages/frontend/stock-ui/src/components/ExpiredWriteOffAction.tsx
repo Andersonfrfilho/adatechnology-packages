@@ -32,7 +32,10 @@ export function ExpiredWriteOffAction({ batchId, onDone }: ExpiredWriteOffAction
     try {
       const result = await writeOffExpired(batchId ? { batchId } : {})
       const count = result.writtenOff.length
-      setFeedback({ kind: 'success', message: count === 0 ? messages.nothingToWriteOff : format('writtenOff', { count }) })
+      setFeedback({
+        kind: 'success',
+        message: count === 0 ? messages.nothingToWriteOff : format('writtenOff', { count }),
+      })
       onDone?.()
     } catch (error) {
       const notExpired = readErrorCode(error) === STOCK_ERROR_CODES.BATCH_NOT_EXPIRED

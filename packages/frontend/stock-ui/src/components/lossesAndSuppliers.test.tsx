@@ -49,14 +49,33 @@ const render = (node: ReactNode, api: StockApi = baseApi) =>
   )
 
 const REPORT: LossReport = {
-  period: { from: '2026-03-01T03:00:00.000Z', to: '2026-03-11T03:00:00.000Z', timeZone: 'America/Sao_Paulo', bucket: 'day' },
-  totals: { valueCents: 1250, movementCount: 3, unvaluedMovementCount: 1, byCategory: [{ category: 'expired', valueCents: 1250, movementCount: 3 }] },
+  period: {
+    from: '2026-03-01T03:00:00.000Z',
+    to: '2026-03-11T03:00:00.000Z',
+    timeZone: 'America/Sao_Paulo',
+    bucket: 'day',
+  },
+  totals: {
+    valueCents: 1250,
+    movementCount: 3,
+    unvaluedMovementCount: 1,
+    byCategory: [{ category: 'expired', valueCents: 1250, movementCount: 3 }],
+  },
   series: [
     { bucket: '2026-03-09', valueCents: 250, movementCount: 1 },
     { bucket: '2026-03-10', valueCents: 1000, movementCount: 2 },
   ],
   rows: [
-    { ingredientId: 'i1', ingredientName: 'Farinha', category: 'expired', unit: 'kg', quantity: '2.5000', valueCents: 1250, movementCount: 3, unvaluedMovementCount: 1 },
+    {
+      ingredientId: 'i1',
+      ingredientName: 'Farinha',
+      category: 'expired',
+      unit: 'kg',
+      quantity: '2.5000',
+      valueCents: 1250,
+      movementCount: 3,
+      unvaluedMovementCount: 1,
+    },
   ],
   pagination: { total: 1, page: 1, pageSize: 20, totalPages: 1 },
 }
@@ -74,11 +93,13 @@ describe('período do relatório', () => {
   })
 
   it('barras proporcionais ao maior valor, sobra sem barra', () => {
-    expect(barHeights([
-      { bucket: 'a', valueCents: 500, movementCount: 1 },
-      { bucket: 'b', valueCents: 1000, movementCount: 1 },
-      { bucket: 'c', valueCents: -200, movementCount: 1 },
-    ])).toEqual([50, 100, 0])
+    expect(
+      barHeights([
+        { bucket: 'a', valueCents: 500, movementCount: 1 },
+        { bucket: 'b', valueCents: 1000, movementCount: 1 },
+        { bucket: 'c', valueCents: -200, movementCount: 1 },
+      ]),
+    ).toEqual([50, 100, 0])
     expect(barHeights([{ bucket: 'a', valueCents: 0, movementCount: 0 }])).toEqual([0])
   })
 })
@@ -112,8 +133,12 @@ describe('telas novas', () => {
     expect(render(<BatchesTable batches={[expired]} now={now} />)).not.toContain('Baixar vencido')
     const api = { ...baseApi, writeOffExpired: async () => ({ writtenOff: [], alreadyWrittenOff: 0, hasMore: false }) }
     expect(render(<BatchesTable batches={[expired]} now={now} />, api)).toContain('aria-label="Baixar vencido"')
-    expect(render(<BatchesTable batches={[{ ...expired, remainingQuantity: '0.0000' }]} now={now} />, api)).not.toContain('aria-label="Baixar vencido"')
-    expect(render(<BatchesTable batches={[{ ...expired, writtenOffAt: '2026-03-02T00:00:00.000Z' }]} now={now} />, api)).toContain('Baixado')
+    expect(
+      render(<BatchesTable batches={[{ ...expired, remainingQuantity: '0.0000' }]} now={now} />, api),
+    ).not.toContain('aria-label="Baixar vencido"')
+    expect(
+      render(<BatchesTable batches={[{ ...expired, writtenOffAt: '2026-03-02T00:00:00.000Z' }]} now={now} />, api),
+    ).toContain('Baixado')
   })
 
   it('fornecedor na entrada e categoria na perda só quando a API oferece', () => {
@@ -123,8 +148,15 @@ describe('telas novas', () => {
       recordLoss: async () => LEVEL,
       listSuppliers: async () => ({ data: [], pagination: { total: 0, page: 1, pageSize: 100, totalPages: 1 } }),
     }
-    expect(render(<StockMovementForm level={LEVEL} batches={[]} onRecorded={() => undefined} />, api)).toContain('Fornecedor')
-    expect(render(<StockMovementForm level={LEVEL} batches={[]} onRecorded={() => undefined} />, { ...baseApi, receiveBatch: async () => LEVEL })).not.toContain('Fornecedor')
+    expect(render(<StockMovementForm level={LEVEL} batches={[]} onRecorded={() => undefined} />, api)).toContain(
+      'Fornecedor',
+    )
+    expect(
+      render(<StockMovementForm level={LEVEL} batches={[]} onRecorded={() => undefined} />, {
+        ...baseApi,
+        receiveBatch: async () => LEVEL,
+      }),
+    ).not.toContain('Fornecedor')
   })
 
   it('fornecedores: busca com rótulo, exportar e novo; formulário sem controle nativo', () => {
@@ -148,8 +180,8 @@ describe('telas novas', () => {
 
   it('preferidos do insumo só com a API', () => {
     expect(render(<IngredientSuppliersSection ingredientId="i1" />)).toBe('')
-    expect(render(<IngredientSuppliersSection ingredientId="i1" />, { ...baseApi, listIngredientSuppliers: async () => [] })).toContain(
-      'Fornecedores preferidos',
-    )
+    expect(
+      render(<IngredientSuppliersSection ingredientId="i1" />, { ...baseApi, listIngredientSuppliers: async () => [] }),
+    ).toContain('Fornecedores preferidos')
   })
 })

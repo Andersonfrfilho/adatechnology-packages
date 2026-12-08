@@ -66,12 +66,28 @@ export function SuppliersWorkspace() {
     if (scope === 'all') {
       const first = await listSuppliers({ ...filters, page: 1, pageSize: EXPORT_PAGE_SIZE })
       const pages = Array.from({ length: first.pagination.totalPages - 1 }, (_unused, index) => index + 2)
-      const rest = await Promise.all(pages.map((number) => listSuppliers({ ...filters, page: number, pageSize: EXPORT_PAGE_SIZE })))
+      const rest = await Promise.all(
+        pages.map((number) => listSuppliers({ ...filters, page: number, pageSize: EXPORT_PAGE_SIZE })),
+      )
       all = [first, ...rest].flatMap((result) => result.data)
     }
     const table = {
-      header: [messages.supplierName, messages.supplierDocument, messages.supplierContact, messages.supplierEmail, messages.supplierPhone, messages.columnStatus],
-      rows: all.map((row) => [row.name, row.document, row.contactName, row.email, row.phone, row.isActive ? messages.supplierActive : messages.supplierInactive]),
+      header: [
+        messages.supplierName,
+        messages.supplierDocument,
+        messages.supplierContact,
+        messages.supplierEmail,
+        messages.supplierPhone,
+        messages.columnStatus,
+      ],
+      rows: all.map((row) => [
+        row.name,
+        row.document,
+        row.contactName,
+        row.email,
+        row.phone,
+        row.isActive ? messages.supplierActive : messages.supplierInactive,
+      ]),
     }
     downloadBlob(buildSpreadsheetBlob(table, exportFormat), `${messages.exportSuppliersFile}.${exportFormat}`)
   }
@@ -116,7 +132,15 @@ export function SuppliersWorkspace() {
         }}
         total={list.data?.pagination.total}
         filters={
-          <button type="button" className={`arc-filter-chip${onlyActive ? ' arc-filter-chip--on' : ''}`} aria-pressed={onlyActive} onClick={() => { setOnlyActive((value) => !value); setPage(1) }}>
+          <button
+            type="button"
+            className={`arc-filter-chip${onlyActive ? ' arc-filter-chip--on' : ''}`}
+            aria-pressed={onlyActive}
+            onClick={() => {
+              setOnlyActive((value) => !value)
+              setPage(1)
+            }}
+          >
             {messages.onlyActive}
           </button>
         }
@@ -168,24 +192,45 @@ export function SuppliersWorkspace() {
                 <tr key={supplier.id}>
                   <td data-label={messages.columnSupplier}>{supplier.name}</td>
                   <td data-label={messages.columnDocument}>{supplier.document ?? messages.noMinimum}</td>
-                  <td data-label={messages.columnContact}>{[supplier.contactName, supplier.email, supplier.phone].filter(Boolean).join(' · ') || messages.noMinimum}</td>
+                  <td data-label={messages.columnContact}>
+                    {[supplier.contactName, supplier.email, supplier.phone].filter(Boolean).join(' · ') ||
+                      messages.noMinimum}
+                  </td>
                   <td data-label={messages.columnStatus}>
-                    <span className={`arc-chip ast-status ast-status--${supplier.isActive ? 'ok' : 'inactive'}`}>{supplier.isActive ? messages.supplierActive : messages.supplierInactive}</span>
+                    <span className={`arc-chip ast-status ast-status--${supplier.isActive ? 'ok' : 'inactive'}`}>
+                      {supplier.isActive ? messages.supplierActive : messages.supplierInactive}
+                    </span>
                   </td>
                   <td data-label={messages.columnUpdatedAt}>{formatDateTime({ value: supplier.updatedAt, locale })}</td>
                   <td className="arc-row-actions">
                     {api.updateSupplier ? (
                       <>
-                        <button type="button" className="arc-icon-button" aria-label={messages.edit} title={messages.edit} onClick={() => setEditing(supplier)}>
+                        <button
+                          type="button"
+                          className="arc-icon-button"
+                          aria-label={messages.edit}
+                          title={messages.edit}
+                          onClick={() => setEditing(supplier)}
+                        >
                           <Pencil aria-hidden="true" className="arc-icon" />
                         </button>
-                        <button type="button" className="arc-button arc-button--ghost" onClick={() => void handleToggleActive(supplier)}>
+                        <button
+                          type="button"
+                          className="arc-button arc-button--ghost"
+                          onClick={() => void handleToggleActive(supplier)}
+                        >
                           {supplier.isActive ? messages.deactivate : messages.activate}
                         </button>
                       </>
                     ) : null}
                     {api.deleteSupplier ? (
-                      <button type="button" className="arc-icon-button" aria-label={messages.delete} title={messages.delete} onClick={() => setRemoving(supplier)}>
+                      <button
+                        type="button"
+                        className="arc-icon-button"
+                        aria-label={messages.delete}
+                        title={messages.delete}
+                        onClick={() => setRemoving(supplier)}
+                      >
                         <Trash2 aria-hidden="true" className="arc-icon" />
                       </button>
                     ) : null}

@@ -31,15 +31,26 @@ const MAX_PRIORITY = 1000
 function LinkRow({ link, onRemove }: { readonly link: IngredientSupplier; readonly onRemove?: () => void }) {
   const { messages, format } = useStockText()
   const { locale, currency, messages: recipeMessages } = useRecipesText()
-  const pack = link.packSize && link.packUnit ? `${formatQuantity({ value: link.packSize, locale })} ${recipeMessages[`unit_${link.packUnit}`]}` : null
+  const pack =
+    link.packSize && link.packUnit
+      ? `${formatQuantity({ value: link.packSize, locale })} ${recipeMessages[`unit_${link.packUnit}`]}`
+      : null
   const purchase = link.lastPurchase
   return (
     <li className="arc-line">
       <div className="arc-line-head">
         <strong>{link.supplierName}</strong>
-        {link.isSupplierActive ? null : <span className="arc-chip ast-status ast-status--inactive">{messages.supplierInactive}</span>}
+        {link.isSupplierActive ? null : (
+          <span className="arc-chip ast-status ast-status--inactive">{messages.supplierInactive}</span>
+        )}
         {onRemove ? (
-          <button type="button" className="arc-icon-button" aria-label={messages.removePreferredSupplier} title={messages.removePreferredSupplier} onClick={onRemove}>
+          <button
+            type="button"
+            className="arc-icon-button"
+            aria-label={messages.removePreferredSupplier}
+            title={messages.removePreferredSupplier}
+            onClick={onRemove}
+          >
             <X aria-hidden="true" className="arc-icon" />
           </button>
         ) : null}
@@ -80,7 +91,9 @@ export function IngredientSuppliersSection({ ingredientId }: { readonly ingredie
     `${ingredientId}:${version}`,
   )
   const suppliers = useAsyncResource(
-    () => api.listSuppliers?.({ page: 1, pageSize: SUPPLIER_OPTIONS_LIMIT, isActive: true, sort: 'name', order: 'asc' }) ?? Promise.resolve(undefined),
+    () =>
+      api.listSuppliers?.({ page: 1, pageSize: SUPPLIER_OPTIONS_LIMIT, isActive: true, sort: 'name', order: 'asc' }) ??
+      Promise.resolve(undefined),
     'suppliers',
   )
   if (!api.listIngredientSuppliers) return null
@@ -143,7 +156,11 @@ export function IngredientSuppliersSection({ ingredientId }: { readonly ingredie
       ) : (
         <ol className="arc-lines">
           {(links.data ?? []).map((link) => (
-            <LinkRow key={link.supplierId} link={link} {...(api.removeIngredientSupplier ? { onRemove: () => void handleRemove(link.supplierId) } : {})} />
+            <LinkRow
+              key={link.supplierId}
+              link={link}
+              {...(api.removeIngredientSupplier ? { onRemove: () => void handleRemove(link.supplierId) } : {})}
+            />
           ))}
         </ol>
       )}
@@ -153,27 +170,69 @@ export function IngredientSuppliersSection({ ingredientId }: { readonly ingredie
             id={`ast-preferred-supplier-${ingredientId}`}
             label={messages.batchSupplier}
             value={form.supplierId}
-            options={[{ id: '', label: messages.noSupplier }, ...options.map((supplier) => ({ id: supplier.id, label: supplier.name }))]}
+            options={[
+              { id: '', label: messages.noSupplier },
+              ...options.map((supplier) => ({ id: supplier.id, label: supplier.name })),
+            ]}
             onChange={(value) => change('supplierId', value)}
           />
           <Field id={`ast-preferred-sku-${ingredientId}`} label={messages.supplierSku}>
-            {(aria) => <input id={`ast-preferred-sku-${ingredientId}`} className="arc-input" maxLength={100} value={form.sku} onChange={(event) => change('sku', event.target.value)} {...aria} />}
+            {(aria) => (
+              <input
+                id={`ast-preferred-sku-${ingredientId}`}
+                className="arc-input"
+                maxLength={100}
+                value={form.sku}
+                onChange={(event) => change('sku', event.target.value)}
+                {...aria}
+              />
+            )}
           </Field>
           <Field id={`ast-preferred-pack-${ingredientId}`} label={messages.packSize} {...error('packSize')}>
-            {(aria) => <input id={`ast-preferred-pack-${ingredientId}`} className="arc-input arc-number-input" inputMode="decimal" value={form.packSize} onChange={(event) => change('packSize', event.target.value)} {...aria} />}
+            {(aria) => (
+              <input
+                id={`ast-preferred-pack-${ingredientId}`}
+                className="arc-input arc-number-input"
+                inputMode="decimal"
+                value={form.packSize}
+                onChange={(event) => change('packSize', event.target.value)}
+                {...aria}
+              />
+            )}
           </Field>
           <SelectField
             id={`ast-preferred-pack-unit-${ingredientId}`}
             label={recipeMessages.fieldUnit}
             value={form.packUnit}
-            options={[{ id: '', label: messages.noMinimum }, ...RECIPE_UNITS.map((unit) => ({ id: unit, label: recipeMessages[`unit_${unit}`] }))]}
+            options={[
+              { id: '', label: messages.noMinimum },
+              ...RECIPE_UNITS.map((unit) => ({ id: unit, label: recipeMessages[`unit_${unit}`] })),
+            ]}
             onChange={(value) => change('packUnit', value)}
           />
           <Field id={`ast-preferred-price-${ingredientId}`} label={messages.lastPrice} {...error('lastPrice')}>
-            {(aria) => <input id={`ast-preferred-price-${ingredientId}`} className="arc-input arc-number-input" inputMode="decimal" value={form.lastPrice} onChange={(event) => change('lastPrice', event.target.value)} {...aria} />}
+            {(aria) => (
+              <input
+                id={`ast-preferred-price-${ingredientId}`}
+                className="arc-input arc-number-input"
+                inputMode="decimal"
+                value={form.lastPrice}
+                onChange={(event) => change('lastPrice', event.target.value)}
+                {...aria}
+              />
+            )}
           </Field>
           <Field id={`ast-preferred-priority-${ingredientId}`} label={messages.priority} {...error('priority')}>
-            {(aria) => <input id={`ast-preferred-priority-${ingredientId}`} className="arc-input arc-number-input" inputMode="numeric" value={form.priority} onChange={(event) => change('priority', event.target.value.replace(/\D/g, ''))} {...aria} />}
+            {(aria) => (
+              <input
+                id={`ast-preferred-priority-${ingredientId}`}
+                className="arc-input arc-number-input"
+                inputMode="numeric"
+                value={form.priority}
+                onChange={(event) => change('priority', event.target.value.replace(/\D/g, ''))}
+                {...aria}
+              />
+            )}
           </Field>
           <div className="arc-form-actions">
             <button type="submit" className="arc-button arc-button--ghost">
