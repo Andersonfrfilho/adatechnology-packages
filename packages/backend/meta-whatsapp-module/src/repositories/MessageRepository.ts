@@ -142,12 +142,16 @@ export class MessageRepository {
       else '{}'::jsonb
     end`
 
+    // String + `::text::jsonb`, nunca objeto como parâmetro: o objeto quebra no postgres.js (ERR_INVALID_ARG_TYPE) e
+    // a string com `::jsonb` direto vira jsonb escalar no bun-sql. O cast por `text` funciona nos dois.
     const [updated] = await this.db
       .update(messages)
       .set({
         status,
         ...(status === 'read' ? { readAt: new Date() } : {}),
-        ...(deliveryError ? { payload: sql`${normalizedPayload} || ${{ deliveryError }}::jsonb` } : {}),
+        ...(deliveryError
+          ? { payload: sql`${normalizedPayload} || ${JSON.stringify({ deliveryError })}::text::jsonb` }
+          : {}),
       })
       .where(and(eq(messages.companyId, companyId), eq(messages.waMessageId, waMessageId)))
       .returning()
