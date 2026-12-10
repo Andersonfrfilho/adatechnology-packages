@@ -31,7 +31,9 @@ await channel.pushInventory({
 | `listBookingsModifiedSince({ since })` | reconciliação: novas, alteradas, canceladas e bloqueios |
 | `handleBookingWebhook(request)` | confere o segredo e relê a reserva; devolve `booking` ou `ignored` |
 
-Nenhum dado pessoal do hóspede é lido (nome, e-mail, telefone ficam na Beds24).
+Do hóspede só se lê nome, e-mail e telefone (celular primeiro), em `booking.guest`, e só quando a chave da
+Beds24 tem a permissão `bookings-personal:read`; sem ela `guest` fica ausente. O e-mail pode ser de repasse do
+portal (ex.: `@guest.booking.com`). É dado pessoal: o provider não loga, e quem consome não deve logar.
 
 ## Webhook
 

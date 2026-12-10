@@ -79,6 +79,18 @@ export type ChannelPushResult = {
  * Reserva vinda do portal, sem dado pessoal do hóspede: nome, contato e documento ficam no
  * channel manager e o host busca só se precisar (com consentimento e escopo próprios).
  */
+/**
+ * Contato do hóspede que o portal repassou. Cada campo só vem quando o fornecedor informa (e a conta tem
+ * permissão de ler dados pessoais); o texto vem como o portal mandou, sem normalizar. Dado pessoal (LGPD):
+ * não logar.
+ */
+export type ChannelBookingGuest = {
+  readonly name?: string | undefined
+  /** Pode ser um e-mail de repasse do portal (ex.: `@guest.booking.com`), que entrega ao hóspede. */
+  readonly email?: string | undefined
+  readonly phone?: string | undefined
+}
+
 export type ChannelBooking = {
   readonly externalBookingId: string
   readonly externalRoomId: string
@@ -97,6 +109,8 @@ export type ChannelBooking = {
   readonly totalCents?: number | undefined
   readonly bookedAt?: Date | undefined
   readonly modifiedAt?: Date | undefined
+  /** Ausente quando o fornecedor não manda nenhum dado do hóspede. */
+  readonly guest?: ChannelBookingGuest | undefined
 }
 
 export type ChannelWebhookRequest = {

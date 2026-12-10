@@ -12,7 +12,7 @@ import {
 
 import { createBeds24ChannelProvider } from './Beds24ChannelProvider'
 import type { Beds24ProviderConfig } from './beds24Config'
-import { toCalendarRanges } from './beds24Mappers'
+import { toCalendarRanges, toChannelBooking } from './beds24Mappers'
 
 const SECRET = 'segredo-do-webhook-com-32-caracteres!!'
 const PROPERTY_ID = 777
@@ -62,7 +62,12 @@ const BOOKING = {
   channel: 'despegar',
   apiReference: 'DEC-123',
   modifiedTime: '2026-12-03T10:00:00Z',
-  firstName: 'não deve ser lido',
+  firstName: ' Ana ',
+  lastName: 'Souza',
+  email: 'ana.123@guest.booking.com',
+  phone: '+55 11 3333-4444',
+  mobile: '+55 11 98888-7777',
+  address: 'não deve ser lido',
 }
 
 describe('toCalendarRanges', () => {
@@ -210,7 +215,20 @@ describe('reservas', () => {
       { body: { data: [BOOKING], pages: { nextPageExists: true } } },
       {
         body: {
-          data: [{ ...BOOKING, id: 5002, status: 'black', channel: null, price: null }],
+          data: [
+            {
+              ...BOOKING,
+              id: 5002,
+              status: 'black',
+              channel: null,
+              price: null,
+              firstName: null,
+              lastName: '  ',
+              email: '',
+              phone: null,
+              mobile: null,
+            },
+          ],
           pages: { nextPageExists: false },
         },
       },
@@ -234,10 +252,19 @@ describe('reservas', () => {
       totalCents: 450050,
       bookedAt: undefined,
       modifiedAt: new Date('2026-12-03T10:00:00Z'),
+      guest: { name: 'Ana Souza', email: 'ana.123@guest.booking.com', phone: '+55 11 98888-7777' },
     })
     expect(bookings[1]?.status).toBe('blocked')
     expect(bookings[1]?.totalCents).toBeUndefined()
+    expect(bookings[1]?.guest).toBeUndefined()
     expect(JSON.stringify(bookings)).not.toContain('não deve ser lido')
+  })
+})
+
+describe('hóspede', () => {
+  it('usa o telefone fixo quando não há celular e o sobrenome sozinho quando falta o nome', () => {
+    const booking = toChannelBooking({ ...BOOKING, firstName: null, mobile: ' ', email: null })
+    expect(booking.guest).toEqual({ name: 'Souza', email: undefined, phone: '+55 11 3333-4444' })
   })
 })
 

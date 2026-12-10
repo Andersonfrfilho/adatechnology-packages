@@ -13,6 +13,7 @@ import {
 import type {
   BookingChannel,
   ChannelBooking,
+  ChannelBookingGuest,
   ChannelBookingStatus,
   ChannelDayInventory,
 } from '@adatechnology/scheduling-contracts'
@@ -117,6 +118,20 @@ function parseBeds24Time(value: string | null | undefined): Date | undefined {
   return Number.isNaN(parsed) ? undefined : new Date(parsed)
 }
 
+function filled(value: string | null | undefined): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/** Nome, e-mail e telefone (celular primeiro). Sem a permissão `bookings-personal` a Beds24 não manda nada. */
+function toGuest(booking: Beds24Booking): ChannelBookingGuest | undefined {
+  const name = filled([booking.firstName, booking.lastName].map(filled).filter(Boolean).join(' '))
+  const email = filled(booking.email)
+  const phone = filled(booking.mobile) ?? filled(booking.phone)
+  if (!name && !email && !phone) return undefined
+  return { name, email, phone }
+}
+
 export function toChannelBooking(booking: Beds24Booking): ChannelBooking {
   const channelCode = booking.channel?.toLowerCase()
   const channel = (channelCode ? CHANNEL_BY_BEDS24_CODE[channelCode] : undefined) ?? BOOKING_CHANNEL.OTHER
@@ -135,6 +150,7 @@ export function toChannelBooking(booking: Beds24Booking): ChannelBooking {
     totalCents: booking.price === null || booking.price === undefined ? undefined : Math.round(booking.price * 100),
     bookedAt: parseBeds24Time(booking.bookingTime),
     modifiedAt: parseBeds24Time(booking.modifiedTime),
+    guest: toGuest(booking),
   }
 }
 
