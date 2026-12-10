@@ -151,6 +151,7 @@ export type {
   ChannelCreditStatus,
   ChannelPushResult,
   ChannelBooking,
+  ChannelBookingGuest,
   ChannelWebhookRequest,
   ChannelWebhookOutcome,
   ChannelSyncPort,

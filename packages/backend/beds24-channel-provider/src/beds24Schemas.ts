@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Respostas da Beds24 validadas na fronteira: o que vem de fora é entrada não confiável. Campos que
- * não usamos ficam de fora (`passthrough` não), e nenhum campo pessoal do hóspede é lido.
+ * não usamos ficam de fora (`passthrough` não). Do hóspede só se lê nome, e-mail e telefone (minimização).
  */
 
 import { z } from 'zod'
@@ -53,6 +53,11 @@ export const bookingSchema = z.object({
   apiReference: z.string().nullish(),
   bookingTime: z.string().nullish(),
   modifiedTime: z.string().nullish(),
+  firstName: z.string().nullish(),
+  lastName: z.string().nullish(),
+  email: z.string().nullish(),
+  phone: z.string().nullish(),
+  mobile: z.string().nullish(),
 })
 export type Beds24Booking = z.infer<typeof bookingSchema>
 
