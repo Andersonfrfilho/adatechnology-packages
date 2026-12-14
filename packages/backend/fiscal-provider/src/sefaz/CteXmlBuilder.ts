@@ -217,6 +217,17 @@ export type BuiltCteXml = {
   readonly cCT: string
 }
 
+/**
+ * NT 2026.005: o optante do Simples sem regime regular (CRT 1) é obrigado a enviar o gTribSN
+ * (rejeição 1101) e proibido de enviar o gIBSCBS (1100). Valores zerados: em 2026 o Simples não
+ * recolhe IBS/CBS — a partir de 2027 as alíquotas efetivas passam a ser dado do emitente.
+ */
+function buildIbsCbsSimples(crt: CteConfig['crt']): string {
+  if (String(crt) !== '1') return ''
+
+  return '<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gTribSN><gIBSSN><pIBSSN>0.00</pIBSSN><vIBSSN>0.00</vIBSSN></gIBSSN><gCBSSN><pCBSSN>0.00</pCBSSN><vCBSSN>0.00</vCBSSN></gCBSSN></gTribSN></IBSCBS>'
+}
+
 export function buildCteXml(config: CteConfig, data: CteData, now: Date = new Date()): BuiltCteXml {
   const cUF = UF_IBGE_CODES_CTE[config.uf] ?? '35'
   const tpAmb = config.environment === 'producao' ? '1' : '2'
@@ -271,7 +282,7 @@ export function buildCteXml(config: CteConfig, data: CteData, now: Date = new Da
   // NT 2026.004: sem vTotDFe a SEFAZ recusa com 531 (vRec maior que o total do DFe).
   // Em 2026 o total é a própria prestação; a partir de 2027 soma IBS e CBS.
   const vTotDFe = `<vTotDFe>${data.valorTotalPrestacao.toFixed(2)}</vTotDFe>`
-  const imp = `<imp>${buildIcms(data.icms, config.crt)}<vTotTrib>0.00</vTotTrib>${vTotDFe}</imp>`
+  const imp = `<imp>${buildIcms(data.icms, config.crt)}<vTotTrib>0.00</vTotTrib>${buildIbsCbsSimples(config.crt)}${vTotDFe}</imp>`
 
   // infCTeNorm — carga e documentos
   const qtds = data.carga.quantidades

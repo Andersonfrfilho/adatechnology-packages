@@ -206,7 +206,22 @@ describe('CT-e 4.00 schema element names', () => {
     const data = { ...buildCteData(), valorTotalPrestacao: 97.34, valorTotalReceber: 97.34 }
     const { xml } = buildCteXml(buildCteConfig('unused'), data)
 
-    expect(xml.includes('<vTotTrib>0.00</vTotTrib><vTotDFe>97.34</vTotDFe></imp>')).toBe(true)
+    expect(xml.includes('<vTotDFe>97.34</vTotDFe></imp>')).toBe(true)
+  })
+
+  /** NT 2026.005: sem o gTribSN a SEFAZ recusa o CRT 1 com 1101. */
+  test('sends gTribSN and no gIBSCBS for a Simples Nacional emitter', () => {
+    const { xml } = buildCteXml({ ...buildCteConfig('unused'), crt: '1' }, buildCteData())
+
+    expect(xml).toContain('</vTotTrib><IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gTribSN><gIBSSN>')
+    expect(xml).toContain('</gTribSN></IBSCBS><vTotDFe>')
+    expect(xml).not.toContain('<gIBSCBS>')
+  })
+
+  test('leaves IBSCBS out for a regime normal emitter', () => {
+    const { xml } = buildCteXml({ ...buildCteConfig('unused'), crt: '3' }, buildCteData())
+
+    expect(xml).not.toContain('<IBSCBS>')
   })
 
   test('uses the ICMSSN group for a Simples Nacional emitter', () => {
