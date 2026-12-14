@@ -268,7 +268,10 @@ export function buildCteXml(config: CteConfig, data: CteData, now: Date = new Da
   const vPrest = `<vPrest><vTPrest>${data.valorTotalPrestacao.toFixed(2)}</vTPrest><vRec>${data.valorTotalReceber.toFixed(2)}</vRec>${comps}</vPrest>`
 
   // imp
-  const imp = `<imp>${buildIcms(data.icms, config.crt)}<vTotTrib>0.00</vTotTrib></imp>`
+  // NT 2026.004: sem vTotDFe a SEFAZ recusa com 531 (vRec maior que o total do DFe).
+  // Em 2026 o total é a própria prestação; a partir de 2027 soma IBS e CBS.
+  const vTotDFe = `<vTotDFe>${data.valorTotalPrestacao.toFixed(2)}</vTotDFe>`
+  const imp = `<imp>${buildIcms(data.icms, config.crt)}<vTotTrib>0.00</vTotTrib>${vTotDFe}</imp>`
 
   // infCTeNorm — carga e documentos
   const qtds = data.carga.quantidades
