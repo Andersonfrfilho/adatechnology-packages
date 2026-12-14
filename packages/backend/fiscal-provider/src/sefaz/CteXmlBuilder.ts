@@ -219,13 +219,18 @@ export type BuiltCteXml = {
 
 /**
  * NT 2026.005: o optante do Simples sem regime regular (CRT 1) é obrigado a enviar o gTribSN
- * (rejeição 1101) e proibido de enviar o gIBSCBS (1100). Valores zerados: em 2026 o Simples não
- * recolhe IBS/CBS — a partir de 2027 as alíquotas efetivas passam a ser dado do emitente.
+ * (rejeição 1101) e proibido de enviar o gIBSCBS (1100). Sem configuração os valores saem zerados:
+ * em 2026 o Simples não recolhe IBS/CBS.
  */
-function buildIbsCbsSimples(crt: CteConfig['crt']): string {
-  if (String(crt) !== '1') return ''
+function buildIbsCbsSimples(config: CteConfig, baseValue: number): string {
+  if (String(config.crt) !== '1') return ''
 
-  return '<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gTribSN><gIBSSN><pIBSSN>0.00</pIBSSN><vIBSSN>0.00</vIBSSN></gIBSSN><gCBSSN><pCBSSN>0.00</pCBSSN><vCBSSN>0.00</vCBSSN></gCBSSN></gTribSN></IBSCBS>'
+  const tax = config.ibsCbsSimples ?? {}
+  const amount = (rate: number): string => ((baseValue * rate) / 100).toFixed(2)
+  const pIbs = tax.pIbs ?? 0
+  const pCbs = tax.pCbs ?? 0
+
+  return `<IBSCBS><CST>${tax.cst ?? '000'}</CST><cClassTrib>${tax.cClassTrib ?? '000001'}</cClassTrib><gTribSN><gIBSSN><pIBSSN>${pIbs.toFixed(2)}</pIBSSN><vIBSSN>${amount(pIbs)}</vIBSSN></gIBSSN><gCBSSN><pCBSSN>${pCbs.toFixed(2)}</pCBSSN><vCBSSN>${amount(pCbs)}</vCBSSN></gCBSSN></gTribSN></IBSCBS>`
 }
 
 export function buildCteXml(config: CteConfig, data: CteData, now: Date = new Date()): BuiltCteXml {
@@ -282,7 +287,7 @@ export function buildCteXml(config: CteConfig, data: CteData, now: Date = new Da
   // NT 2026.004: sem vTotDFe a SEFAZ recusa com 531 (vRec maior que o total do DFe).
   // Em 2026 o total é a própria prestação; a partir de 2027 soma IBS e CBS.
   const vTotDFe = `<vTotDFe>${data.valorTotalPrestacao.toFixed(2)}</vTotDFe>`
-  const imp = `<imp>${buildIcms(data.icms, config.crt)}<vTotTrib>0.00</vTotTrib>${buildIbsCbsSimples(config.crt)}${vTotDFe}</imp>`
+  const imp = `<imp>${buildIcms(data.icms, config.crt)}<vTotTrib>0.00</vTotTrib>${buildIbsCbsSimples(config, data.valorTotalPrestacao)}${vTotDFe}</imp>`
 
   // infCTeNorm — carga e documentos
   const qtds = data.carga.quantidades
