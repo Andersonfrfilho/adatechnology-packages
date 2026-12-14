@@ -201,6 +201,14 @@ describe('CT-e 4.00 schema element names', () => {
     expect(xml.includes('<qCarga>92.7650</qCarga>')).toBe(true)
   })
 
+  /** NT 2026.004: sem o total do DFe a SEFAZ compara o vRec com zero e devolve 531. */
+  test('closes imp with vTotDFe equal to the service value', () => {
+    const data = { ...buildCteData(), valorTotalPrestacao: 97.34, valorTotalReceber: 97.34 }
+    const { xml } = buildCteXml(buildCteConfig('unused'), data)
+
+    expect(xml.includes('<vTotTrib>0.00</vTotTrib><vTotDFe>97.34</vTotDFe></imp>')).toBe(true)
+  })
+
   test('uses the ICMSSN group for a Simples Nacional emitter', () => {
     const { xml } = buildCteXml({ ...buildCteConfig('unused'), crt: '1' }, buildCteData())
 
