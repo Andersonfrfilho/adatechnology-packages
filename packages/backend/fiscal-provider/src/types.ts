@@ -603,6 +603,13 @@ export type CteResponsavelTecnico = {
 }
 
 export type CteConfig = FiscalConfigBase & {
+  /** IBS/CBS do Simples (CRT 1), NT 2026.005. Alíquotas em percentual; padrão 0, CST 000, cClassTrib 000001. */
+  readonly ibsCbsSimples?: {
+    readonly cst?: string
+    readonly cClassTrib?: string
+    readonly pIbs?: number
+    readonly pCbs?: number
+  }
   readonly model: 'cte'
   readonly certificadoBase64: string
   readonly certificadoSenha: string

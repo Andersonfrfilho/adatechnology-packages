@@ -218,6 +218,16 @@ describe('CT-e 4.00 schema element names', () => {
     expect(xml).not.toContain('<gIBSCBS>')
   })
 
+  test('applies the configured Simples rates over the service value', () => {
+    const { xml } = buildCteXml(
+      { ...buildCteConfig('unused'), crt: '1', ibsCbsSimples: { pIbs: 0.1, pCbs: 0.9 } },
+      buildCteData(),
+    )
+
+    expect(xml).toContain('<pIBSSN>0.10</pIBSSN><vIBSSN>0.50</vIBSSN>')
+    expect(xml).toContain('<pCBSSN>0.90</pCBSSN><vCBSSN>4.50</vCBSSN>')
+  })
+
   test('leaves IBSCBS out for a regime normal emitter', () => {
     const { xml } = buildCteXml({ ...buildCteConfig('unused'), crt: '3' }, buildCteData())
 
