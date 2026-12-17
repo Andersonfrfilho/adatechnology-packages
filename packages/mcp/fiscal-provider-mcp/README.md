@@ -20,9 +20,9 @@ claude mcp add ada-fiscal -- npx -y @adatechnology/fiscal-provider-mcp
 
 | Ferramenta | Quando usar |
 |---|---|
-| `nfse_nacional_preview_dps` | Conferir o que vai no XML: Id de 45 caracteres, XML, `versao` (1.00/1.01/1.02; aceita `layoutVersion`), `tpAmb` e avisos (ex.: "produção emite 1.00 sem IBSCBS"). Recusa tomador sem CPF/CNPJ e, no 1.02 com IBS/CBS, DPS sem NBS (E0322) |
+| `nfse_nacional_preview_dps` | Conferir o que vai no XML: Id de 45 caracteres, XML, `versao` (1.00/1.01/1.02; aceita `layoutVersion`), `tpAmb` e avisos (ex.: "produção emite 1.00 sem IBSCBS"). Recusa tomador sem CPF/CNPJ, no 1.02 com IBS/CBS DPS sem NBS (E0322) e, com a reforma ligada, grupo IBS/CBS sem `indFinal`, `cIndOp`, CST ou `cClassTrib` (sem padrão desde o `fiscal-provider` 0.11) |
 | `nfse_nacional_explain_error` | `emit`/`cancel` devolveu `success: false`: causa, ação e se a nota pode ter nascido. Cada código diz a fonte: `medido` (E1235, E0322, E0316, reproduzidos na produção restrita em dez/2026) ou `terceiros` (guias não oficiais). Nenhum vem do manual oficial |
-| `nfse_nacional_checklist` | Início de uma integração ou emissão falhando por dado ausente: lista o que falta, o que merece atenção e o que está ok |
+| `nfse_nacional_checklist` | Início de uma integração ou emissão falhando por dado ausente: lista o que falta (inclui os quatro códigos IBS/CBS com a reforma ligada), o que merece atenção e o que está ok |
 | `validate_tax_id` | CPF/CNPJ (inclusive alfanumérico) pelo dígito verificador; diz se serve de `tomador.documento` |
 | `nfse_nacional_describe_flow` | Visão geral do fluxo emitir → DANFSe → consultar → cancelar, idempotência e limitações |
 

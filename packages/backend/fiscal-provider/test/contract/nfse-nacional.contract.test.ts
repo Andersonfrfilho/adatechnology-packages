@@ -48,6 +48,8 @@ const data: NfseNacionalData = {
     codigoMunicipioPrestacao: '3543402',
     valor: 1346.93,
   },
+  // Sem padrão no SDK: quem emite informa. Aqui, os códigos de um serviço de transporte de carga.
+  ibscbs: { indicadorFinal: '0', indicadorOperacao: '070101', cst: '000', classificacaoTributaria: '000001' },
 }
 
 type Call = { url: string; method: string; body: Record<string, string> | undefined }

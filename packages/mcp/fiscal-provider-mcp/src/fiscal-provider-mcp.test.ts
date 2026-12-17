@@ -14,6 +14,13 @@ import { isCpfValid, validateTaxId } from './tax-id.util'
 const PRESTADOR = '11222333000181'
 const TOMADOR_CPF = '52998224725'
 const NOW = new Date('2026-12-10T15:00:00Z')
+/** Códigos IBS/CBS fictícios: o SDK não tem padrão e os reais vêm do contador. */
+const IBSCBS = {
+  indicadorFinal: '1',
+  indicadorOperacao: '123456',
+  cst: '410',
+  classificacaoTributaria: '654321',
+} as const
 
 function hospedagem(overrides: { environment?: 'homologacao' | 'producao'; documento?: string } = {}): PreviewDpsInput {
   return {
@@ -33,6 +40,7 @@ function hospedagem(overrides: { environment?: 'homologacao' | 'producao'; docum
         codigoMunicipioPrestacao: '3550308',
         valor: 100,
       },
+      ibscbs: IBSCBS,
     },
   }
 }
@@ -76,6 +84,25 @@ describe('nfse_nacional_preview_dps', () => {
     const semNbs = { ...input, data: { ...input.data, servico: { ...input.data.servico, codigoNbs: undefined } } }
     expect(() => previewDps(semNbs, NOW)).toThrow(PreviewDpsError)
     expect(() => previewDps(semNbs, NOW)).toThrow(/E0322/)
+  })
+
+  it('IBS/CBS sem os códigos é recusado nomeando o campo; nada de 070101/000001 inventado', () => {
+    const input = hospedagem()
+    const semIbs = { ...input.data, ibscbs: undefined }
+    let thrown: unknown
+    try {
+      previewDps({ ...input, data: semIbs }, NOW)
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(PreviewDpsError)
+    expect((thrown as PreviewDpsError).field).toBe('ibscbs.indicadorFinal')
+    expect((thrown as PreviewDpsError).message).toMatch(/ibscbs: false/)
+
+    const result = previewDps(input, NOW)
+    expect(result.xml).toContain('<cIndOp>123456</cIndOp>')
+    expect(result.xml).not.toContain('070101')
+    expect(result.avisos.join('\n')).toMatch(/IBS\/CBS.*contador/)
   })
 
   it('layoutVersion explícito: 1.01 continua possível e avisa que a produção restrita recusa (E1235)', () => {
@@ -134,6 +161,10 @@ describe('nfse_nacional_explain_error', () => {
     expect(extractErrorCode('sem código')).toBeUndefined()
   })
 
+  it('FISCAL_VALIDATION_ERROR explica o IBS/CBS sem padrão', () => {
+    expect(findError('FISCAL_VALIDATION_ERROR')?.meaning).toMatch(/ibscbs/)
+  })
+
   it('todo código do catálogo é recuperável pelo próprio código', () => {
     for (const entry of NFSE_NACIONAL_ERRORS) expect(findError(entry.code)?.code).toBe(entry.code)
   })
@@ -159,6 +190,7 @@ describe('nfse_nacional_checklist', () => {
       municipioAderenteAoEmissorNacional: true,
       codigoTributacaoNacional: '090101',
       codigoNbs: '101010100',
+      ibscbs: IBSCBS,
       opcaoSimplesNacional: '3',
       regimeApuracaoSimples: '1',
       numeracaoDpsControlada: true,
@@ -178,6 +210,18 @@ describe('nfse_nacional_checklist', () => {
     const detail = result.faltam.map((item) => `${item.item}: ${item.detalhe}`).join('\n')
     expect(detail).toMatch(/CNPJ do prestador: CNPJ com dígito verificador inválido/)
     expect(detail).toMatch(/Tomador com CPF ou CNPJ: O SDK não emite para tomador não identificado/)
+  })
+
+  it('IBS/CBS: com a reforma ligada os quatro códigos faltam; formato errado e ibscbs: false são tratados', () => {
+    const faltam = (input: Parameters<typeof buildChecklist>[0]) =>
+      buildChecklist(input)
+        .faltam.map((item) => `${item.item}: ${item.detalhe}`)
+        .join('\n')
+    expect(faltam({ environment: 'homologacao' })).toMatch(/IBS\/CBS: .*ibscbs\.indicadorOperacao/)
+    expect(faltam({ environment: 'homologacao', ibscbs: { ...IBSCBS, cst: '1' } })).toMatch(/IBS\/CBS: .*ibscbs\.cst/)
+    expect(faltam({ environment: 'homologacao', ibscbs: IBSCBS })).not.toMatch(/IBS\/CBS/)
+    expect(faltam({ environment: 'homologacao', ibscbs: false })).not.toMatch(/IBS\/CBS/)
+    expect(faltam({ environment: 'producao' })).not.toMatch(/IBS\/CBS/)
   })
 
   it('NBS é obrigatório com a reforma ligada e só atenção em produção', () => {

@@ -16,6 +16,9 @@ Uso e configuração: `README.md`. Guia do provider: `packages/backend/fiscal-pr
   `nfse_nacional_explain_error` diz a fonte. Não promova um código para "oficial" sem ter lido o manual (que exige mTLS).
   Código desconhecido devolve `found: false`, nunca uma causa inventada.
 - **Homologação é leiaute 1.02** (padrão do `fiscal-provider` >= 0.10): a prévia em homologação sem NBS e com IBS/CBS é recusada.
+- **IBS/CBS não tem padrão** (`fiscal-provider` >= 0.11): com a reforma ligada, `indFinal`, `cIndOp`, CST e `cClassTrib` são
+  obrigatórios e a prévia sem eles é recusada com `field: 'ibscbs.<campo>'`. Nunca sugira 070101/000001 como "padrão":
+  070101 é transporte de carga. Os códigos vêm do contador; `ibscbs: false` omite o grupo. Exemplos usam códigos fictícios.
 - `isAmbiguousNfseNacionalFailure` do SDK reconhece `E0014` pelo código desde o `fiscal-provider` 0.10.
 - **CPF é validado aqui**, porque o SDK não exporta validador de CPF. CNPJ usa `isCnpjValid` do SDK (inclui alfanumérico).
 - Em exemplos e testes use só CNPJ/CPF fictícios com dígito verificador válido; nenhuma empresa ou cliente específico.

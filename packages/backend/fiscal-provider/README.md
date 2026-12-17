@@ -155,6 +155,9 @@ const result = await provider.emit({
       codigoTributacaoNacional: '160201', codigoNbs: '105011900', // obrigatório no 1.02 com IBS/CBS
       descricao: 'Transporte rodoviário de cargas', codigoMunicipioPrestacao: '3550308', valor: 1346.93,
     },
+    // IBS/CBS sem padrão (>= 0.11): obrigatório com a reforma ligada; códigos do contador (estes são fictícios).
+    // Para não enviar o grupo: ibscbs: false.
+    ibscbs: { indicadorFinal: '1', indicadorOperacao: '123456', cst: '410', classificacaoTributaria: '654321' },
   },
 })
 // result.chaveAcesso (50 posições [0-9A-Z]), result.xmlAutorizado; recusa vem em result.errorCode/errorMessage
@@ -181,7 +184,8 @@ await provider.cancel({ chaveAcesso, justificativa, codigoCancelamento: '1', con
 ```
 
 Pontos que mais pegam: a **versão do leiaute** (`layoutVersion`: 1.02 em homologação, porque a produção restrita recusa
-1.00/1.01 com `E1235`; 1.00 em produção por padrão, como antes), o **NBS obrigatório** no 1.02 com IBS/CBS (`E0322`), a
+1.00/1.01 com `E1235`; 1.00 em produção por padrão, como antes), o **NBS obrigatório** no 1.02 com IBS/CBS (`E0322`), o **grupo IBS/CBS sem padrão** (`indFinal`, `cIndOp`, CST e
+`cClassTrib` vêm de quem emite; ausentes = `FISCAL_VALIDATION_ERROR` antes de enviar), a
 **chave de acesso com letras** (50 posições `[0-9A-Z]`); falha sem resposta (5xx, timeout) é **ambígua** — não gere número novo; e o **tomador precisa de CPF ou
 CNPJ**. Guia completo, receita de hospedagem, tabela de erros e exemplo executável offline:
 [docs/nfse-nacional.md](./docs/nfse-nacional.md). Para agentes, há o MCP offline
@@ -209,7 +213,7 @@ CNPJ**. Guia completo, receita de hospedagem, tabela de erros e exemplo executá
 | `loadNfseNacionalCertificate(pfx, senha)` / `signNfseNacionalXml(xml, tag, cert)` | abre o A1 e assina a DPS/evento (RSA-SHA256) |
 | `deriveNfseNacionalDpsNumber(seed)` | número de DPS estável por semente (reenvio idempotente) |
 | `isAmbiguousNfseNacionalFailure(result)` | falha em que a nota pode ter sido emitida (5xx, `E0014`, duplicidade): reconciliar antes de reenviar |
-| `renderNfseNacionalDanfse({ xml })` | DANFSe em PDF a partir do XML autorizado (legenda de homologação inclusa) |
+| `renderNfseNacionalDanfse({ xml, cancelled? })` | DANFSe em PDF a partir do XML autorizado (legenda de homologação inclusa; `cancelled: true` carimba `CANCELADA` sem tocar no XML) |
 | `NFSE_NACIONAL_BASE_URL` | URLs da API por ambiente (produção e produção restrita) |
 
 ---

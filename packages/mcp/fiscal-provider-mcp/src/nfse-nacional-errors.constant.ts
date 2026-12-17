@@ -105,8 +105,12 @@ export const NFSE_NACIONAL_ERRORS: readonly NfseNacionalErrorEntry[] = Object.fr
     code: 'FISCAL_VALIDATION_ERROR',
     source: 'sdk',
     meaning:
-      'O SDK recusou a entrada antes de enviar (ex.: tomador.documento fora de 11/14 dígitos, cTribNac fora de 6 dígitos, justificativa fora de 15–255).',
-    action: 'Leia a mensagem: ela nomeia o campo. Nada foi enviado ao governo; corrija e chame de novo.',
+      'O SDK recusou a entrada antes de enviar (ex.: tomador.documento fora de 11/14 dígitos, cTribNac fora de 6 dígitos, justificativa fora de 15–255, ' +
+      'ou grupo IBS/CBS incompleto: com a reforma ligada, ibscbs.indicadorFinal, ibscbs.indicadorOperacao, ibscbs.cst e ibscbs.classificacaoTributaria ' +
+      'não têm padrão desde o fiscal-provider 0.11).',
+    action:
+      'Leia a mensagem: ela nomeia o campo. Nada foi enviado ao governo; corrija e chame de novo. Para IBS/CBS, peça os códigos ao contador ' +
+      '(não use 070101/000001 por costume: 070101 é transporte de carga) ou passe ibscbs: false para omitir o grupo.',
     mayHaveIssued: false,
   },
   {

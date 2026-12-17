@@ -44,6 +44,8 @@ const data: NfseNacionalData = {
     codigoMunicipioPrestacao: '3550308',
     valor: 100,
   },
+  // Códigos fictícios: o SDK não tem padrão para IBS/CBS.
+  ibscbs: { indicadorFinal: '1', indicadorOperacao: '123456', cst: '410', classificacaoTributaria: '654321' },
 }
 
 const semNbs: NfseNacionalData = {
