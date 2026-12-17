@@ -33,7 +33,9 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "docs/nfse-nacional.md",
+    "docs/nfse-nacional-exemplo.ts"
   ],
   "scripts": {
     "prebuild": "rm -rf dist",
