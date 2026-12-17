@@ -210,6 +210,15 @@ function buildSections(data: DanfseDocument): readonly Section[] {
           { emphasis: true, label: 'RAZÃO SOCIAL', value: data.taker.name, width: 8 },
           { label: 'CNPJ / CPF', value: formatTaxId(data.taker.taxId), width: 4 },
         ],
+        ...(data.taker.address.line === ''
+          ? []
+          : [
+              [
+                { label: 'ENDEREÇO', multiline: true, value: data.taker.address.line, width: 6 },
+                { label: 'CÓDIGO IBGE DO MUNICÍPIO', value: data.taker.address.cityIbgeCode, width: 3 },
+                { label: 'CEP', value: data.taker.address.postalCode, width: 3 },
+              ],
+            ]),
       ],
       title: 'TOMADOR DO SERVIÇO',
     },

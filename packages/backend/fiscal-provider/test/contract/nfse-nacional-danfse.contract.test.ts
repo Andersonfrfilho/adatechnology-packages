@@ -25,6 +25,30 @@ describe('DANFSe da NFS-e Nacional', () => {
     expect(doc.environment).toBe('production')
   })
 
+  test('lê o endereço do tomador quando a DPS o traz, e devolve vazio quando não traz', () => {
+    const withAddress = xml.replace(
+      /(<toma>[\s\S]*?<xNome>[^<]*<\/xNome>)/u,
+      '$1<end><endNac><cMun>3554102</cMun><CEP>12091000</CEP></endNac><xLgr>AVENIDA DOM PEDRO I</xLgr><nro>6707</nro><xCpl>SALA 3</xCpl><xBairro>JARDIM BARONESA</xBairro></end>',
+    )
+    expect(parseNfseNacionalXmlForDanfse(withAddress).taker.address).toEqual({
+      cityIbgeCode: '3554102',
+      line: 'AVENIDA DOM PEDRO I, 6707 - SALA 3 - JARDIM BARONESA',
+      postalCode: '12091-000',
+    })
+    expect(parseNfseNacionalXmlForDanfse(xml).taker.address).toEqual({ cityIbgeCode: '', line: '', postalCode: '' })
+  })
+
+  test('o PDF imprime o endereço do tomador sem derrubar a nota sem endereço', async () => {
+    const withAddress = xml.replace(
+      /(<toma>[\s\S]*?<xNome>[^<]*<\/xNome>)/u,
+      '$1<end><endNac><cMun>3554102</cMun><CEP>12091000</CEP></endNac><xLgr>AVENIDA DOM PEDRO I</xLgr><nro>6707</nro><xBairro>JARDIM BARONESA</xBairro></end>',
+    )
+    for (const source of [withAddress, xml]) {
+      const pdf = await renderNfseNacionalDanfse({ logo: null, notice: 'x', xml: source })
+      expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-')
+    }
+  })
+
   test('ambGer não é o ambiente: só tpAmb 2 vira produção restrita', () => {
     const restricted = xml.replace(/<tpAmb>1<\/tpAmb>/u, '<tpAmb>2</tpAmb>')
     expect(parseNfseNacionalXmlForDanfse(restricted).environment).toBe('homologation')
