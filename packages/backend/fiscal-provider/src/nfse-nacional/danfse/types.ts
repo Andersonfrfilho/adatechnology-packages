@@ -52,7 +52,12 @@ export type DanfseDocument = {
   }
   /** Prestador do Simples Nacional: o XML não traz base de cálculo, alíquota nem ISS separados. */
   readonly simplesNational: boolean
-  readonly taker: { readonly name: string; readonly taxId: string }
+  readonly taker: {
+    /** Vazio quando a DPS não traz `<end>`: o XML só tem o código do município (cMun), nunca o nome nem a UF. */
+    readonly address: { readonly cityIbgeCode: string; readonly line: string; readonly postalCode: string }
+    readonly name: string
+    readonly taxId: string
+  }
 }
 
 export class NfseDanfseXmlInvalidError extends Error {

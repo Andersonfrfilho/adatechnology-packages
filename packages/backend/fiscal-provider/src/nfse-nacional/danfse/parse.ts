@@ -116,7 +116,11 @@ export function parseNfseNacionalXmlForDanfse(xml: string): DanfseDocument {
       withheld: text(tribMun['tpRetISSQN']) === '2',
     },
     simplesNational: ['2', '3'].includes(text(regime['opSimpNac'])),
-    taker: { name: text(taker['xNome']), taxId: text(taker['CNPJ']) || text(taker['CPF']) },
+    taker: {
+      address: parseTakerAddress(asNode(taker['end']) ?? {}),
+      name: text(taker['xNome']),
+      taxId: text(taker['CNPJ']) || text(taker['CPF']),
+    },
   }
 }
 
@@ -140,6 +144,15 @@ function formatPhone(digits: string): string {
   if (only.length === 11) return `(${only.slice(0, 2)}) ${only.slice(2, 7)}-${only.slice(7)}`
   if (only.length === 10) return `(${only.slice(0, 2)}) ${only.slice(2, 6)}-${only.slice(6)}`
   return only
+}
+
+function parseTakerAddress(end: XmlNode): { cityIbgeCode: string; line: string; postalCode: string } {
+  const national = asNode(end['endNac']) ?? {}
+  const street = [text(end['xLgr']), text(end['nro'])].filter((p) => p !== '').join(', ')
+  const line = [street, text(end['xCpl']), text(end['xBairro'])].filter((p) => p !== '').join(' - ')
+  const postalDigits = text(national['CEP']).replace(/\D/gu, '')
+  const postalCode = postalDigits.length === 8 ? `${postalDigits.slice(0, 5)}-${postalDigits.slice(5)}` : postalDigits
+  return { cityIbgeCode: text(national['cMun']), line, postalCode }
 }
 
 function formatAddress(address: XmlNode): string {
