@@ -181,12 +181,41 @@ function buildTomador(data: NfseNacionalData): string {
   )
 }
 
+/**
+ * Campos do grupo IBSCBS que são decisão fiscal de quem emite: nenhum tem padrão. Um padrão aqui já pôs
+ * "transporte de carga" (cIndOp 070101) e "tributação integral" (CST 000 / cClassTrib 000001) em nota de
+ * hospedagem. `finNFSe` (0, NFS-e regular) e `indDest` (0, destinatário = tomador) seguem fixos porque são
+ * estruturais: este builder só emite NFS-e regular e não tem destinatário diferente do tomador.
+ */
+const IBSCBS_FIELDS = [
+  { key: 'indicadorFinal', tag: 'indFinal', pattern: /^[01]$/, format: "'0' ou '1'" },
+  { key: 'indicadorOperacao', tag: 'cIndOp', pattern: /^\d{6}$/, format: '6 dígitos' },
+  { key: 'cst', tag: 'CST', pattern: /^\d{3}$/, format: '3 dígitos' },
+  { key: 'classificacaoTributaria', tag: 'cClassTrib', pattern: /^\d{6}$/, format: '6 dígitos' },
+] as const
+
 function buildIbsCbs(data: NfseNacionalData): string {
   if (data.ibscbs === false) return ''
   const ibs = data.ibscbs ?? {}
+  const missing = IBSCBS_FIELDS.filter((field) => ibs[field.key] === undefined || ibs[field.key] === '')
+  if (missing.length > 0) {
+    const list = missing.map((field) => `ibscbs.${field.key} (${field.tag})`).join(', ')
+    throw new FiscalValidationError(
+      `IBS/CBS sem padrão: informe ${list} — são decisão fiscal de quem emite (consulte o contador). ` +
+        'Para não enviar o grupo, use ibscbs: false.',
+      { field: `ibscbs.${missing[0]!.key}` },
+    )
+  }
+  for (const field of IBSCBS_FIELDS) {
+    if (!field.pattern.test(ibs[field.key]!)) {
+      throw new FiscalValidationError(`ibscbs.${field.key} (${field.tag}) deve ter ${field.format}`, {
+        field: `ibscbs.${field.key}`,
+      })
+    }
+  }
   return (
-    `<IBSCBS><indFinal>${ibs.indicadorFinal ?? '0'}</indFinal><cIndOp>${ibs.indicadorOperacao ?? '070101'}</cIndOp>` +
-    `<valores><trib><CST>${ibs.cst ?? '000'}</CST><cClassTrib>${ibs.classificacaoTributaria ?? '000001'}</cClassTrib></trib></valores></IBSCBS>`
+    `<IBSCBS><indFinal>${escapeXml(ibs.indicadorFinal!)}</indFinal><cIndOp>${escapeXml(ibs.indicadorOperacao!)}</cIndOp>` +
+    `<valores><trib><CST>${escapeXml(ibs.cst!)}</CST><cClassTrib>${escapeXml(ibs.classificacaoTributaria!)}</cClassTrib></trib></valores></IBSCBS>`
   )
 }
 

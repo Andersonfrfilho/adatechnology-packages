@@ -6,6 +6,7 @@ import {
   parseNfseNacionalXmlForDanfse,
   renderNfseNacionalDanfse,
 } from '../../src/nfse-nacional/danfse'
+import { describeIbsCbsCodes } from '../../src/nfse-nacional/danfse/render'
 
 const xml = readFileSync(join(__dirname, '../fixtures/nfse-nacional/nfse-autorizada-simples.xml'), 'utf8')
 // PNG 1x1 válido
@@ -70,5 +71,40 @@ describe('DANFSe da NFS-e Nacional', () => {
     await expect(renderNfseNacionalDanfse({ xml: '<NFSe><infNFSe Id="NFS1"/></NFSe>' })).rejects.toThrow(
       'invalid access key',
     )
+  })
+  test('IBS/CBS: descreve só código conhecido; desconhecido sai como "Cód. N", sem descrição inventada', () => {
+    expect(describeIbsCbsCodes({ classification: '000001', cst: '000', operationIndicator: '070101' })).toEqual({
+      classification: '000001 - Situações tributadas integralmente pelo IBS e CBS.',
+      cst: '000 - Tributação integral',
+      operation: '070101 - Serviço de transporte de carga',
+    })
+    const unknown = describeIbsCbsCodes({ classification: '654321', cst: '410', operationIndicator: '123456' })
+    expect(unknown).toEqual({ classification: 'Cód. 654321', cst: 'Cód. 410', operation: 'Cód. 123456' })
+    expect(JSON.stringify(unknown)).not.toContain('transporte')
+    expect(describeIbsCbsCodes({ classification: '', cst: '', operationIndicator: '' })).toEqual({
+      classification: '',
+      cst: '',
+      operation: '',
+    })
+  })
+
+  test('carimbo CANCELADA muda o PDF e não toca no XML autorizado', async () => {
+    const original = `${xml}`
+    const parsedBefore = parseNfseNacionalXmlForDanfse(xml)
+    const plain = await renderNfseNacionalDanfse({ compress: false, xml })
+    const cancelled = await renderNfseNacionalDanfse({ cancelled: true, compress: false, xml })
+    expect(cancelled.bytes.equals(plain.bytes)).toBe(false)
+    // pdfkit escreve o texto em hex e parte a palavra nos ajustes de kerning ("<4341> 20 <4e...>"): junta antes.
+    const glyphs = (pdf: { bytes: Buffer }) =>
+      pdf.bytes
+        .toString('latin1')
+        .toLowerCase()
+        .replace(/>\s*-?[\d.]+\s*</g, '')
+    const stamp = Buffer.from('CANCELADA').toString('hex')
+    expect(glyphs(cancelled)).toContain(stamp)
+    expect(glyphs(plain)).not.toContain(stamp)
+    expect(cancelled.pageCount).toBe(plain.pageCount)
+    expect(xml).toBe(original)
+    expect(parseNfseNacionalXmlForDanfse(xml)).toEqual(parsedBefore)
   })
 })

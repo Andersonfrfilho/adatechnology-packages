@@ -63,6 +63,10 @@ const data: NfseNacionalData = {
     codigoMunicipioPrestacao: '3550308',
     valor: 640,
   },
+  // IBS/CBS não tem padrão no SDK (desde a 0.11): com a reforma ligada (homologação) os quatro códigos são
+  // obrigatórios. Os valores abaixo são FICTÍCIOS, só para o exemplo rodar: os da sua operação vêm do contador.
+  // Sem o grupo: `ibscbs: false`.
+  ibscbs: { indicadorFinal: '1', indicadorOperacao: '123456', cst: '410', classificacaoTributaria: '654321' },
 }
 
 // --- Transporte falso: faz o papel do Sistema Nacional -------------------------------------------------------------

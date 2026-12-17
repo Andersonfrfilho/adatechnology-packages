@@ -43,7 +43,8 @@ export function createFiscalProviderMcpServer(environment: ServerEnvironment): M
         'Monta, sem assinar e sem rede, a DPS da NFS-e Nacional que o @adatechnology/fiscal-provider enviaria, e devolve o Id (45 caracteres), ' +
         'o XML, a versão do leiaute (1.00, 1.01 ou 1.02), o tpAmb e avisos (ex.: "produção emite 1.00 sem IBSCBS"). ' +
         'Use para conferir o que vai no XML antes de emitir ou para entender um erro de esquema. NÃO recebe certificado nem senha ' +
-        'e NÃO emite nota. Recusa tomador sem CPF/CNPJ (o SDK não suporta tomador não identificado).',
+        'e NÃO emite nota. Recusa tomador sem CPF/CNPJ (o SDK não suporta tomador não identificado) e, com a reforma ligada, ' +
+        'grupo IBS/CBS sem indFinal, cIndOp, CST ou cClassTrib (sem padrão desde o fiscal-provider 0.11).',
       inputSchema: z.object({
         environment: z
           .enum(['homologacao', 'producao'])
@@ -121,12 +122,16 @@ export function createFiscalProviderMcpServer(environment: ServerEnvironment): M
             z.literal(false),
             z.object({
               indicadorFinal: z.enum(['0', '1']).optional(),
-              indicadorOperacao: z.string().optional(),
-              cst: z.string().optional(),
-              classificacaoTributaria: z.string().optional(),
+              indicadorOperacao: z.string().optional().describe('cIndOp, 6 dígitos'),
+              cst: z.string().optional().describe('CST do IBS/CBS, 3 dígitos'),
+              classificacaoTributaria: z.string().optional().describe('cClassTrib, 6 dígitos'),
             }),
           ])
-          .optional(),
+          .optional()
+          .describe(
+            'Grupo IBSCBS. SEM PADRÃO (fiscal-provider >= 0.11): com a reforma ligada os quatro campos são obrigatórios, senão a prévia é ' +
+              'recusada com o campo que falta. Códigos do contador. false omite o grupo',
+          ),
       }),
     },
     async (input) => {
@@ -228,7 +233,7 @@ export function createFiscalProviderMcpServer(environment: ServerEnvironment): M
     {
       description:
         'Lista o que falta para emitir NFS-e Nacional num caso concreto. Passe os campos que o usuário JÁ tem (todos opcionais); devolve "faltam", ' +
-        '"atencao" e "ok". Cobre A1 do CNPJ do prestador, município aderente, cTribNac, NBS, regime, série/numeração e tomador com CPF/CNPJ. ' +
+        '"atencao" e "ok". Cobre A1 do CNPJ do prestador, município aderente, cTribNac, NBS, IBS/CBS (sem padrão), regime, série/numeração e tomador com CPF/CNPJ. ' +
         'Use no início, antes de escrever a integração ou quando a emissão falhar por dado ausente.',
       inputSchema: z.object({
         environment: z.enum(['homologacao', 'producao']).optional(),
@@ -245,6 +250,20 @@ export function createFiscalProviderMcpServer(environment: ServerEnvironment): M
         opcaoSimplesNacional: z.enum(['1', '2', '3']).optional(),
         regimeApuracaoSimples: z.enum(['1', '2', '3']).optional(),
         camposReformaTributaria: z.boolean().optional(),
+        ibscbs: z
+          .union([
+            z.literal(false),
+            z.object({
+              indicadorFinal: z.string().optional(),
+              indicadorOperacao: z.string().optional(),
+              cst: z.string().optional(),
+              classificacaoTributaria: z.string().optional(),
+            }),
+          ])
+          .optional()
+          .describe(
+            'Códigos IBS/CBS que o usuário já tem (indFinal, cIndOp, CST, cClassTrib); false = não enviar o grupo',
+          ),
         serieDps: z.string().optional(),
         numeracaoDpsControlada: z.boolean().optional().describe('Quem chama persiste ou deriva o número da DPS'),
         tomadorDocumento: z.string().optional(),

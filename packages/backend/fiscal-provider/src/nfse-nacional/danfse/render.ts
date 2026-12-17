@@ -7,10 +7,16 @@ import type { DanfseDocument, DanfseRate } from './types'
 
 export const NFSE_NACIONAL_CONSULTA_PUBLICA_URL = 'https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave='
 export const NFSE_NACIONAL_DANFSE_HOMOLOGATION_LEGEND = 'AMBIENTE DE PRODUÇÃO RESTRITA - SEM VALOR FISCAL'
+const CANCELLED_STAMP = 'CANCELADA'
 
 export type RenderNfseNacionalDanfseInput = {
   /** Cor de destaque (títulos e filete). Sóbria por padrão; a marca da empresa pode sobrescrever. */
   readonly accentColor?: string
+  /**
+   * Carimbo "CANCELADA" em diagonal em todas as páginas, para a nota com evento de cancelamento homologado.
+   * Só muda o PDF: o XML autorizado não é tocado (quem chama decide pelo evento, o SDK não consulta a Sefin aqui).
+   */
+  readonly cancelled?: boolean
   readonly compress?: boolean
   /** Prefixo da consulta pública; a chave de acesso é anexada. Padrão: Consulta Pública do Sistema Nacional. */
   readonly consultaUrlPrefix?: string
@@ -85,6 +91,7 @@ export async function renderNfseNacionalDanfse(input: RenderNfseNacionalDanfseIn
   drawSummary({ cursor, data, doc })
   for (const section of buildSections(data)) drawSection({ accent, cursor, doc, section })
   drawFooters({ doc, notice: input.notice ?? '' })
+  if (input.cancelled === true) drawCancelledStamp(doc)
 
   const pageCount = doc.bufferedPageRange().count
   return { bytes: await toBuffer(doc), pageCount }
@@ -290,11 +297,30 @@ function buildSections(data: DanfseDocument): readonly Section[] {
   return sections
 }
 
+// Só códigos cuja descrição está na tabela oficial; o resto sai como "Cód. N", nunca com descrição de outro código.
 const CST_TEXT: Readonly<Record<string, string>> = { '000': '000 - Tributação integral' }
 const CLASS_TEXT: Readonly<Record<string, string>> = {
   '000001': '000001 - Situações tributadas integralmente pelo IBS e CBS.',
 }
 const OPERATION_TEXT: Readonly<Record<string, string>> = { '070101': '070101 - Serviço de transporte de carga' }
+
+function describeCode(table: Readonly<Record<string, string>>, code: string): string {
+  if (code === '') return ''
+  return Object.hasOwn(table, code) ? table[code]! : `Cód. ${code}`
+}
+
+/** Texto impresso para CST, cClassTrib e cIndOp: descrição da tabela quando conhecida, senão "Cód. N". */
+export function describeIbsCbsCodes(ibs: {
+  readonly classification: string
+  readonly cst: string
+  readonly operationIndicator: string
+}): { readonly classification: string; readonly cst: string; readonly operation: string } {
+  return {
+    classification: describeCode(CLASS_TEXT, ibs.classification),
+    cst: describeCode(CST_TEXT, ibs.cst),
+    operation: describeCode(OPERATION_TEXT, ibs.operationIndicator),
+  }
+}
 
 function rateText(value: DanfseRate): string {
   if (value.rate === '') return ''
@@ -302,21 +328,22 @@ function rateText(value: DanfseRate): string {
 }
 
 function buildIbsCbsSection(ibs: NonNullable<DanfseDocument['ibscbs']>, data: DanfseDocument): Section {
+  const codes = describeIbsCbsCodes(ibs)
   return {
     rows: [
       [
-        { label: 'CST', value: CST_TEXT[ibs.cst] ?? ibs.cst, width: 6 },
+        { label: 'CST', value: codes.cst, width: 6 },
         {
           label: 'CLASSIFICAÇÃO TRIBUTÁRIA',
           multiline: true,
-          value: CLASS_TEXT[ibs.classification] ?? ibs.classification,
+          value: codes.classification,
           width: 6,
         },
       ],
       [
         {
           label: 'INDICADOR DE OPERAÇÃO',
-          value: OPERATION_TEXT[ibs.operationIndicator] ?? ibs.operationIndicator,
+          value: codes.operation,
           width: 6,
         },
         {
@@ -403,6 +430,21 @@ function drawRow(input: {
     left += width
   }
   cursor.y += height
+}
+
+function drawCancelledStamp(doc: PDFKit.PDFDocument): void {
+  const range = doc.bufferedPageRange()
+  for (let page = 0; page < range.count; page += 1) {
+    doc.switchToPage(range.start + page)
+    doc.page.margins.bottom = 0
+    doc.save()
+    doc.rotate(-35, { origin: [PAGE_WIDTH / 2, 421] })
+    doc.fillColor('#b00020').fillOpacity(0.18).font(BOLD).fontSize(88)
+    // Sem `width`: com largura o pdfkit quebra a palavra; centraliza pela largura medida.
+    const width = doc.widthOfString(CANCELLED_STAMP)
+    doc.text(CANCELLED_STAMP, (PAGE_WIDTH - width) / 2, 421 - 44, { lineBreak: false })
+    doc.restore()
+  }
 }
 
 function drawFooters(input: { readonly doc: PDFKit.PDFDocument; readonly notice: string }): void {

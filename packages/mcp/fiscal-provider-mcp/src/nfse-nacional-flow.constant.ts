@@ -23,6 +23,9 @@ LIMITAÇÕES
 - Leiaute: homologação usa versao 1.02 com finNFSe, indDest, IBSCBS e cNBS (obrigatório; E0322). A produção restrita recusa
   1.00 e 1.01 com E1235 (medido em dez/2026). Produção continua 1.00 sem os campos da reforma (1.01 se camposReformaTributaria
   for ligado). layoutVersion ('1.00' | '1.01' | '1.02') força a versão.
+- IBS/CBS sem padrão (fiscal-provider >= 0.11): com a reforma ligada, indFinal, cIndOp, CST e cClassTrib são obrigatórios
+  (FISCAL_VALIDATION_ERROR com field ibscbs.<campo> antes de enviar); ibscbs: false omite o grupo. Códigos do contador.
+- DANFSe: renderNfseNacionalDanfse({ xml, cancelled: true }) carimba CANCELADA no PDF sem tocar no XML.
 - O transporte padrão valida o certificado do servidor da Sefin (cadeia pública).
 - O SDK não valida cTribNac/NBS contra tabela nenhuma (só formato) nem sabe se o município é aderente.
 - Esta ferramenta MCP é offline: não usa certificado, senha nem rede. Emitir é com o provider, no seu código.

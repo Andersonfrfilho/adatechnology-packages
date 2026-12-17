@@ -21,6 +21,16 @@ export type ChecklistInput = {
   readonly opcaoSimplesNacional?: '1' | '2' | '3' | undefined
   readonly regimeApuracaoSimples?: '1' | '2' | '3' | undefined
   readonly camposReformaTributaria?: boolean | undefined
+  /** Grupo IBS/CBS que o usuário já tem; `false` = não enviar o grupo. */
+  readonly ibscbs?:
+    | false
+    | {
+        readonly indicadorFinal?: string | undefined
+        readonly indicadorOperacao?: string | undefined
+        readonly cst?: string | undefined
+        readonly classificacaoTributaria?: string | undefined
+      }
+    | undefined
   readonly serieDps?: string | undefined
   readonly numeracaoDpsControlada?: boolean | undefined
   readonly tomadorDocumento?: string | undefined
@@ -106,6 +116,28 @@ export function buildChecklist(input: ChecklistInput): ChecklistResult {
     )
   } else {
     ok.push('NBS com 9 dígitos')
+  }
+
+  if (reforma && input.ibscbs !== false) {
+    const ibs = input.ibscbs ?? {}
+    const problems = [
+      ['indicadorFinal', 'indFinal', /^[01]$/, "'0' ou '1'"],
+      ['indicadorOperacao', 'cIndOp', /^\d{6}$/, '6 dígitos'],
+      ['cst', 'CST', /^\d{3}$/, '3 dígitos'],
+      ['classificacaoTributaria', 'cClassTrib', /^\d{6}$/, '6 dígitos'],
+    ] as const
+    const wrong = problems
+      .filter(([key, , pattern]) => !pattern.test(ibs[key] ?? ''))
+      .map(([key, tag, , format]) => `ibscbs.${key} (${tag}, ${format})`)
+    if (wrong.length > 0) {
+      missing(
+        'IBS/CBS',
+        `Com a reforma ligada o SDK não tem padrão para o grupo IBSCBS: informe ${wrong.join(', ')}. São decisão do contador; ` +
+          'para não enviar o grupo, ibscbs: false.',
+      )
+    } else {
+      ok.push('IBS/CBS com indFinal, cIndOp, CST e cClassTrib no formato')
+    }
   }
 
   if (input.opcaoSimplesNacional === undefined) {

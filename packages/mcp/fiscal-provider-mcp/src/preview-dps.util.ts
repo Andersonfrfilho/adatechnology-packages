@@ -113,6 +113,11 @@ function collectWarnings(
       'DPS 1.01 com IBS/CBS sem codigoNbs: no 1.02 a Sefin recusa com E0322 (cNBS obrigatório com IBS/CBS).',
     )
   }
+  if (built.ibscbsIncluido) {
+    warnings.push(
+      'IBS/CBS: o SDK confere só o formato de indFinal, cIndOp, CST e cClassTrib (sem padrão desde o fiscal-provider 0.11). Os códigos da operação são decisão do contador.',
+    )
+  }
   if (built.versao !== '1.00' && data.ibscbs === false) {
     warnings.push(
       `ibscbs: false com versao ${built.versao}: o SDK omite só o grupo IBSCBS, mas mantém finNFSe e indDest.`,

@@ -362,7 +362,13 @@ export type NfseNacionalData = {
   }
   /** `pTotTribSN`: alíquota aproximada do Simples (%). Padrão 4.50. */
   readonly percentualTributosSimples?: number | string
-  /** IBS/CBS (leiaute 1.01). `false` omite o grupo. Padrões: indFinal 0, cIndOp 070101, CST 000, cClassTrib 000001. */
+  /**
+   * IBS/CBS (leiaute 1.01/1.02, com `camposReformaTributaria`). `false` omite o grupo. **Sem padrão**: com a
+   * reforma ligada e o grupo enviado, os quatro campos são obrigatórios (decisão fiscal de quem emite) e o
+   * SDK recusa antes de enviar (`FISCAL_VALIDATION_ERROR`, `field: 'ibscbs.<campo>'`). Formato: `indicadorFinal`
+   * '0'|'1', `indicadorOperacao` (cIndOp) 6 dígitos, `cst` 3 dígitos, `classificacaoTributaria` (cClassTrib) 6 dígitos.
+   * Os tipos seguem opcionais para não quebrar quem só emite sem a reforma (1.00).
+   */
   readonly ibscbs?:
     | false
     | {

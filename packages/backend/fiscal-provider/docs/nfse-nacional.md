@@ -93,6 +93,8 @@ const result = await provider.emit({
       codigoMunicipioPrestacao: '3550308',
       valor: 640,
     },
+    // Obrigatório com a reforma ligada (homologação), sem padrão no SDK. Códigos FICTÍCIOS: os seus vêm do contador.
+    ibscbs: { indicadorFinal: '1', indicadorOperacao: '123456', cst: '410', classificacaoTributaria: '654321' },
   },
 })
 ```
@@ -111,6 +113,8 @@ O que acontece (`emit`): monta a DPS → assina com o A1 (RSA-SHA256, `infDPS`) 
   falha **sem chamar a API**.
 - **Entrada inválida** inclui o leiaute 1.02 com IBS/CBS sem `codigoNbs`: o SDK recusa antes de enviar, com a mensagem
   citando `E0322` e `field: 'servico.codigoNbs'`.
+- **Entrada inválida** inclui o grupo IBS/CBS incompleto ou fora do formato (ver "IBS/CBS sem padrão" abaixo):
+  `field: 'ibscbs.indicadorFinal' | 'ibscbs.indicadorOperacao' | 'ibscbs.cst' | 'ibscbs.classificacaoTributaria'`.
 - **Falha de rede, timeout ou TLS**: o provider **lança** (`FiscalConnectionError`, `FiscalTimeoutError`), não devolve
   `FiscalResult`. Trate a exceção como ambígua (ver abaixo).
 
@@ -123,6 +127,7 @@ const { bytes, pageCount } = await renderNfseNacionalDanfse({
   xml: result.xmlAutorizado!,
   logo: logoPngOuJpeg,               // opcional; ilegível = cabeçalho sem logo
   notice: 'PDF gerado a partir do XML autorizado.', // opcional
+  cancelled: false,                  // true: carimbo "CANCELADA" em diagonal em todas as páginas
 })
 ```
 
@@ -132,6 +137,10 @@ const { bytes, pageCount } = await renderNfseNacionalDanfse({
   (`NFSE_NACIONAL_CONSULTA_PUBLICA_URL` + chave; prefixo configurável por `consultaUrlPrefix`).
 - XML malformado ou sem chave: `NfseDanfseXmlInvalidError`.
 - `parseNfseNacionalXmlForDanfse(xml)` devolve só os dados que o PDF imprime.
+- IBS/CBS: CST, `cClassTrib` e `cIndOp` saem com a descrição da tabela só quando o SDK conhece o código
+  (hoje: CST `000`, `cClassTrib` `000001`, `cIndOp` `070101`); código desconhecido sai como `Cód. 123456`, sem descrição.
+- `cancelled: true` carimba `CANCELADA` no PDF. O XML autorizado não muda (o PDF é desenhado a partir dele); quem chama
+  decide pelo resultado de `consult` (`status: 'cancelled'`, evento 101101) — o render não consulta a Sefin.
 
 ### 3. Consultar
 
@@ -217,7 +226,7 @@ devolve `{ versao, camposReformaTributaria }` sem montar nada):
 
 | Configuração | `versao` | Campos |
 |---|---|---|
-| homologação, nada informado (**padrão**) | `1.02` | `finNFSe`, `indDest`, grupo `IBSCBS` (padrões: `indFinal` 0, `cIndOp` 070101, CST 000, `cClassTrib` 000001) e `cNBS` **obrigatório** |
+| homologação, nada informado (**padrão**) | `1.02` | `finNFSe`, `indDest`, grupo `IBSCBS` (**sem padrão**: `indFinal`, `cIndOp`, CST e `cClassTrib` obrigatórios, ver abaixo) e `cNBS` **obrigatório** |
 | produção, nada informado (**padrão**, igual à 0.9) | `1.00` | nenhum desses; `codigoNbs` é **descartado em silêncio** |
 | produção, `camposReformaTributaria: true` (igual à 0.9) | `1.01` | os da reforma; `cNBS` se informado |
 | qualquer ambiente, `camposReformaTributaria: false` | `1.00` | nenhum |
@@ -242,6 +251,25 @@ DPS 1.01 com `E1235` ("invalid child element 'finNFSe'"); **a versão que a prod
 testa em produção). Quando for necessário, passe `layoutVersion` explicitamente.
 
 - `data.ibscbs: false` omite só o grupo `IBSCBS` (mantém `finNFSe` e `indDest`).
+
+### IBS/CBS sem padrão (desde a 0.11)
+
+Até a 0.10, grupo `IBSCBS` vazio saía com `indFinal` 0, `cIndOp` **070101 ("transporte de carga")**, CST 000 e
+`cClassTrib` 000001 ("tributação integral") — e isso aparecia no DANFSe de qualquer serviço, inclusive hospedagem
+(medido em homologação). São decisão fiscal de quem emite, então **não têm mais padrão**: com a reforma ligada
+(`camposReformaTributaria`, 1.01 ou 1.02) e sem `ibscbs: false`, os quatro são obrigatórios e o SDK recusa antes de
+enviar (`FISCAL_VALIDATION_ERROR`, `field` = o primeiro que falta, mensagem lista todos):
+
+| Campo | Tag | Formato |
+|---|---|---|
+| `ibscbs.indicadorFinal` | `indFinal` | `'0'` ou `'1'` |
+| `ibscbs.indicadorOperacao` | `cIndOp` | 6 dígitos |
+| `ibscbs.cst` | `CST` | 3 dígitos |
+| `ibscbs.classificacaoTributaria` | `cClassTrib` | 6 dígitos |
+
+O SDK confere só o formato, não a tabela. Ficam fixos, por serem estruturais neste builder: `finNFSe` 0 (só emite NFS-e
+regular, sem substituição) e `indDest` 0 (não há destinatário diferente do tomador). Migração: passe os quatro códigos que
+o contador indicar, ou `ibscbs: false` para não enviar o grupo.
 
 ## Limitação: tomador obrigatório
 
@@ -291,6 +319,9 @@ const data = {
     valor: 640,
   },
   percentualTributosSimples: 4.5,        // padrão do SDK (4.50): substitua pelo valor correto da empresa
+  // Sem padrão no SDK: os quatro códigos da operação de hospedagem vêm do contador. Estes são FICTÍCIOS
+  // (não use 070101/000001 por costume: 070101 é transporte de carga).
+  ibscbs: { indicadorFinal: '1', indicadorOperacao: '123456', cst: '410', classificacaoTributaria: '654321' },
 } satisfies NfseNacionalData
 ```
 
@@ -315,7 +346,7 @@ isolada; `terceiros` = guias de terceiros.
 | `E0316` | medido | NBS inexistente na tabela (ex.: `101010100`) | Use um NBS existente e da sua atividade (contador) |
 | `E0322` | medido | `cNBS` obrigatório com IBS/CBS (leiaute 1.02) | Informe `codigoNbs`; o SDK já recusa antes no 1.02 |
 | `E1235` | medido + comentário do SDK | Falha de esquema: `versao` 1.00/1.01 na produção restrita (padrão `TVerNFSe`); elemento desconhecido como `finNFSe` em produção (comentário) | Homologação: `layoutVersion` 1.02 (padrão). Produção: deixe `camposReformaTributaria` desligado |
-| `FISCAL_VALIDATION_ERROR` | SDK | Entrada recusada antes de enviar | A mensagem nomeia o campo; nada foi enviado |
+| `FISCAL_VALIDATION_ERROR` | SDK | Entrada recusada antes de enviar (inclui `ibscbs.*` ausente ou fora do formato) | A mensagem nomeia o campo; nada foi enviado |
 | `MISSING_NFSE_NACIONAL_DATA` | SDK | `emit` sem `nfseNacionalData` | Passe os dados da DPS |
 | `CERT_LOAD_ERROR` | SDK | PFX não abre (senha, arquivo, sem chave) | Confira base64 e senha |
 | `HTTP_<status>` | SDK | Sem corpo de erro reconhecido | 5xx é ambíguo; ver idempotência |
@@ -372,7 +403,7 @@ Regras para um agente que mexe com este pacote:
 - **Se o reenvio da mesma DPS devolve a nota existente ou um erro** (e qual): o SDK trata `E0014` como ambíguo, mas o
   reenvio não foi testado contra a API real. Se devolve um erro sem a chave de acesso, não há, nestas funções, um caminho
   para recuperá-la sem a chave (a consulta é por chave de acesso).
-- **Questões do contador, não do SDK**: o `cTribNac` e o NBS corretos para a atividade e o município (o SDK só confere
+- **Questões do contador, não do SDK**: os códigos IBS/CBS (`indFinal`, `cIndOp`, CST, `cClassTrib`) da operação, o `cTribNac` e o NBS corretos para a atividade e o município (o SDK só confere
   formato; `105011900` só provou existir na tabela), se `regimeApuracaoSimples` (`regApTribSN`) é obrigatório para ME/EPP e
   qual valor, e se o município exige endereço do tomador.
 - 1.02 sem o grupo `IBSCBS` (`ibscbs: false`) e 1.02 sem os campos da reforma: o SDK monta, mas não foram enviados.
