@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { FiscalResult } from '../types'
+import { NFSE_NACIONAL_DPS_ALREADY_ISSUED_CODE } from './NfseNacionalConstants'
 
 const DPS_NUMBER_MODULUS = 10n ** 15n
 
@@ -14,12 +15,13 @@ export function deriveNfseNacionalDpsNumber(seed: string): string {
 }
 
 /**
- * Falha em que a nota pode ter nascido: sem corpo de erro da API (HTTP 5xx, rede) ou duplicidade da
- * DPS, que é o reenvio de uma tentativa que talvez já tenha emitido. Quem chama deve reconciliar,
- * nunca tratar como recusa definitiva.
+ * Falha em que a nota pode ter nascido: sem corpo de erro da API (HTTP 5xx, rede), `E0014` (DPS já
+ * convertida em NFS-e) ou mensagem de duplicidade da DPS, que é o reenvio de uma tentativa que talvez
+ * já tenha emitido. Quem chama deve reconciliar (consultar e adotar a nota), nunca renumerar nem tratar
+ * como recusa definitiva.
  */
 export function isAmbiguousNfseNacionalFailure(result: FiscalResult): boolean {
   const code = result.errorCode ?? ''
-  if (code === '' || /^HTTP_5/u.test(code)) return true
+  if (code === '' || /^HTTP_5/u.test(code) || code === NFSE_NACIONAL_DPS_ALREADY_ISSUED_CODE) return true
   return /duplic/iu.test(result.errorMessage ?? '')
 }

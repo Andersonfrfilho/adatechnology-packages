@@ -5,7 +5,8 @@ TypeScript, roda em Node e Bun.
 
 - **NFC-e** (modelo 65) — venda ao consumidor
 - **NF-e** (modelo 55) — B2B / interestadual
-- **NFS-e** (ABRASF 2.04) — serviços
+- **NFS-e** (ABRASF 2.04) — serviços, direto na prefeitura
+- **NFS-e Nacional** (Sefin Nacional) — serviços pelo Sistema Nacional, com DANFSe em PDF → [guia](./docs/nfse-nacional.md)
 - **NFS-e Nacional** — emissão e cancelamento direto na API Sefin Nacional (gov.br/nfse), sem intermediário
 - **CT-e** (modelo 57) — transporte
 - **SAT** (CF-e) — São Paulo (equipamento)
@@ -124,6 +125,7 @@ import { type NfeConfig, type NfseConfig, type SatConfig } from '@adatechnology/
 
 // NF-e (55): precisa de nfeData.destinatario + naturezaOperacao no emit()
 // NFS-e (ABRASF): NfseConfig com webserviceUrl, inscricaoMunicipal, codigoServico, aliquotaIss
+// NFS-e Nacional: NfseNacionalConfig + nfseNacionalData (DPS). Guia completo: docs/nfse-nacional.md
 // SAT (SP): SatConfig com satUrl (middleware local), activationCode, signatureAC
 ```
 
@@ -135,10 +137,10 @@ import { createFiscalProvider, type NfseNacionalConfig } from '@adatechnology/fi
 const config: NfseNacionalConfig = {
   model: 'nfse-nacional',
   environment: 'homologacao', // produção restrita do Sistema Nacional; 'producao' emite nota real
-  cnpj: '61156864000191',
+  cnpj: '11222333000181', // fictício
   certificadoBase64, // A1 (.pfx) do prestador
   certificadoSenha,
-  codigoMunicipioEmissor: '3543402',
+  codigoMunicipioEmissor: '3550308',
   opcaoSimplesNacional: '3', // ME/EPP
   regimeApuracaoSimples: '1',
 }
@@ -148,18 +150,42 @@ const result = await provider.emit({
   referenceId: 'pedido-1', items: [], payments: [], totalAmount: 0, discountAmount: 0, config,
   nfseNacionalData: {
     numeroDps: 1, // único por série e prestador: quem chama controla
-    tomador: { documento: '05868574001090', nome: 'COMERCIAL ZARAGOZA IMP EXP LTDA' },
+    tomador: { documento: '52998224725', nome: 'Pessoa Exemplo' }, // fictício
     servico: {
-      codigoTributacaoNacional: '160201', codigoNbs: '105011900',
-      descricao: 'Transporte rodoviário de cargas', codigoMunicipioPrestacao: '3543402', valor: 1346.93,
+      codigoTributacaoNacional: '160201', codigoNbs: '105011900', // obrigatório no 1.02 com IBS/CBS
+      descricao: 'Transporte rodoviário de cargas', codigoMunicipioPrestacao: '3550308', valor: 1346.93,
     },
   },
 })
-// result.chaveAcesso (50 dígitos), result.xmlAutorizado; recusa vem em result.errorCode/errorMessage
+// result.chaveAcesso (50 posições [0-9A-Z]), result.xmlAutorizado; recusa vem em result.errorCode/errorMessage
 ```
 
 Cancelamento: `provider.cancel({ chaveAcesso, justificativa /* 15–255 */, codigoCancelamento: '1' | '2' | outro→9, config })`.
 Teste de conexão (certificado + mTLS, sem emitir): `provider.testConnection({ config })`.
+
+---
+
+## NFS-e Nacional (resumo)
+
+```ts
+import { NfseNacionalProvider, renderNfseNacionalDanfse } from '@adatechnology/fiscal-provider'
+
+const provider = new NfseNacionalProvider()
+const result = await provider.emit({ referenceId, items: [], payments: [], totalAmount: 0, discountAmount: 0, config, nfseNacionalData })
+if (result.success) {
+  // guarde result.chaveAcesso (50 posições, dígitos ou letras) e result.xmlAutorizado
+  const { bytes } = await renderNfseNacionalDanfse({ xml: result.xmlAutorizado! })
+}
+await provider.consult({ config, chaveAcesso })        // authorized | cancelled | not_found | ...
+await provider.cancel({ chaveAcesso, justificativa, codigoCancelamento: '1', config }) // 15 a 255 caracteres
+```
+
+Pontos que mais pegam: a **versão do leiaute** (`layoutVersion`: 1.02 em homologação, porque a produção restrita recusa
+1.00/1.01 com `E1235`; 1.00 em produção por padrão, como antes), o **NBS obrigatório** no 1.02 com IBS/CBS (`E0322`), a
+**chave de acesso com letras** (50 posições `[0-9A-Z]`); falha sem resposta (5xx, timeout) é **ambígua** — não gere número novo; e o **tomador precisa de CPF ou
+CNPJ**. Guia completo, receita de hospedagem, tabela de erros e exemplo executável offline:
+[docs/nfse-nacional.md](./docs/nfse-nacional.md). Para agentes, há o MCP offline
+[`@adatechnology/fiscal-provider-mcp`](../../mcp/fiscal-provider-mcp).
 
 ---
 
@@ -175,13 +201,26 @@ Teste de conexão (certificado + mTLS, sem emitir): `provider.testConnection({ c
 | `importarNfeXml(xml)` | parse de NF-e/NFC-e recebida |
 | `resolveErrorHint(cStat, ambiente)` | orientação em pt-BR para o cStat |
 | `isChaveDvValid(chave)` | valida dígito verificador (mód. 11) da chave |
+| `isCnpjValid(cnpj)` | valida CNPJ (inclusive o alfanumérico) pelo dígito verificador |
+| `NfseNacionalProvider` | NFS-e Nacional: `emit`, `cancel`, `consult`, `testConnection` (mTLS, transporte injetável) |
+| `buildNfseNacionalDps(config, data)` | monta a DPS (Id de 45 caracteres, XML 1.00/1.01/1.02), sem assinar nem enviar |
+| `resolveNfseNacionalLayout(config)` | versão do leiaute e se os campos da reforma vão no DPS |
+| `buildNfseNacionalCancelEvent(config, input)` | monta o pedido de cancelamento (evento 101101), sem assinar |
+| `loadNfseNacionalCertificate(pfx, senha)` / `signNfseNacionalXml(xml, tag, cert)` | abre o A1 e assina a DPS/evento (RSA-SHA256) |
+| `deriveNfseNacionalDpsNumber(seed)` | número de DPS estável por semente (reenvio idempotente) |
+| `isAmbiguousNfseNacionalFailure(result)` | falha em que a nota pode ter sido emitida (5xx, `E0014`, duplicidade): reconciliar antes de reenviar |
+| `renderNfseNacionalDanfse({ xml })` | DANFSe em PDF a partir do XML autorizado (legenda de homologação inclusa) |
+| `NFSE_NACIONAL_BASE_URL` | URLs da API por ambiente (produção e produção restrita) |
 
 ---
 
 ## Pré-requisitos por modelo
 
 - **NFC-e/NF-e:** certificado e-CNPJ A1 válido + credenciamento na SEFAZ do estado (homologação e produção são **separados**). NFC-e exige **CSC** (Id + Token) do credenciamento.
-- **NFS-e:** URL do webservice + inscrição municipal do município.
+- **NFS-e (ABRASF):** URL do webservice + inscrição municipal do município.
+- **NFS-e Nacional:** certificado e-CNPJ A1 do prestador, município aderente ao Emissor Nacional, `cTribNac` de 6 dígitos, NBS,
+  regime tributário, série e numeração da DPS **controladas por quem chama**, e tomador com CPF/CNPJ (não há tomador não
+  identificado). **Sem** URL de prefeitura nem inscrição municipal. Detalhes em [docs/nfse-nacional.md](./docs/nfse-nacional.md).
 - **SAT:** equipamento + middleware HTTP local.
 
 ---

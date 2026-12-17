@@ -8,6 +8,11 @@ type SefazFetchOptions = {
   readonly headers?: Record<string, string>
   readonly body?: string
   readonly signal?: AbortSignal
+  /**
+   * Valida o certificado do servidor. Padrão `false` só porque a cadeia ICP-Brasil das SEFAZ não está no
+   * trust store padrão; quem fala com servidor de cadeia pública (ex.: Sefin Nacional) passa `true`.
+   */
+  readonly rejectUnauthorized?: boolean
 }
 
 /**
@@ -41,7 +46,7 @@ export async function sefazFetch(
         tls: {
           cert: certData.certificatePem,
           key: certData.privateKeyPem,
-          rejectUnauthorized: false,
+          rejectUnauthorized: options.rejectUnauthorized ?? false,
         },
       })
     }
@@ -86,8 +91,8 @@ function httpsMtlsRequest(
         headers,
         cert: certData.certificatePem,
         key: certData.privateKeyPem,
-        // Cadeia ICP-Brasil não está no trust store padrão do Node
-        rejectUnauthorized: false,
+        // Cadeia ICP-Brasil não está no trust store padrão do Node (quem pode, liga a validação)
+        rejectUnauthorized: options.rejectUnauthorized ?? false,
       },
       (res) => {
         const chunks: Buffer[] = []

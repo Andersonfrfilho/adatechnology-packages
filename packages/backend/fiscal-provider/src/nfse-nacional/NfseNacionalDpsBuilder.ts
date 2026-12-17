@@ -1,8 +1,9 @@
 import { FiscalValidationError } from '../errors/FiscalError'
-import type { NfseNacionalConfig, NfseNacionalData } from '../types'
+import type { NfseNacionalConfig, NfseNacionalData, NfseNacionalLayoutVersion } from '../types'
 import {
   NFSE_NACIONAL_DEFAULT_VER_APLIC,
   NFSE_NACIONAL_LAYOUT_VERSION,
+  NFSE_NACIONAL_LAYOUT_VERSION_HOMOLOGACAO,
   NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO,
   NFSE_NACIONAL_NAMESPACE,
   NFSE_NACIONAL_TP_AMB,
@@ -20,8 +21,40 @@ export type BuiltDps = {
 
 const DEFAULT_PERCENTUAL_TRIBUTOS_SIMPLES = '4.50'
 
+export type NfseNacionalLayout = {
+  readonly versao: NfseNacionalLayoutVersion
+  readonly camposReformaTributaria: boolean
+}
+
 /**
- * Monta a DPS v1.01 na ordem exata do `DPS_v1.01.xsd`. Sem espaços entre elementos: o XML assinado
+ * Decide a versão do leiaute e se os campos da reforma vão no DPS.
+ * Sem `layoutVersion`: reforma = `camposReformaTributaria ?? homologação`; sem reforma é 1.00; com reforma é
+ * 1.02 em homologação (o que a produção restrita aceita) e 1.01 em produção (comportamento anterior).
+ * Com `layoutVersion` 1.01/1.02 a reforma vem ligada salvo `camposReformaTributaria: false`; 1.00 nunca a leva.
+ */
+export function resolveNfseNacionalLayout(config: NfseNacionalConfig): NfseNacionalLayout {
+  const { layoutVersion } = config
+  if (layoutVersion === NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO) {
+    if (config.camposReformaTributaria === true) {
+      throw new FiscalValidationError('layoutVersion 1.00 não leva os campos da reforma (camposReformaTributaria)', {
+        field: 'layoutVersion',
+      })
+    }
+    return { camposReformaTributaria: false, versao: layoutVersion }
+  }
+  if (layoutVersion !== undefined) {
+    return { camposReformaTributaria: config.camposReformaTributaria ?? true, versao: layoutVersion }
+  }
+  const reforma = config.camposReformaTributaria ?? config.environment !== 'producao'
+  if (!reforma) return { camposReformaTributaria: false, versao: NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO }
+  return {
+    camposReformaTributaria: true,
+    versao: config.environment === 'producao' ? NFSE_NACIONAL_LAYOUT_VERSION : NFSE_NACIONAL_LAYOUT_VERSION_HOMOLOGACAO,
+  }
+}
+
+/**
+ * Monta a DPS (1.00, 1.01 ou 1.02; ver `resolveNfseNacionalLayout`) na ordem exata do `DPS_v1.01.xsd`. Sem espaços entre elementos: o XML assinado
  * não pode ser alterado depois, e a canonicalização fica idêntica ao texto.
  */
 export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now: Date = new Date()): BuiltDps {
@@ -60,7 +93,19 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
   }
 
   const tpAmb = NFSE_NACIONAL_TP_AMB[config.environment]
-  const reforma = config.camposReformaTributaria ?? config.environment !== 'producao'
+  const layout = resolveNfseNacionalLayout(config)
+  const reforma = layout.camposReformaTributaria
+  if (
+    layout.versao === NFSE_NACIONAL_LAYOUT_VERSION_HOMOLOGACAO &&
+    reforma &&
+    data.ibscbs !== false &&
+    data.servico.codigoNbs === undefined
+  ) {
+    throw new FiscalValidationError(
+      'servico.codigoNbs é obrigatório no leiaute 1.02 com o grupo IBSCBS (a Sefin recusa com E0322)',
+      { field: 'servico.codigoNbs' },
+    )
+  }
   const issqn = data.issqn ?? {}
   const aliquota =
     issqn.aliquota === undefined ? '' : `<pAliq>${formatDecimal2(issqn.aliquota, 'issqn.aliquota')}</pAliq>`
@@ -70,7 +115,7 @@ export function buildDps(config: NfseNacionalConfig, data: NfseNacionalData, now
   )
 
   const xml =
-    `<DPS xmlns="${NFSE_NACIONAL_NAMESPACE}" versao="${reforma ? NFSE_NACIONAL_LAYOUT_VERSION : NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO}">` +
+    `<DPS xmlns="${NFSE_NACIONAL_NAMESPACE}" versao="${layout.versao}">` +
     `<infDPS Id="${id}">` +
     `<tpAmb>${tpAmb}</tpAmb>` +
     `<dhEmi>${formatDateTimeBrasilia(emissao)}</dhEmi>` +

@@ -258,6 +258,9 @@ export type NotaRpNfseData = {
 
 // ─── NFS-e Nacional — emissão direta pela API Sefin Nacional (gov.br/nfse), sem intermediário ──────
 
+/** Versões do leiaute da DPS que o SDK sabe montar (o corpo é o mesmo; muda o atributo `versao`). */
+export type NfseNacionalLayoutVersion = '1.00' | '1.01' | '1.02'
+
 /**
  * Config do emissor nacional. Autocontida: nada aqui depende de banco, fila ou do app que chama —
  * certificado, prestador e regime entram por parâmetro.
@@ -281,10 +284,21 @@ export type NfseNacionalConfig = {
   readonly regimeEspecialTributacao?: string
   /**
    * Inclui os campos da reforma tributária no DPS (`finNFSe`, `indDest` e o grupo `IBSCBS`). A produção
-   * restrita aceita; a produção real ainda valida pelo esquema anterior e recusa o DPS com `E1235`
-   * ("invalid child element 'finNFSe'"). Padrão: `true` em homologação e `false` em produção.
+   * restrita aceita (no leiaute 1.02); a produção real ainda valida pelo esquema anterior e recusa o DPS
+   * com `E1235` ("invalid child element 'finNFSe'"). Padrão: `true` em homologação e `false` em produção,
+   * e `true` com `layoutVersion` 1.01 ou 1.02 explícito.
    */
   readonly camposReformaTributaria?: boolean
+  /**
+   * Versão do leiaute da DPS (atributo `versao` da raiz, fora do `infDPS` assinado).
+   * - `'1.02'`: padrão em **homologação**. Medido na produção restrita (dez/2026): `1.00` e `1.01` são
+   *   recusadas com `E1235` (padrão `TVerNFSe`) e `1.02` é aceita. Com o grupo `IBSCBS`, exige `codigoNbs`
+   *   (a Sefin recusa com `E0322`; o SDK recusa antes de enviar).
+   * - `'1.01'`: padrão em produção só quando `camposReformaTributaria` é `true` (comportamento anterior).
+   * - `'1.00'`: padrão em **produção** (esquema sem os campos da reforma; não aceita `camposReformaTributaria`).
+   * Omitido: o padrão acima, que mantém a produção igual à versão anterior do SDK.
+   */
+  readonly layoutVersion?: NfseNacionalLayoutVersion
   /** Série da DPS (1 a 5 dígitos, sem zeros à esquerda). Padrão '1'. */
   readonly serieDps?: string
   /** Versão do aplicativo emissor (`verAplic`). */
