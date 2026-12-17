@@ -3,6 +3,17 @@ export const NFSE_NACIONAL_NAMESPACE = 'http://www.sped.fazenda.gov.br/nfse'
 export const NFSE_NACIONAL_LAYOUT_VERSION = '1.01'
 /** Esquema que a produção real ainda valida (DPS_v1.00.xsd): sem `finNFSe`, `indDest`, `IBSCBS` nem `cNBS`. */
 export const NFSE_NACIONAL_LAYOUT_VERSION_PRODUCAO = '1.00'
+/**
+ * Leiaute que a produção restrita exige (medido em dez/2026: 1.00 e 1.01 dão `E1235`, 1.02 é aceito).
+ * Com o grupo `IBSCBS`, o `cNBS` passa a ser obrigatório (`E0322`).
+ */
+export const NFSE_NACIONAL_LAYOUT_VERSION_HOMOLOGACAO = '1.02'
+
+/** Chave de acesso da NFS-e: 50 posições, dígitos ou letras maiúsculas (a produção restrita devolve letras). */
+export const NFSE_NACIONAL_ACCESS_KEY_PATTERN = /^[0-9A-Z]{50}$/u
+
+/** Código da Sefin para DPS já convertida em NFS-e: a nota existe, consulte e adote; não renumere. */
+export const NFSE_NACIONAL_DPS_ALREADY_ISSUED_CODE = 'E0014'
 
 /** Origem da API Sefin Nacional por ambiente (POST /nfse e eventos). */
 export const NFSE_NACIONAL_BASE_URL = {

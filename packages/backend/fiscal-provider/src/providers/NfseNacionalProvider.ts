@@ -12,6 +12,7 @@ import { FiscalError, FiscalValidationError } from '../errors/FiscalError'
 import { sefazFetch } from '../sefaz/SefazHttpClient'
 import type { CertificateData } from '../sefaz/SefazXmlSigner'
 import {
+  NFSE_NACIONAL_ACCESS_KEY_PATTERN,
   NFSE_NACIONAL_BASE_URL,
   NFSE_NACIONAL_CANCEL_EVENT_CODE,
   NFSE_NACIONAL_DEFAULT_TIMEOUT_MS,
@@ -40,7 +41,6 @@ export type NfseNacionalProviderOptions = {
   readonly clock?: () => Date
 }
 
-const ACCESS_KEY_PATTERN = /^\d{50}$/u
 const AUTHORIZED_STATUS_CODE = '100'
 
 /**
@@ -59,6 +59,7 @@ export type NfseNacionalConsultResult =
       readonly xmlAutorizado: string
     }
   | { readonly status: 'not_found' }
+  /** A chave não tem 50 caracteres `[0-9A-Z]` (não chama a rede). */
   | { readonly status: 'invalid_key' }
   /** A API respondeu 200 com um XML que não prova a autorização. */
   | { readonly status: 'malformed' }
@@ -74,7 +75,9 @@ export class NfseNacionalProvider implements FiscalProvider {
   constructor(options: NfseNacionalProviderOptions = {}) {
     this.#transport =
       options.transport ??
-      ((url, init, certificate, timeoutMs) => sefazFetch(url, init, certificate, timeoutMs, PROVIDER_LABEL))
+      ((url, init, certificate, timeoutMs) =>
+        // A Sefin Nacional usa cadeia pública (AC SERPRO → GlobalSign Root R46): valida o servidor.
+        sefazFetch(url, { ...init, rejectUnauthorized: true }, certificate, timeoutMs, PROVIDER_LABEL))
     this.#clock = options.clock ?? (() => new Date())
   }
 
@@ -175,7 +178,7 @@ export class NfseNacionalProvider implements FiscalProvider {
     readonly chaveAcesso: string
   }): Promise<NfseNacionalConsultResult> {
     const { config, chaveAcesso } = params
-    if (!ACCESS_KEY_PATTERN.test(chaveAcesso)) return { status: 'invalid_key' }
+    if (!NFSE_NACIONAL_ACCESS_KEY_PATTERN.test(chaveAcesso)) return { status: 'invalid_key' }
     const certificate = loadNfseNacionalCertificate(config.certificadoBase64, config.certificadoSenha)
 
     const nfse = await this.#get(config, certificate, `/nfse/${chaveAcesso}`)

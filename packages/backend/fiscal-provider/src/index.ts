@@ -29,6 +29,7 @@ export type {
   NotaRpNfseData,
   NfseNacionalConfig,
   NfseNacionalData,
+  NfseNacionalLayoutVersion,
   NfseNacionalTomador,
   NfseNacionalEndereco,
   NfseCancelCode,
@@ -157,11 +158,19 @@ export type {
   NfseNacionalTransport,
   NfseNacionalProviderOptions,
 } from './providers/NfseNacionalProvider'
-export { buildDps as buildNfseNacionalDps } from './nfse-nacional/NfseNacionalDpsBuilder'
+export {
+  buildDps as buildNfseNacionalDps,
+  resolveNfseNacionalLayout,
+  type NfseNacionalLayout,
+} from './nfse-nacional/NfseNacionalDpsBuilder'
 export { buildCancelEvent as buildNfseNacionalCancelEvent } from './nfse-nacional/NfseNacionalEventBuilder'
 export { loadNfseNacionalCertificate, signNfseNacionalXml } from './nfse-nacional/NfseNacionalSigner'
 export { deriveNfseNacionalDpsNumber, isAmbiguousNfseNacionalFailure } from './nfse-nacional/NfseNacionalOutcome'
-export { NFSE_NACIONAL_BASE_URL } from './nfse-nacional/NfseNacionalConstants'
+export {
+  NFSE_NACIONAL_ACCESS_KEY_PATTERN,
+  NFSE_NACIONAL_BASE_URL,
+  NFSE_NACIONAL_DPS_ALREADY_ISSUED_CODE,
+} from './nfse-nacional/NfseNacionalConstants'
 export { SefazCteProvider } from './providers/SefazCteProvider'
 export { SefazMdfeProvider } from './providers/SefazMdfeProvider'
 export { NfeDistribuicaoProvider, consultarCnpj, importarNfeXml } from './providers/NfeDistribuicaoProvider'

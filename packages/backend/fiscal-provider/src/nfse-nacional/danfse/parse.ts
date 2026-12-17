@@ -1,8 +1,8 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
 
+import { NFSE_NACIONAL_ACCESS_KEY_PATTERN } from '../NfseNacionalConstants'
 import { type DanfseDocument, NfseDanfseXmlInvalidError } from './types'
 
-const ACCESS_KEY_PATTERN = /^\d{50}$/u
 const ID_PREFIX = 'NFS'
 
 /** `parseTagValue: false` é obrigatório: `1524.07` convertido para float binário perde centavo. */
@@ -29,7 +29,7 @@ export function parseNfseNacionalXmlForDanfse(xml: string): DanfseDocument {
 
   const id = text(info['@Id'])
   const accessKey = id.startsWith(ID_PREFIX) ? id.slice(ID_PREFIX.length) : id
-  if (!ACCESS_KEY_PATTERN.test(accessKey)) throw new NfseDanfseXmlInvalidError('invalid access key')
+  if (!NFSE_NACIONAL_ACCESS_KEY_PATTERN.test(accessKey)) throw new NfseDanfseXmlInvalidError('invalid access key')
 
   const emit = asNode(info['emit']) ?? {}
   const address = asNode(emit['enderNac']) ?? {}

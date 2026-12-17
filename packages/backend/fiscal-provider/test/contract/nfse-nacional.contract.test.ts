@@ -80,7 +80,7 @@ function signatureIsValid(xml: string): boolean {
 }
 
 describe('NFS-e Nacional — DPS', () => {
-  test('Id tem 45 caracteres e a ordem do leiaute 1.01 (finNFSe depois de tpEmit, indDest antes de serv, cNBS antes de xDescServ)', () => {
+  test('Id tem 45 caracteres e a ordem do leiaute 1.01/1.02 (finNFSe depois de tpEmit, indDest antes de serv, cNBS antes de xDescServ)', () => {
     const dps = buildDps(config, data, NOW)
     expect(dps.id).toBe('DPS354340226115686400019100001000000000000077')
     expect(dps.id).toHaveLength(45)
