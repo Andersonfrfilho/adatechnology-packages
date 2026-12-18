@@ -7,7 +7,7 @@ import { getTableConfig } from 'drizzle-orm/pg-core'
 
 import type { CatalogDatabase } from '../database.types'
 import { catalogs, products, type CatalogRow, type NewCatalogRow } from '../schema/schema'
-import { catalogListCondition, catalogOwnedByCondition } from './conditions'
+import { catalogListCondition, catalogOwnedByCondition, stripAccents } from './conditions'
 
 export type ListCatalogsQuery = {
   readonly companyId: string
@@ -40,7 +40,7 @@ export class CatalogRepository {
    */
   async list(query: ListCatalogsQuery): Promise<{ rows: CatalogWithCount[]; total: number }> {
     const conditions = [catalogListCondition(query)]
-    if (query.search) conditions.push(sql`${catalogs.name} ilike ${'%' + query.search + '%'}`)
+    if (query.search) conditions.push(sql`catalog.immutable_unaccent(${catalogs.name}) ilike ${'%' + stripAccents(query.search) + '%'}`)
     if (query.active !== undefined) conditions.push(eq(catalogs.active, query.active))
 
     const where = and(...conditions)

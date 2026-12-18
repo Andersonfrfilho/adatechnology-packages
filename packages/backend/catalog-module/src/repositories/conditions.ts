@@ -22,11 +22,20 @@ export function productListCondition(params: { companyId: string }): SQL {
 }
 
 /**
+ * Tira os acentos do termo, com as mesmas letras que `catalog.immutable_unaccent` (migration
+ * 0003) tira das colunas. Os dois lados da comparacao tem de passar pela mesma regra, senao
+ * "chale" acha "Chalé" mas "chalé" deixa de achar.
+ */
+export function stripAccents(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '')
+}
+
+/**
  * Busca por trigrama, casando o índice GIN. `ILIKE '%termo%'` é o operador que o `gin_trgm_ops`
  * acelera — trocar por `=` ou por prefixo deixaria o índice sem uso.
  */
 export function productSearchCondition(params: { companyId: string; search: string }): SQL {
-  const pattern = `%${params.search}%`
+  const pattern = `%${stripAccents(params.search)}%`
 
   // Nome, marca e apelido, nesta ordem de leitura. O apelido e o que faz "guarana" achar o
   // refrigerante cadastrado pelo nome da marca — o cliente digita como fala, nao como esta no
@@ -38,9 +47,9 @@ export function productSearchCondition(params: { companyId: string; search: stri
   return and(
     productListCondition(params),
     sql`(
-      ${products.name} ilike ${pattern}
-      or coalesce(${products.brand}, '') ilike ${pattern}
-      or catalog.immutable_array_to_string(${products.aliases}) ilike ${pattern}
+      catalog.immutable_unaccent(${products.name}) ilike ${pattern}
+      or catalog.immutable_unaccent(coalesce(${products.brand}, '')) ilike ${pattern}
+      or catalog.immutable_unaccent(catalog.immutable_array_to_string(${products.aliases})) ilike ${pattern}
     )`,
   )!
 }
