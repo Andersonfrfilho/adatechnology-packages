@@ -22,6 +22,7 @@ import {
   productListCondition,
   productOwnedByCondition,
   productSearchCondition,
+  stripAccents,
   sectionListCondition,
   sectionOwnedByCondition,
 } from './conditions'
@@ -104,7 +105,7 @@ describe('a busca por texto cobre como o cliente fala', () => {
     // "guarana" nao e o nome cadastrado de nenhum refrigerante, e e o que o cliente digita.
     const rendered = render(productSearchCondition({ companyId: 'company-a', search: 'guarana' }))
 
-    expect(rendered).toContain('"name" ilike')
+    expect(rendered).toContain('immutable_unaccent("catalog"."products"."name") ilike')
     expect(rendered).toContain('"brand"')
     expect(rendered).toContain('"aliases"')
   })
@@ -115,6 +116,25 @@ describe('a busca por texto cobre como o cliente fala', () => {
     const rendered = render(productSearchCondition({ companyId: 'company-a', search: 'x' }))
 
     expect(rendered.indexOf('company_id')).toBeLessThan(rendered.indexOf('ilike'))
+  })
+})
+
+describe('a busca ignora acentos nos dois lados', () => {
+  it('tira o acento do termo digitado, para "chale" achar "Chalé" e "chalé" achar "Chale"', () => {
+    expect(stripAccents('Chalé')).toBe('Chale')
+    expect(stripAccents('pão de açúcar')).toBe('pao de acucar')
+    expect(stripAccents('Ñandú')).toBe('Nandu')
+    expect(renderParams(productSearchCondition({ companyId: 'company-a', search: 'Chalé' }))).toContain('%Chale%')
+  })
+
+  it('compara pela mesma funcao que a migration indexa, nas tres colunas', () => {
+    const rendered = render(productSearchCondition({ companyId: 'company-a', search: 'chale' }))
+    const migration = readFileSync(join(__dirname, '..', 'migrations', '0003_search_without_accents.sql'), 'utf8')
+
+    expect(rendered.match(/catalog\.immutable_unaccent/g)?.length).toBe(3)
+    expect(migration).toContain('"catalog"."immutable_unaccent"("name")')
+    expect(migration).toContain('coalesce("brand", \'\')')
+    expect(migration).toContain('immutable_array_to_string')
   })
 })
 

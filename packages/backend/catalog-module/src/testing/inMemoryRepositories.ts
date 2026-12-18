@@ -25,6 +25,8 @@ function snapshot<TRow>(row: TRow | undefined): TRow | undefined {
   return row ? { ...row } : undefined
 }
 
+const foldText = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 export function createInMemoryProducts(seed: ProductRow[] = []) {
   const rows: ProductRow[] = [...seed]
 
@@ -88,7 +90,7 @@ export function createInMemoryProducts(seed: ProductRow[] = []) {
         (row) =>
           row.companyId === query.companyId &&
           !row.deletedAt &&
-          (query.search ? row.name.toLowerCase().includes(query.search.toLowerCase()) : true) &&
+          (query.search ? foldText(row.name).includes(foldText(query.search)) : true) &&
           (query.active === undefined ? true : row.active === query.active) &&
           (query.catalogId ? row.catalogId === query.catalogId : true) &&
           (query.sectionId ? row.sectionId === query.sectionId : true) &&
@@ -230,7 +232,7 @@ export function createInMemoryCatalogs(seed: CatalogRow[] = [], products?: { rea
         (row) =>
           row.companyId === query.companyId &&
           !row.deletedAt &&
-          (query.search ? row.name.toLowerCase().includes(query.search.toLowerCase()) : true),
+          (query.search ? foldText(row.name).includes(foldText(query.search)) : true),
       )
       return { rows: filtered.map((row) => ({ ...row, productCount: countProducts(row) })), total: filtered.length }
     },

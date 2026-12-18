@@ -128,7 +128,10 @@ export const products = catalogSchema.table(
     // (dezenas de milhares de SKUs), `ILIKE '%termo%'` sem este índice varre a tabela inteira —
     // e btree não serve, porque não atende curinga no início do padrão.
     // A extensão `pg_trgm` é criada na migration; sem ela o índice não pode ser construído.
-    index('idx_products_name_trgm').using('gin', sql`${table.name} gin_trgm_ops`),
+    // Sobre a expressão sem acento (migration 0003): a busca compara `immutable_unaccent(nome)`,
+    // e índice de expressão só serve a query que repete a expressão exata. Os de marca e apelido
+    // existem só na migration, como antes.
+    index('idx_products_name_trgm_unaccent').using('gin', sql`catalog.immutable_unaccent(${table.name}) gin_trgm_ops`),
   ],
 )
 
